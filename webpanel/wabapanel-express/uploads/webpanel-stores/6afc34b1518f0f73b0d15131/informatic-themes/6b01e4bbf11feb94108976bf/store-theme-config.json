@@ -1,0 +1,1020 @@
+{
+  "settings": {
+    "colors": {
+      "primary": "#f4b41f",
+      "accent": "#f4b41f",
+      "background": "",
+      "text": "rgba(255, 255, 255, 0.82)",
+      "surface": "",
+      "muted": "rgba(255, 255, 255, 0.82)"
+    },
+    "typography": {
+      "fontFamily": "\"Baloo 2\", \"Segoe UI\", system-ui, sans-serif",
+      "fontFamilyBody": "rgba(255, 255, 255, 0.82)",
+      "googleFontsUrl": "https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Caveat:wght@500;600&family=Playfair+Display:wght@700;800&display=swap"
+    },
+    "buttons": {
+      "primary": {
+        "background": "#f4b41f",
+        "text": "#ffffff",
+        "border": "#f4b41f",
+        "borderThickness": 0,
+        "cornerRadius": 10,
+        "font": "body",
+        "textCase": "default"
+      },
+      "secondary": {
+        "background": "transparent",
+        "text": "#f4b41f",
+        "border": "#f4b41f",
+        "borderThickness": 1,
+        "cornerRadius": 10,
+        "font": "body",
+        "textCase": "default"
+      }
+    },
+    "logo": {
+      "defaultUrl": "",
+      "faviconUrl": "",
+      "desktopHeight": 36,
+      "mobileHeight": 28
+    },
+    "whatsappWidget": {
+      "enabled": false,
+      "phone": "",
+      "message": "Hi! I have a question about your website.",
+      "greeting": "Need help? Chat with us"
+    },
+    "email": {
+      "host": "",
+      "port": "587",
+      "encryption": "tls",
+      "user": "",
+      "password": "",
+      "from": "",
+      "fromName": ""
+    },
+    "contact": {
+      "title": "Contact Us",
+      "email": "hello@voyagevista.com",
+      "phone": "+919876543210",
+      "address": ""
+    },
+    "socialLinks": {
+      "facebook": "https://www.facebook.com/",
+      "twitter": "",
+      "instagram": "https://www.instagram.com/",
+      "linkedin": "https://www.linkedin.com/",
+      "youtube": "https://www.youtube.com/"
+    }
+  },
+  "layout_order": {
+    "header": [
+      "announcement_bar",
+      "header"
+    ],
+    "footer": [
+      "footer"
+    ]
+  },
+  "sections": {
+    "announcement_bar": {
+      "id": "announcement_bar",
+      "type": "announcement-bar",
+      "enabled": true,
+      "settings": {
+        "enabled": true,
+        "backgroundColor": "#0f172a",
+        "textColor": "#ffffff"
+      },
+      "blocks": {
+        "announcement": {
+          "type": "announcement",
+          "settings": {
+            "text": "Launch week: Informatic — the content theme built for brand launches.",
+            "link": "/features",
+            "linkLabel": "See what's inside"
+          }
+        }
+      },
+      "block_order": [
+        "announcement"
+      ]
+    },
+    "header": {
+      "id": "header",
+      "type": "header",
+      "enabled": true,
+      "settings": {
+        "backgroundColor": "#ffffff",
+        "textColor": "#0f172a",
+        "ctaLabel": "Enquire Now",
+        "ctaUrl": "/contact"
+      },
+      "blocks": {
+        "logo": {
+          "type": "logo",
+          "settings": {
+            "imageUrl": "",
+            "text": "VoyageVista"
+          }
+        },
+        "menu": {
+          "type": "menu",
+          "settings": {
+            "menu": "main-menu",
+            "items": [
+              {
+                "label": "Home",
+                "href": "/"
+              },
+              {
+                "label": "About Us",
+                "href": "/about"
+              },
+              {
+                "label": "Tour Packages",
+                "href": "/pricing"
+              },
+              {
+                "label": "All Packages",
+                "href": "/pricing"
+              },
+              {
+                "label": "Family Tours",
+                "href": "/pricing"
+              },
+              {
+                "label": "Honeymoon Specials",
+                "href": "/pricing"
+              },
+              {
+                "label": "Adventure Trips",
+                "href": "/pricing"
+              },
+              {
+                "label": "Destinations",
+                "href": "/"
+              },
+              {
+                "label": "All Destinations",
+                "href": "/"
+              },
+              {
+                "label": "Mountains",
+                "href": "/"
+              }
+            ]
+          }
+        }
+      },
+      "block_order": [
+        "logo",
+        "menu"
+      ]
+    },
+    "footer": {
+      "id": "footer",
+      "type": "footer",
+      "enabled": true,
+      "settings": {
+        "backgroundColor": "#0f172a",
+        "textColor": "#e2e8f0"
+      },
+      "blocks": {
+        "brand": {
+          "type": "brand",
+          "settings": {
+            "title": "VoyageVista Travel Beyond Boundaries Your trusted travel par",
+            "blurb": "A dense Informatic theme for brand launches — heroes, stories, proof, and photography slots without a storefront."
+          }
+        },
+        "menu": {
+          "type": "menu",
+          "settings": {
+            "menu": "footer-explore",
+            "items": [
+              {
+                "label": "Home",
+                "href": "/"
+              },
+              {
+                "label": "About Us",
+                "href": "/about"
+              },
+              {
+                "label": "Tour Packages",
+                "href": "/pricing"
+              },
+              {
+                "label": "Destinations",
+                "href": "/"
+              },
+              {
+                "label": "Contact Us",
+                "href": "/contact"
+              },
+              {
+                "label": "Kerala",
+                "href": "/pricing"
+              },
+              {
+                "label": "Goa",
+                "href": "/pricing"
+              },
+              {
+                "label": "Himachal",
+                "href": "/pricing"
+              }
+            ]
+          }
+        },
+        "legal": {
+          "type": "menu",
+          "settings": {
+            "menu": "footer-legal",
+            "items": [
+              {
+                "label": "Privacy",
+                "href": "/privacy"
+              },
+              {
+                "label": "Terms",
+                "href": "/terms"
+              },
+              {
+                "label": "FAQ",
+                "href": "/faq"
+              }
+            ]
+          }
+        },
+        "social": {
+          "type": "social",
+          "settings": {
+            "heading": "Follow us",
+            "facebook": "https://www.facebook.com/",
+            "twitter": "",
+            "instagram": "https://www.instagram.com/",
+            "linkedin": "https://www.linkedin.com/",
+            "youtube": "https://www.youtube.com/"
+          }
+        }
+      },
+      "block_order": [
+        "brand",
+        "menu",
+        "legal",
+        "social"
+      ]
+    }
+  },
+  "templates": {
+    "404": {
+      "sections": {
+        "content": {
+          "type": "rich-text",
+          "enabled": true,
+          "settings": {
+            "heading": "Page not found",
+            "body": "The page you requested does not exist. Try the home page, blog, or search.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "index": {
+      "sections": {
+        "hero": {
+          "id": "hero",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "Explore • Discover • Travel",
+            "heading": "Your Dream Journey Awaitshgfjhfjhkjhjgjmhgvkhjvkjvj",
+            "subheading": "Discover breathtaking destinations, unforgettable experiences and create memories for a lifetime.",
+            "primaryLabel": "Explore Tour Packages",
+            "primaryUrl": "packages.html",
+            "secondaryLabel": "Watch Video",
+            "secondaryUrl": "#video",
+            "mediaImageUrl": "http://localhost:5001/api/stores/6afc34b1518f0f73b0d15131/media/file/webpanel-stores%2F6afc34b1518f0f73b0d15131%2Fmedia%2Fdd69d665-a9d6-41a5-b37e-4cbe7aefc7c7.webp",
+            "backgroundColor": "",
+            "textColor": "",
+            "mediaCornerRadius": "40",
+            "mediaGradientEnabled": true,
+            "mediaOverlayOpacity": "98",
+            "variantTextColor": "blue"
+          }
+        },
+        "why_us": {
+          "id": "why_us",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "",
+            "heading": "Why Choose VoyageVista?",
+            "subheading": "We make travel simple, safe and unforgettable",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Best Price Guarantee",
+                "body": "Get the best deals always",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Secure Booking",
+                "body": "Your data is always safe",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "24/7 Support",
+                "body": "We’re here to help anytime",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Worldwide Destinations",
+                "body": "Explore 100+ countries",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "packages": {
+          "id": "packages",
+          "type": "pricing",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "International",
+            "heading": "Popular Tour Packages",
+            "subheading": "Handpicked tours for extraordinary experiences",
+            "backgroundColor": "",
+            "textColor": "",
+            "dataSource": "tour_travel:packages"
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Europe Grand Tour",
+                "body": "France • Italy • Switzerland",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Package-1.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Kerala Backwaters",
+                "body": "Kerala, India",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Package-2.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Dubai Getaway",
+                "body": "UAE",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Package-3.png"
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Himachal Escape",
+                "body": "Himachal Pradesh, India",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Package-4.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "dest": {
+          "id": "dest",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Kerala India",
+            "heading": "Explore Top Destinations",
+            "subheading": "From iconic landmarks to hidden gems, explore the world with us",
+            "backgroundColor": "",
+            "textColor": "",
+            "dataSource": "tour_travel:packages"
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Kerala",
+                "body": "India",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-4.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Goa",
+                "body": "India",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-2.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Dudhsagar Falls",
+                "body": "India",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-6.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3"
+          ]
+        },
+        "easy": {
+          "id": "easy",
+          "type": "stats-band",
+          "enabled": true,
+          "settings": {
+            "heading": "Travel Made Easy",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "s1": {
+              "type": "stat-item",
+              "settings": {
+                "value": "100+",
+                "label": "Destinations"
+              }
+            },
+            "s2": {
+              "type": "stat-item",
+              "settings": {
+                "value": "50K+",
+                "label": "Happy Travellers"
+              }
+            },
+            "s3": {
+              "type": "stat-item",
+              "settings": {
+                "value": "",
+                "label": "4.8/5 Customer Rating"
+              }
+            }
+          },
+          "block_order": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        "reviews": {
+          "id": "reviews",
+          "type": "testimonials",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "",
+            "heading": "What Our Travellers Say",
+            "subheading": "Real stories. Real experiences.",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "t1": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“An amazing experience! The trip was well-planned and the team was incredibly supportive.”",
+                "name": "— Priya Sharma",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/avatar-priya.jpg"
+              }
+            },
+            "t2": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Dream vacation made effortless. Highly recommended!”",
+                "name": "— Rahul Mehta",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/avatar-rahul.jpg"
+              }
+            },
+            "t3": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Exceptional service and unforgettable memories!”",
+                "name": "— Sneha Kapoor",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/avatar-ananya.jpg"
+              }
+            }
+          },
+          "block_order": [
+            "t1",
+            "t2",
+            "t3"
+          ]
+        }
+      },
+      "section_order": [
+        "hero",
+        "why_us",
+        "packages",
+        "dest",
+        "easy",
+        "reviews"
+      ]
+    },
+    "about": {
+      "sections": {
+        "page_shell": {
+          "id": "page_shell",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "About Us",
+            "heading": "Turning Travel Dreams Into Reality",
+            "subheading": "We're more than just a travel company — we're your trusted travel partner, dedicated to creating unforgettable journeys across the globe.",
+            "primaryLabel": "Our Journey",
+            "primaryUrl": "#ourJourney",
+            "secondaryLabel": "Get in Touch",
+            "secondaryUrl": "contact.html",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-5.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "page_shell"
+      ]
+    },
+    "features": {
+      "sections": {
+        "hero": {
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Capabilities",
+            "heading": "Everything you need to publish a brand site",
+            "subheading": "Heroes, storytelling splits, social proof, galleries, pricing, and contact — all editable from the Informatic sidebar.",
+            "badge": "No commerce required",
+            "primaryLabel": "View pricing",
+            "primaryUrl": "/pricing",
+            "secondaryLabel": "Read the blog",
+            "secondaryUrl": "/blog",
+            "mediaImageUrl": "",
+            "mediaLabel": "Product visual",
+            "backgroundColor": "#f8fafc",
+            "textColor": "",
+            "primaryCtaBackground": "",
+            "primaryCtaText": "",
+            "primaryCtaBorder": "",
+            "primaryCtaBorderThickness": 0,
+            "primaryCtaCornerRadius": 10,
+            "primaryCtaFont": "body",
+            "primaryCtaTextCase": "default",
+            "secondaryCtaBackground": "",
+            "secondaryCtaText": "",
+            "secondaryCtaBorder": "",
+            "secondaryCtaBorderThickness": 0,
+            "secondaryCtaCornerRadius": 10,
+            "secondaryCtaFont": "body",
+            "secondaryCtaTextCase": "default"
+          }
+        },
+        "features_grid": {
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Toolkit",
+            "heading": "Built-in sections for a brand launch",
+            "subheading": "Mix heroes, splits, proof, galleries, pricing, FAQs, and contact on any Informatic page.",
+            "backgroundColor": "#f8fafc",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Hero sections",
+                "body": "Eyebrow, headline, subcopy, dual CTAs, and hero media.",
+                "icon": "01",
+                "mediaImageUrl": ""
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Story splits",
+                "body": "Image + narrative layouts for brand chapters.",
+                "icon": "02",
+                "mediaImageUrl": ""
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Proof blocks",
+                "body": "Stats, logos, and testimonials for launch credibility.",
+                "icon": "03",
+                "mediaImageUrl": ""
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Media gallery",
+                "body": "Large photography frames for campaigns.",
+                "icon": "04",
+                "mediaImageUrl": ""
+              }
+            },
+            "f5": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Pricing tables",
+                "body": "Three-plan layouts with per-plan button styling.",
+                "icon": "05",
+                "mediaImageUrl": ""
+              }
+            },
+            "f6": {
+              "type": "feature-item",
+              "settings": {
+                "title": "FAQ accordions",
+                "body": "Question blocks merchants can expand over time.",
+                "icon": "06",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6"
+          ]
+        },
+        "split_feature": {
+          "type": "split-feature",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Product story",
+            "heading": "A homepage that sells your brand",
+            "body": "Lead with a sharp narrative, then support it with visual proof — product shots, workspace photos, or campaign art merchants can swap in seconds.",
+            "point1": "Crystal-clear value proposition above the fold",
+            "point2": "Image slots ready for launch photography",
+            "point3": "CTAs that route visitors to contact or pricing",
+            "mediaImageUrl": "",
+            "mediaLabel": "Feature image",
+            "layout": "default",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "media_gallery": {
+          "type": "media-gallery",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Visual system",
+            "heading": "Photography slots across the site",
+            "subheading": "Every major section reserves space for brand imagery.",
+            "backgroundColor": "#ffffff",
+            "textColor": ""
+          },
+          "blocks": {
+            "g1": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Hero campaign",
+                "caption": "Wide brand film still",
+                "mediaImageUrl": ""
+              }
+            },
+            "g2": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Product UI",
+                "caption": "Dashboard or editor shot",
+                "mediaImageUrl": ""
+              }
+            },
+            "g3": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Team & culture",
+                "caption": "Workspace photography",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "g1",
+            "g2",
+            "g3"
+          ]
+        },
+        "cta_band": {
+          "type": "cta-band",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Get started",
+            "heading": "Your brand story deserves a real homepage",
+            "subheading": "Customize every section in the Informatic editor — swap images, rewrite copy, and publish.",
+            "primaryLabel": "Talk to us",
+            "primaryUrl": "/contact",
+            "secondaryLabel": "See pricing",
+            "secondaryUrl": "/pricing",
+            "backgroundColor": "#0f172a",
+            "textColor": "#ffffff",
+            "primaryCtaBackground": "#ffffff",
+            "primaryCtaText": "#0f172a",
+            "primaryCtaBorder": "#ffffff",
+            "primaryCtaBorderThickness": 0,
+            "primaryCtaCornerRadius": 12,
+            "primaryCtaFont": "body",
+            "primaryCtaTextCase": "default",
+            "secondaryCtaBackground": "transparent",
+            "secondaryCtaText": "#ffffff",
+            "secondaryCtaBorder": "rgba(255,255,255,0.28)",
+            "secondaryCtaBorderThickness": 1,
+            "secondaryCtaCornerRadius": 12,
+            "secondaryCtaFont": "body",
+            "secondaryCtaTextCase": "default"
+          }
+        }
+      },
+      "section_order": [
+        "hero",
+        "features_grid",
+        "split_feature",
+        "media_gallery",
+        "cta_band"
+      ]
+    },
+    "pricing": {
+      "sections": {
+        "page_shell_2_3": {
+          "id": "page_shell_2_3",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "Where to?",
+            "heading": "Tour Packages",
+            "subheading": "Discover handpicked travel experiences across India and the world.",
+            "primaryLabel": "View All Packages",
+            "primaryUrl": "#allPackages",
+            "secondaryLabel": "Learn More",
+            "secondaryUrl": "about.html",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-5.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "page_shell_2_3"
+      ]
+    },
+    "blog_list": {
+      "sections": {
+        "blog_list": {
+          "type": "blog-list",
+          "enabled": true,
+          "settings": {
+            "heading": "From the blog",
+            "subheading": "Articles and updates from your team — loaded from the content API when connected."
+          }
+        }
+      },
+      "section_order": [
+        "blog_list"
+      ]
+    },
+    "blog_post": {
+      "sections": {
+        "content": {
+          "type": "blog-post",
+          "enabled": true,
+          "settings": {
+            "heading": "Article title",
+            "body": "Blog post body will load from the host blog API when connected. In Dev Editor mode this is demo copy from theme config.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "page": {
+      "sections": {
+        "content": {
+          "type": "custom-page",
+          "enabled": true,
+          "settings": {
+            "heading": "Page title",
+            "body": "Custom page content will load from your store pages when connected.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "contact": {
+      "sections": {
+        "page_shell_2": {
+          "id": "page_shell_2",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "Contact Us",
+            "heading": "Get in Touch with Us",
+            "subheading": "We'd love to hear from you! Whether you have a question, need travel advice, or want to plan your next adventure.",
+            "primaryLabel": "Contact Us Now",
+            "primaryUrl": "#enquiry",
+            "secondaryLabel": "Home",
+            "secondaryUrl": "index.html",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b01e4bbf11feb94108976bf/theme/assets/img/Destination-5.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "page_shell_2"
+      ]
+    },
+    "faq": {
+      "sections": {
+        "faq": {
+          "type": "faq",
+          "enabled": true,
+          "settings": {
+            "heading": "Frequently asked questions",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "q1": {
+              "type": "faq-item",
+              "settings": {
+                "question": "Is Informatic an e-commerce theme?",
+                "answer": "No — Informatic is for content and information websites. Product, collection, cart, and checkout templates belong to catalog themes."
+              }
+            },
+            "q2": {
+              "type": "faq-item",
+              "settings": {
+                "question": "Can I edit navigation menus?",
+                "answer": "Yes. Header and footer menus use the same editable site menu contract as catalog store themes."
+              }
+            }
+          },
+          "block_order": [
+            "q1",
+            "q2"
+          ]
+        }
+      },
+      "section_order": [
+        "faq"
+      ]
+    },
+    "privacy": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Privacy policy",
+            "body": "Publish your privacy policy in Online Store → Policies. Until then, this placeholder copy is shown in the theme editor.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "terms": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Terms of service",
+            "body": "Publish your terms of service in Online Store → Policies. Until then, this placeholder copy is shown in the theme editor.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "return_refund": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Return and refund policy",
+            "body": "Publish your return and refund policy in Online Store → Policies.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "contact_info": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Contact information",
+            "body": "Contact information is required for EU sales. Publish it in Online Store → Policies.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "search": {
+      "sections": {
+        "content": {
+          "type": "rich-text",
+          "enabled": true,
+          "settings": {
+            "heading": "Search",
+            "body": "Search results for articles and pages will appear here when the content search API is connected.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    }
+  }
+}

@@ -148,18 +148,32 @@ class AIService {
       'gemini-pro': 'gemini-2.5-flash', 'gemini-1.0-pro': 'gemini-2.5-flash', 'gemini-pro-vision': 'gemini-2.5-flash',
       'gemini-1.5-pro': 'gemini-2.5-flash', 'gemini-1.5-flash': 'gemini-2.5-flash', 'gemini-1.5-flash-8b': 'gemini-2.5-flash',
       'gemini-1.5-pro-latest': 'gemini-2.5-flash', 'gemini-1.5-flash-latest': 'gemini-2.5-flash',
+      // 2.0-flash caps output at 8192 tokens — too small for rich site generation.
+      'gemini-2.0-flash': 'gemini-2.5-flash', 'gemini-2.0-flash-lite': 'gemini-2.5-flash',
+      'gemini-2.0-flash-001': 'gemini-2.5-flash', 'gemini-2.0-flash-lite-001': 'gemini-2.5-flash',
     };
     let model = options.model || 'gemini-2.5-flash';
     if (DEAD[model]) model = DEAD[model];
     const FALLBACK = 'gemini-2.5-flash';
+    // Older Gemini models cap output at 8192 tokens — clamp so large requests don't 400.
+    const LOW_OUTPUT = /^gemini-(1\.5|2\.0)/;
     const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
     const contents = messages.filter(m => m.role !== 'system').map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: m.content }],
     }));
+    const generationConfig = {};
+    if (typeof options.temperature === 'number') generationConfig.temperature = options.temperature;
+    if (typeof options.maxTokens === 'number' && options.maxTokens > 0) {
+      generationConfig.maxOutputTokens = LOW_OUTPUT.test(model) ? Math.min(options.maxTokens, 8192) : options.maxTokens;
+    }
+    if (options.extra && options.extra.response_format && options.extra.response_format.type === 'json_object') {
+      generationConfig.responseMimeType = 'application/json';
+    }
     const body = {
       contents: contents.length ? contents : [{ role: 'user', parts: [{ text: 'Hello' }] }],
       ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+      ...(Object.keys(generationConfig).length ? { generationConfig } : {}),
     };
 
     const callModel = (m) => axios.post(
@@ -190,6 +204,9 @@ class AIService {
     const cand = response.data && response.data.candidates && response.data.candidates[0];
     const parts = cand && cand.content && cand.content.parts;
     const text = Array.isArray(parts) ? parts.map(pt => pt.text).filter(Boolean).join('') : '';
+    if (cand && cand.finishReason === 'MAX_TOKENS') {
+      console.warn(`[aiService] Gemini response truncated at maxOutputTokens (model: ${model})`);
+    }
     if (!text) {
       const block = response.data && response.data.promptFeedback && response.data.promptFeedback.blockReason;
       const fin = cand && cand.finishReason;

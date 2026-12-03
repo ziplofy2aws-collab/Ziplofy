@@ -2,7 +2,13 @@
 
 Automated Let's Encrypt SSL for webpanel storefront custom domains.
 Worker runs on the **storefront gateway** (3.107.46.222 — nginx + certbot);
-job state lives in `webpanel_store_domains` in the shared Atlas `wabapanel` DB.
+job state lives in `webpanel_store_domains`.
+
+> ⚠️ `MONGODB_URI` in the worker env MUST point at the **same database the
+> production webpanel API writes to** — currently the `test` DB on the
+> `cluster0.6kameny` cluster, NOT the `wabapanel` DB. If the worker reads a
+> different DB it sees zero jobs and every domain stays `sslStatus:
+> not_configured` while nginx serves the fallback `*.crm-360.codiic.com` cert.
 
 ## Flow
 

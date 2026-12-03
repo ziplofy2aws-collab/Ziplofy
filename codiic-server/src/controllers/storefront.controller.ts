@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { asyncErrorHandler, CustomError } from '../utils/error.utils';
 import { InstalledThemes } from '../models/installed-themes.model';
 import { Store } from '../models/store/store.model';
@@ -316,6 +316,57 @@ export const getStorefrontThemeRuntime = asyncErrorHandler(async (req: Request, 
   }
 
   if (themeSource.kind !== 'catalog' || !themeSource.catalogThemeId) {
+    // Fallback: webpanel stores + their custom themes (incl. AI landing pages)
+    // live in the webpanel database — same Mongo server, different db name.
+    try {
+      const wpDb = mongoose.connection.useDb(
+        process.env.WEBPANEL_DB_NAME || 'wabapanel',
+        { useCache: true }
+      );
+      const storeOid = new Types.ObjectId(storeId);
+      const wpStore = await wpDb
+        .collection('webpanel_stores')
+        .findOne(
+          { _id: storeOid },
+          { projection: { appliedCustomThemeId: 1, storeName: 1 } }
+        );
+      const wpThemeId = wpStore?.appliedCustomThemeId;
+      if (wpThemeId) {
+        const wpTheme = await wpDb
+          .collection('webpanel_store_custom_themes')
+          .findOne({ _id: new Types.ObjectId(String(wpThemeId)) });
+        const cfg = wpTheme?.themeConfig;
+        if (cfg && typeof cfg === 'object') {
+          const resolvedConfig = cfg as Record<string, unknown>;
+          sanitizeStorefrontThemeMediaUrls(resolvedConfig);
+          return res.status(200).json({
+            success: true,
+            data: {
+              storeId,
+              themeId: String(wpThemeId),
+              themeName: wpTheme.themeName ?? 'Custom theme',
+              themeKind: 'store-custom',
+              isStoreCustomTheme: true,
+              remoteThemeJsUrl: null,
+              remoteThemeCssUrl: null,
+              themeConfig: resolvedConfig,
+              runtimeBaseUrl: null,
+              entryHtml: null,
+              allThemeFiles: [],
+              cssAssets: [],
+              jsAssets: [],
+              htmlUrls: [],
+              cssUrls: [],
+              jsUrls: [],
+              fileUrls: [],
+              liquid: { enabled: false, renderPagePath: null, templates: [] },
+            },
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('[storefront] webpanel theme fallback failed:', (e as Error)?.message || e);
+    }
     return res.status(200).json({
       success: true,
       data: null,

@@ -5,6 +5,7 @@ import type { StorefrontMeta } from '@/contexts/store.context';
 import { ThemeConfigProvider } from '@render-store/sdk';
 import { CustomThemeTemplatePage } from '../create-theme/runtime';
 import { renderThemePageRoutes } from '../theme-preview/ThemePageRouteElements';
+import { AiGeneratedStorefront } from './AiGeneratedStorefront';
 
 type RuntimeData = {
   themeId: string;
@@ -72,6 +73,12 @@ export function CustomThemeStorefront({ store }: { store: StorefrontMeta }) {
         <p style={{ color: '#78716c', fontSize: 14 }}>This store's theme could not be loaded.</p>
       </div>
     );
+  }
+
+  // AI Landing Page Builder themes carry an aiBlueprint — render it directly
+  // (the composer expects themeConfig.pages/sections and would render blank).
+  if ((runtime.themeConfig as { aiBlueprint?: unknown }).aiBlueprint) {
+    return <AiGeneratedStorefront themeConfig={runtime.themeConfig} storeName={store.name} />;
   }
 
   return (
