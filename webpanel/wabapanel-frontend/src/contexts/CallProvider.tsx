@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useRef, useState, useCallback, useEffect } from 'react';
 import { Phone, PhoneOff, Mic, MicOff, Loader2, ShieldQuestion } from 'lucide-react';
 import { aiCallingApi } from '@/lib/api';
+import { useAuthStore } from '@/stores/authStore';
 import toast from 'react-hot-toast';
 
 type CallStatus =
@@ -300,7 +301,12 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
   // Poll for inbound calls whenever no call is actively in progress; show the
   // incoming-call card when one arrives (also works after a previous call ended).
+  const features = useAuthStore((s) => s.features);
+  const authLoading = useAuthStore((s) => s.isLoading);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   useEffect(() => {
+    // Wait for auth/features to load; skip entirely when AI Calling isn't enabled.
+    if (authLoading || !isAuthenticated || features.aiCalling === false) return;
     const busy: CallStatus[] = ['incoming', 'requesting-mic', 'connecting', 'ringing', 'connected'];
     const iv = setInterval(async () => {
       if (busy.includes(stateRef.current.status) || pcRef.current) return;
@@ -312,10 +318,14 @@ export default function CallProvider({ children }: { children: React.ReactNode }
           incomingRef.current = c;
           setState({ status: 'incoming', phone: c.from, name: c.from, callId: c.callId, durationSec: 0 });
         }
-      } catch { /* transient */ }
+      } catch (err) {
+        // 403 = AI Calling feature not enabled for this store — stop polling entirely.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) clearInterval(iv);
+      }
     }, 3000);
     return () => clearInterval(iv);
-  }, []);
+  }, [features, authLoading, isAuthenticated]);
 
   // Ringtone for incoming calls (WebAudio, no asset needed)
   const ringCtxRef = useRef<{ ctx: AudioContext; iv: ReturnType<typeof setInterval> } | null>(null);

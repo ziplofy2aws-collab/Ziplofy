@@ -72,6 +72,7 @@ const navItems: NavItem[] = [
     group: 'main',
     children: [
       { label: 'Themes', href: '/client/themes', icon: <Paintbrush className="w-4 h-4" /> },
+      { label: 'AI Landing Page Builder', href: '/client/ai-landing-page', icon: <Sparkles className="w-4 h-4" /> },
       { label: 'Media Library', href: '/client/online-store/media-library', icon: <ImageIcon className="w-4 h-4" /> },
       { label: 'Blogs', href: '/client/online-store/blogs', icon: <BookOpen className="w-4 h-4" /> },
       { label: 'Pages', href: '/client/online-store/pages', icon: <FileText className="w-4 h-4" /> },
@@ -604,21 +605,31 @@ export default function ClientSidebar() {
   }, [toggleDesktop]);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const { logout, user, features } = useAuthStore();
+  const { logout, user, features, isLoading: authLoading, isAuthenticated } = useAuthStore();
   const { t } = useI18n();
   const [isImpersonating, setIsImpersonating] = useState(false);
   useEffect(() => { setIsImpersonating(!!localStorage.getItem('adminToken')); }, []);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
+    // Wait for auth/features; chat disabled for this store — skip the poll entirely.
+    if (authLoading || !isAuthenticated || features.chat === false) return;
+    let t: ReturnType<typeof setInterval> | null = null;
     const loadUnread = () => api.get('/conversations/unread-counts')
       .then(r => setUnreadCounts(r.data.data || {}))
-      .catch(() => {});
+      .catch((err) => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401 || status === 403) {
+          // Feature not enabled — stop polling instead of spamming 403s.
+          if (t) clearInterval(t);
+          window.removeEventListener('focus', loadUnread);
+        }
+      });
     loadUnread();
-    const t = setInterval(loadUnread, 30000);
+    t = setInterval(loadUnread, 30000);
     window.addEventListener('focus', loadUnread);
-    return () => { clearInterval(t); window.removeEventListener('focus', loadUnread); };
-  }, []);
+    return () => { if (t) clearInterval(t); window.removeEventListener('focus', loadUnread); };
+  }, [features, authLoading, isAuthenticated]);
 
   const unreadForHref = (href: string) => {
     const m = href.match(/[?&]channel=([a-z_]+)/);

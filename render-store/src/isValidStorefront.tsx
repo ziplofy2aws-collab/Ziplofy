@@ -7,6 +7,9 @@ import { shouldUseComposerRuntime } from './utils/themeComposer';
 const CustomThemeRoutes = lazy(() =>
   import('./custom-theme/CustomThemeRoutes.tsx').then((m) => ({ default: m.CustomThemeRoutes }))
 );
+const AiGeneratedStorefront = lazy(() =>
+  import('./custom-theme/AiGeneratedStorefront.tsx').then((m) => ({ default: m.AiGeneratedStorefront }))
+);
 const RemoteThemeProvider = lazy(() =>
   import('./themes/RemoteThemeProvider.tsx').then((m) => ({ default: m.RemoteThemeProvider }))
 );
@@ -88,6 +91,16 @@ export const IsValidStorefront = () => {
 
   if (passwordProtectionEnabled && !unlocked) {
     return <StorePasswordThemeGate />;
+  }
+
+  // AI Landing Page Builder themes carry a self-contained blueprint — render
+  // it with the dedicated renderer (not the create-theme composer).
+  if (isStoreCustomTheme && themeConfig && (themeConfig as { aiBlueprint?: unknown }).aiBlueprint) {
+    return (
+      <Suspense fallback={<StorefrontBootFallback />}>
+        <AiGeneratedStorefront />
+      </Suspense>
+    );
   }
 
   const useComposer = shouldUseComposerRuntime({

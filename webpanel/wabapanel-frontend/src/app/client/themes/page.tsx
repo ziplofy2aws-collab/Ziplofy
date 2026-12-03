@@ -619,6 +619,12 @@ export default function ThemesPage() {
                             <h2 className="truncate text-[14px] font-semibold text-admin-text">
                               {theme.themeName}
                             </h2>
+                            {(theme.themeConfig as { aiBlueprint?: unknown } | undefined)
+                              ?.aiBlueprint ? (
+                              <span className="shrink-0 rounded-full bg-[#00896F]/10 px-2 py-0.5 text-[11px] font-semibold text-[#00896F]">
+                                AI
+                              </span>
+                            ) : null}
                             {isApplied ? (
                               <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
                                 Live
@@ -651,7 +657,11 @@ export default function ThemesPage() {
                             </button>
                           ) : null}
                           <Link
-                            href={`/client/themes/create?id=${theme._id}`}
+                            href={
+                              (theme.themeConfig as { aiBlueprint?: unknown } | undefined)?.aiBlueprint
+                                ? `/client/ai-landing-page?theme=${theme._id}`
+                                : `/client/themes/create?id=${theme._id}`
+                            }
                             className={
                               isApplied
                                 ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`

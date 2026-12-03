@@ -1,0 +1,1372 @@
+{
+  "settings": {
+    "colors": {
+      "primary": "#e8913a",
+      "accent": "#e8913a",
+      "background": "",
+      "text": "#1a2336",
+      "surface": "",
+      "muted": "#5a6478"
+    },
+    "typography": {
+      "fontFamily": "\"Cormorant Garamond\", Georgia, \"Times New Roman\", serif",
+      "fontFamilyBody": "\"Poppins\", \"Segoe UI\", sans-serif",
+      "googleFontsUrl": "https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
+    },
+    "buttons": {
+      "primary": {
+        "background": "#e8913a",
+        "text": "#ffffff",
+        "border": "#e8913a",
+        "borderThickness": 0,
+        "cornerRadius": 10,
+        "font": "body",
+        "textCase": "default"
+      },
+      "secondary": {
+        "background": "transparent",
+        "text": "#e8913a",
+        "border": "#e8913a",
+        "borderThickness": 1,
+        "cornerRadius": 10,
+        "font": "body",
+        "textCase": "default"
+      }
+    },
+    "logo": {
+      "defaultUrl": "",
+      "faviconUrl": "",
+      "desktopHeight": 36,
+      "mobileHeight": 28
+    },
+    "whatsappWidget": {
+      "enabled": false,
+      "phone": "",
+      "message": "Hi! I have a question about your website.",
+      "greeting": "Need help? Chat with us"
+    },
+    "email": {
+      "host": "",
+      "port": "587",
+      "encryption": "tls",
+      "user": "",
+      "password": "",
+      "from": "",
+      "fromName": ""
+    },
+    "contact": {
+      "title": "Contact Us",
+      "email": "",
+      "phone": "",
+      "address": ""
+    },
+    "socialLinks": {
+      "facebook": "#facebook",
+      "twitter": "",
+      "instagram": "#instagram",
+      "linkedin": "",
+      "youtube": "#youtube"
+    }
+  },
+  "layout_order": {
+    "header": [
+      "announcement_bar",
+      "header"
+    ],
+    "footer": [
+      "footer"
+    ]
+  },
+  "sections": {
+    "announcement_bar": {
+      "id": "announcement_bar",
+      "type": "announcement-bar",
+      "enabled": true,
+      "settings": {
+        "enabled": true,
+        "backgroundColor": "#0f172a",
+        "textColor": "#ffffff"
+      },
+      "blocks": {
+        "announcement": {
+          "type": "announcement",
+          "settings": {
+            "text": "Explore India's most beautiful sdfs | Safe Travels, Better Experiences.",
+            "link": "https://ziplofy.com",
+            "linkLabel": "fuck off"
+          }
+        }
+      },
+      "block_order": [
+        "announcement"
+      ]
+    },
+    "header": {
+      "id": "header",
+      "type": "header",
+      "enabled": true,
+      "settings": {
+        "backgroundColor": "#ffffff",
+        "textColor": "#0f172a",
+        "ctaLabel": "Plan My Trip",
+        "ctaUrl": "/contact"
+      },
+      "blocks": {
+        "logo": {
+          "type": "logo",
+          "settings": {
+            "imageUrl": "",
+            "text": "Travelora Journeys Beyond Maps"
+          }
+        },
+        "menu": {
+          "type": "menu",
+          "settings": {
+            "menu": "main-menu",
+            "items": [
+              {
+                "label": "Destinations",
+                "href": "/#destinations"
+              },
+              {
+                "label": "Tour Packages",
+                "href": "/pricing"
+              },
+              {
+                "label": "Experiences",
+                "href": "/#experiences"
+              },
+              {
+                "label": "Seasonal Travel",
+                "href": "/#seasonal"
+              },
+              {
+                "label": "Travel Guide",
+                "href": "/#guides"
+              },
+              {
+                "label": "About Us",
+                "href": "/about"
+              }
+            ]
+          }
+        }
+      },
+      "block_order": [
+        "logo",
+        "menu"
+      ]
+    },
+    "footer": {
+      "id": "footer",
+      "type": "footer",
+      "enabled": true,
+      "settings": {
+        "backgroundColor": "#0f172a",
+        "textColor": "#e2e8f0"
+      },
+      "blocks": {
+        "brand": {
+          "type": "brand",
+          "settings": {
+            "title": "Travelora Journeys Beyond Maps Discover the beauty of India ",
+            "blurb": "A dense Informatic theme for brand launches — heroes, stories, proof, and photography slots without a storefront."
+          }
+        },
+        "menu": {
+          "type": "menu",
+          "settings": {
+            "menu": "footer-explore",
+            "items": [
+              {
+                "label": "Home",
+                "href": "/"
+              },
+              {
+                "label": "Destinations",
+                "href": "/#destinations"
+              },
+              {
+                "label": "Tour Packages",
+                "href": "/pricing"
+              },
+              {
+                "label": "Experiences",
+                "href": "/#experiences"
+              },
+              {
+                "label": "Seasonal Travel",
+                "href": "/#seasonal"
+              },
+              {
+                "label": "Travel Guide",
+                "href": "/#guides"
+              },
+              {
+                "label": "About Us",
+                "href": "/about"
+              },
+              {
+                "label": "Contact Us",
+                "href": "/contact"
+              }
+            ]
+          }
+        },
+        "legal": {
+          "type": "menu",
+          "settings": {
+            "menu": "footer-legal",
+            "items": [
+              {
+                "label": "Privacy",
+                "href": "/privacy"
+              },
+              {
+                "label": "Terms",
+                "href": "/terms"
+              },
+              {
+                "label": "FAQ",
+                "href": "/faq"
+              }
+            ]
+          }
+        },
+        "social": {
+          "type": "social",
+          "settings": {
+            "heading": "Follow us",
+            "facebook": "#facebook",
+            "twitter": "",
+            "instagram": "#instagram",
+            "linkedin": "",
+            "youtube": "#youtube"
+          }
+        }
+      },
+      "block_order": [
+        "brand",
+        "menu",
+        "legal",
+        "social"
+      ]
+    }
+  },
+  "templates": {
+    "404": {
+      "sections": {
+        "content": {
+          "type": "rich-text",
+          "enabled": true,
+          "settings": {
+            "heading": "Page not found",
+            "body": "The page you requested does not exist. Try the home page, blog, or search.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "index": {
+      "sections": {
+        "hero": {
+          "id": "hero",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "resdftghjkl",
+            "heading": "Where the Mountains Meet the Morning Light",
+            "subheading": "Tea Gardens, Toy Train, Himalayan Views and Timeless Colonial Charm.",
+            "primaryLabel": "Explore Darjeeling",
+            "primaryUrl": "#destinations",
+            "secondaryLabel": "Watch Our Story",
+            "secondaryUrl": "#story",
+            "mediaImageUrl": "http://localhost:5001/api/stores/6b067b20ce216c784707900a/media/file/webpanel-stores%2F6b067b20ce216c784707900a%2Fmedia%2F4eb24a58-ce9e-4b35-b75b-2e4118c5319c.webp",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "seasons": {
+          "id": "seasons",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Experience Darjeeling",
+            "heading": "A Different Beauty in Every Season",
+            "subheading": "Experience Darjeeling",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Spring",
+                "body": "Mar – May",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Spring.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Summer",
+                "body": "Jun – Aug",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/summer.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Monsoon",
+                "body": "Jul – Sep",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/monsoon.png"
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Autumn",
+                "body": "Oct – Dec",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/autumn.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "signature": {
+          "id": "signature",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Toy Train Ride",
+            "heading": "A Signature Darjeeling Experience",
+            "subheading": "Ride the iconic toy train, sip world-famous tea, watch the sunrise over Kanchenjunga and explore colonial charm — all in one unforgettable journey.",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "",
+                "body": "Toy Train Ride",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "",
+                "body": "Tea Estate Tours",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "",
+                "body": "Kanchenjunga Sunrise",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "",
+                "body": "Colonial Heritage",
+                "icon": "",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "packages": {
+          "id": "packages",
+          "type": "pricing",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Popular Packages",
+            "heading": "Handpicked Darjeeling Tour Packages",
+            "subheading": "Popular Packages",
+            "backgroundColor": "",
+            "textColor": "",
+            "dataSource": "tour_travel:packages"
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Darjeeling – Gangtok Escape",
+                "body": "5 Days & 4 Nights",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Darjeeling%E2%80%93Gangtok.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Darjeeling Tea Trails",
+                "body": "4 Days & 3 Nights",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Darjeeling-Tea-Trails.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Romantic Darjeeling",
+                "body": "6 Days & 5 Nights",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Romantic-Darjeeling.png"
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Darjeeling & Kalimpong",
+                "body": "5 Days & 4 Nights",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Darjeeling-Kalimpong.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "advantages": {
+          "id": "advantages",
+          "type": "split-feature",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Our Advantage",
+            "heading": "Why Travel With Travelora",
+            "body": "Our Advantage",
+            "point1": "Handpicked Itineraries",
+            "point2": "Best Price Guarantee",
+            "point3": "24/7 Travel Support",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Kanchenjunga.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "stories": {
+          "id": "stories",
+          "type": "testimonials",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Traveler Stories",
+            "heading": "What Our Travelers Say",
+            "subheading": "Traveler Stories",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "t1": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“The Darjeeling trip was magical! The toy train, tea gardens and Kanchenjunga views were breathtaking. Everything was well organized.”",
+                "name": "Priya Sharma",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-priya.jpg"
+              }
+            },
+            "t2": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Amazing experience with Travelora. Great hotels, friendly guide and customized itinerary. Highly recommended!”",
+                "name": "Rahul Mehta",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-rahul.jpg"
+              }
+            },
+            "t3": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Loved the peaceful vibe, beautiful sunrises and the colonial charm. The team was very supportive throughout the trip.”",
+                "name": "Ananya Desai",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-ananya.jpg"
+              }
+            }
+          },
+          "block_order": [
+            "t1",
+            "t2",
+            "t3"
+          ]
+        },
+        "blogs": {
+          "id": "blogs",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Travel Guide",
+            "heading": "Stories, Tips & Inspiration",
+            "subheading": "Travel Guide",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "A Complete Guide to the Darjeeling Toy Train Experience",
+                "body": "12 Jan 2025",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Spring.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Best Time to Visit Darjeeling: A Seasonal Guide",
+                "body": "08 Jan 2025",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/toy-train.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Top 10 Tea Estates You Must Visit in Darjeeling",
+                "body": "05 Jan 2025",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Darjeeling-Tea-Trails.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3"
+          ]
+        },
+        "plan_cta": {
+          "id": "plan_cta",
+          "type": "pricing",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Your Next Story Awaits",
+            "heading": "Plan Your Darjeeling Journey",
+            "subheading": "Your Next Story Awaits",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "hero",
+        "seasons",
+        "signature",
+        "packages",
+        "advantages",
+        "stories",
+        "blogs",
+        "plan_cta"
+      ]
+    },
+    "about": {
+      "sections": {
+        "about_hero": {
+          "id": "about_hero",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "About Travelora",
+            "heading": "More Than Just a Travel Company",
+            "subheading": "We craft meaningful journeys across India, connecting people with places, cultures and experiences that stay in their hearts forever.",
+            "primaryLabel": "Watch Our Story",
+            "primaryUrl": "#story",
+            "secondaryLabel": "Our Journey",
+            "secondaryUrl": "#journey",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/about-hero-bg.jpg",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "about_story": {
+          "id": "about_story",
+          "type": "stats-band",
+          "enabled": true,
+          "settings": {
+            "heading": "A Journey That Began With a Simple Belief",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "s1": {
+              "type": "stat-item",
+              "settings": {
+                "value": "10K+",
+                "label": "Happy Travelers"
+              }
+            },
+            "s2": {
+              "type": "stat-item",
+              "settings": {
+                "value": "86+",
+                "label": "Curated Packages"
+              }
+            },
+            "s3": {
+              "type": "stat-item",
+              "settings": {
+                "value": "25+",
+                "label": "Destinations"
+              }
+            },
+            "s4": {
+              "type": "stat-item",
+              "settings": {
+                "value": "4.8",
+                "label": "Average Rating"
+              }
+            }
+          },
+          "block_order": [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        },
+        "about_milestones": {
+          "id": "about_milestones",
+          "type": "stats-band",
+          "enabled": true,
+          "settings": {
+            "heading": "Milestones Along the Way",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "s1": {
+              "type": "stat-item",
+              "settings": {
+                "value": "",
+                "label": "2018 – The Idea A small group of travel lovers with a big dream."
+              }
+            },
+            "s2": {
+              "type": "stat-item",
+              "settings": {
+                "value": "",
+                "label": "2019 – First Trips Started with group tours to Himachal and Uttarakhand."
+              }
+            },
+            "s3": {
+              "type": "stat-item",
+              "settings": {
+                "value": "",
+                "label": "2021 – Growing Community Reached 10,000+ happy travelers across India."
+              }
+            },
+            "s4": {
+              "type": "stat-item",
+              "settings": {
+                "value": "",
+                "label": "2023 – Expanding Horizons Added new destinations, experiences and custom tours."
+              }
+            }
+          },
+          "block_order": [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        },
+        "about_team": {
+          "id": "about_team",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Meet the People",
+            "heading": "Our Team",
+            "subheading": "Meet the People",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Rahul Menon",
+                "body": "Founder & Travel Planner",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/team-rahul.jpg"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Ananya Iyer",
+                "body": "Operations Head",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/team-ananya.jpg"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Vikram Nair",
+                "body": "Destination Specialist",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/team-vikram.jpg"
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Priya Sharma",
+                "body": "Customer Care Lead",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/team-priya.jpg"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        },
+        "about_reviews": {
+          "id": "about_reviews",
+          "type": "testimonials",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Traveler Stories",
+            "heading": "What Our Travelers Say",
+            "subheading": "Traveler Stories",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "t1": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“The Darjeeling trip was perfectly organized. Toy train, tea gardens and Tiger Hill sunrise — unforgettable!”",
+                "name": "Priya Sharma",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-priya.jpg"
+              }
+            },
+            "t2": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Hotels were comfortable, transfers seamless and the guide made every day special. Highly recommend Travelora.”",
+                "name": "Rahul Mehta",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-rahul.jpg"
+              }
+            },
+            "t3": {
+              "type": "testimonial",
+              "settings": {
+                "quote": "“Loved the pace of the itinerary. Tea estate walk and colonial heritage tour were the highlights for us.”",
+                "name": "Ananya Desai",
+                "role": "",
+                "avatarImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/avatar-ananya.jpg"
+              }
+            }
+          },
+          "block_order": [
+            "t1",
+            "t2",
+            "t3"
+          ]
+        },
+        "about_recog": {
+          "id": "about_recog",
+          "type": "split-feature",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Our Recognition",
+            "heading": "Trusted by Travelers & Partners",
+            "body": "Our Recognition",
+            "point1": "India Tourism Partner",
+            "point2": "Travel Excellence Award 2023",
+            "point3": "Top Rated Travel Company",
+            "mediaImageUrl": "",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "about_cta": {
+          "id": "about_cta",
+          "type": "split-feature",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "",
+            "heading": "Let’s Create Your Next Journey",
+            "body": "Tell us your travel dreams and we’ll turn them into a personalized itinerary, just for you — no extra cost, no commitment.",
+            "point1": "",
+            "point2": "",
+            "point3": "",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/cta.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "about_hero",
+        "about_story",
+        "about_milestones",
+        "about_team",
+        "about_reviews",
+        "about_recog",
+        "about_cta"
+      ]
+    },
+    "features": {
+      "sections": {
+        "hero": {
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Capabilities",
+            "heading": "Everything you need to publish a brand site",
+            "subheading": "Heroes, storytelling splits, social proof, galleries, pricing, and contact — all editable from the Informatic sidebar.",
+            "badge": "No commerce required",
+            "primaryLabel": "View pricing",
+            "primaryUrl": "/pricing",
+            "secondaryLabel": "Read the blog",
+            "secondaryUrl": "/blog",
+            "mediaImageUrl": "",
+            "mediaLabel": "Product visual",
+            "backgroundColor": "#f8fafc",
+            "textColor": "",
+            "primaryCtaBackground": "",
+            "primaryCtaText": "",
+            "primaryCtaBorder": "",
+            "primaryCtaBorderThickness": 0,
+            "primaryCtaCornerRadius": 10,
+            "primaryCtaFont": "body",
+            "primaryCtaTextCase": "default",
+            "secondaryCtaBackground": "",
+            "secondaryCtaText": "",
+            "secondaryCtaBorder": "",
+            "secondaryCtaBorderThickness": 0,
+            "secondaryCtaCornerRadius": 10,
+            "secondaryCtaFont": "body",
+            "secondaryCtaTextCase": "default"
+          }
+        },
+        "features_grid": {
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Toolkit",
+            "heading": "Built-in sections for a brand launch",
+            "subheading": "Mix heroes, splits, proof, galleries, pricing, FAQs, and contact on any Informatic page.",
+            "backgroundColor": "#f8fafc",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Hero sections",
+                "body": "Eyebrow, headline, subcopy, dual CTAs, and hero media.",
+                "icon": "01",
+                "mediaImageUrl": ""
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Story splits",
+                "body": "Image + narrative layouts for brand chapters.",
+                "icon": "02",
+                "mediaImageUrl": ""
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Proof blocks",
+                "body": "Stats, logos, and testimonials for launch credibility.",
+                "icon": "03",
+                "mediaImageUrl": ""
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Media gallery",
+                "body": "Large photography frames for campaigns.",
+                "icon": "04",
+                "mediaImageUrl": ""
+              }
+            },
+            "f5": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Pricing tables",
+                "body": "Three-plan layouts with per-plan button styling.",
+                "icon": "05",
+                "mediaImageUrl": ""
+              }
+            },
+            "f6": {
+              "type": "feature-item",
+              "settings": {
+                "title": "FAQ accordions",
+                "body": "Question blocks merchants can expand over time.",
+                "icon": "06",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6"
+          ]
+        },
+        "split_feature": {
+          "type": "split-feature",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Product story",
+            "heading": "A homepage that sells your brand",
+            "body": "Lead with a sharp narrative, then support it with visual proof — product shots, workspace photos, or campaign art merchants can swap in seconds.",
+            "point1": "Crystal-clear value proposition above the fold",
+            "point2": "Image slots ready for launch photography",
+            "point3": "CTAs that route visitors to contact or pricing",
+            "mediaImageUrl": "",
+            "mediaLabel": "Feature image",
+            "layout": "default",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "media_gallery": {
+          "type": "media-gallery",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Visual system",
+            "heading": "Photography slots across the site",
+            "subheading": "Every major section reserves space for brand imagery.",
+            "backgroundColor": "#ffffff",
+            "textColor": ""
+          },
+          "blocks": {
+            "g1": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Hero campaign",
+                "caption": "Wide brand film still",
+                "mediaImageUrl": ""
+              }
+            },
+            "g2": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Product UI",
+                "caption": "Dashboard or editor shot",
+                "mediaImageUrl": ""
+              }
+            },
+            "g3": {
+              "type": "gallery-item",
+              "settings": {
+                "title": "Team & culture",
+                "caption": "Workspace photography",
+                "mediaImageUrl": ""
+              }
+            }
+          },
+          "block_order": [
+            "g1",
+            "g2",
+            "g3"
+          ]
+        },
+        "cta_band": {
+          "type": "cta-band",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "Get started",
+            "heading": "Your brand story deserves a real homepage",
+            "subheading": "Customize every section in the Informatic editor — swap images, rewrite copy, and publish.",
+            "primaryLabel": "Talk to us",
+            "primaryUrl": "/contact",
+            "secondaryLabel": "See pricing",
+            "secondaryUrl": "/pricing",
+            "backgroundColor": "#0f172a",
+            "textColor": "#ffffff",
+            "primaryCtaBackground": "#ffffff",
+            "primaryCtaText": "#0f172a",
+            "primaryCtaBorder": "#ffffff",
+            "primaryCtaBorderThickness": 0,
+            "primaryCtaCornerRadius": 12,
+            "primaryCtaFont": "body",
+            "primaryCtaTextCase": "default",
+            "secondaryCtaBackground": "transparent",
+            "secondaryCtaText": "#ffffff",
+            "secondaryCtaBorder": "rgba(255,255,255,0.28)",
+            "secondaryCtaBorderThickness": 1,
+            "secondaryCtaCornerRadius": 12,
+            "secondaryCtaFont": "body",
+            "secondaryCtaTextCase": "default"
+          }
+        }
+      },
+      "section_order": [
+        "hero",
+        "features_grid",
+        "split_feature",
+        "media_gallery",
+        "cta_band"
+      ]
+    },
+    "pricing": {
+      "sections": {
+        "pkg_hero": {
+          "id": "pkg_hero",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "Scenic Tea Gardens",
+            "heading": "Darjeeling Tour Packages",
+            "subheading": "Tea gardens, toy train, mountain views and unforgettable Himalayan experiences.",
+            "primaryLabel": "Home",
+            "primaryUrl": "index.html",
+            "secondaryLabel": "Tour Packages",
+            "secondaryUrl": "packages.html",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/hero-bg.png",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "pkg_catalog": {
+          "id": "pkg_catalog",
+          "type": "features-grid",
+          "enabled": true,
+          "settings": {
+            "eyebrow": "₹5,000 - ₹50,000+",
+            "heading": "Filters",
+            "subheading": "₹5,000 - ₹50,000+",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "f1": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Toy Train Joyride",
+                "body": "UNESCO heritage steam ride through misty hills.",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/toy-train.png"
+              }
+            },
+            "f2": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Tea Estate Walks",
+                "body": "Guided walks and tastings on iconic estates.",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Darjeeling%20tea.png"
+              }
+            },
+            "f3": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Tiger Hill Sunrise",
+                "body": "Watch Kanchenjunga glow at first light.",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Kanchenjunga.png"
+              }
+            },
+            "f4": {
+              "type": "feature-item",
+              "settings": {
+                "title": "Colonial Heritage Walk",
+                "body": "Explore mall road, churches and vintage charm.",
+                "icon": "",
+                "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/Himalayan-heritage.png"
+              }
+            }
+          },
+          "block_order": [
+            "f1",
+            "f2",
+            "f3",
+            "f4"
+          ]
+        }
+      },
+      "section_order": [
+        "pkg_hero",
+        "pkg_catalog"
+      ]
+    },
+    "blog_list": {
+      "sections": {
+        "blog_list": {
+          "type": "blog-list",
+          "enabled": true,
+          "settings": {
+            "heading": "From the blog",
+            "subheading": "Articles and updates from your team — loaded from the content API when connected."
+          }
+        }
+      },
+      "section_order": [
+        "blog_list"
+      ]
+    },
+    "blog_post": {
+      "sections": {
+        "content": {
+          "type": "blog-post",
+          "enabled": true,
+          "settings": {
+            "heading": "Article title",
+            "body": "Blog post body will load from the host blog API when connected. In Dev Editor mode this is demo copy from theme config.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "page": {
+      "sections": {
+        "content": {
+          "type": "custom-page",
+          "enabled": true,
+          "settings": {
+            "heading": "Page title",
+            "body": "Custom page content will load from your store pages when connected.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "contact": {
+      "sections": {
+        "contact_hero": {
+          "id": "contact_hero",
+          "type": "hero",
+          "enabled": true,
+          "settings": {
+            "variant": "background",
+            "eyebrow": "Contact Us",
+            "heading": "Let’s Plan Your Darjeeling Journey",
+            "subheading": "Have questions, need expert advice or want a customized itinerary? Our travel experts are here to help you create unforgettable memories in the Queen of Hills.",
+            "primaryLabel": "",
+            "primaryUrl": "",
+            "secondaryLabel": "",
+            "secondaryUrl": "",
+            "mediaImageUrl": "http://127.0.0.1:5000/api/informatic-themes/file/6b03d628f11feb9410897e47/theme/assets/img/contact-hero-bg.jpg",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "contact_panel": {
+          "id": "contact_panel",
+          "type": "contact",
+          "enabled": true,
+          "settings": {
+            "heading": "We’d Love to Hear From You",
+            "body": "Get in Touch Whether you’re planning a family vacation, a honeymoon, a group tour or a customized Darjeeling itinerary, our travel experts are ready to help. Reach out to us through any of the options below. Call Us +91 98765 43210 Mon – Sat, 9AM – 7PM WhatsApp +91 98765 43210 Quick chat support Email Us info@travelora.in We reply within 24 hrs Visit Our Office 123, Travelora Towers, MG Road, New Delhi View on Map → Live Chat Chat with our travel experts Available 9AM – 9PM Follow Us Stay connected for travel inspiration Send Us a Message Plan Your Darjeeling Trip Fill in the details and our travel expert will get back to you with the best options, tailored just for you. Full Name * Phone Number * 🇮🇳 +91 Email Address * Travel Destination Darjeeling Darjeeling & Gangtok Kalimpong Custom Trip Travel Dates Number of Travelers 2 Adults 1 Adult 2 Adults + Kids Group (6+) Message / Special Requirements Send Enquiry → Your information is safe with us. We respect your privacy.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "contact_offices": {
+          "id": "contact_offices",
+          "type": "contact",
+          "enabled": true,
+          "settings": {
+            "heading": "Visit Our Offices",
+            "body": "Our Locations We’d love to meet you in person and help plan your next Himalayan escape. Drop by any of our offices to discuss itineraries over a cup of tea. All Offices Delhi (HQ) Kolkata Siliguri Darjeeling New Delhi (Head Office) 123, Travelora Towers, MG Road, New Delhi – 110001 +91 98765 43210 delhi@travelora.in Mon – Sat: 9AM – 7PM · Sunday Closed Get Directions → Kolkata Office 45, Park Street, Kolkata – 700016 +91 98765 43211 Mon – Sat: 10AM – 6PM Siliguri Office 12, Hill Cart Road, Siliguri – 734001 +91 98765 43212 Mon – Sat: 9AM – 6PM",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        },
+        "contact_faq": {
+          "id": "contact_faq",
+          "type": "contact",
+          "enabled": true,
+          "settings": {
+            "heading": "Quick Answers",
+            "body": "Frequently Asked Questions View All FAQs → How can I book a Darjeeling tour package? You can book online through our packages page, fill the enquiry form, or call our travel experts. We’ll confirm availability, customize if needed, and share a secure payment link. What payment methods do you accept? We accept UPI, major credit/debit cards, net banking and bank transfer. A small advance secures your booking; the balance can be paid before travel. Can I customize my itinerary? Yes. Every package can be tailored — hotels, pace, sightseeing and add-ons like toy train rides or tea estate visits — based on your dates and group size. Are hotels and transfers included? Most packages include selected hotels, private transfers and sightseeing as listed. Exact inclusions and exclusions are shown on each package detail page. What is your cancellation policy? Cancellations made 15+ days before travel usually qualify for a partial refund. Closer dates may have higher charges. Full terms are shared with your booking confirmation. Do you provide 24/7 travel support? Yes. Once your trip starts, our local coordination team is available for on-ground assistance, hotel check-ins, transfers and any last-minute changes.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "contact_hero",
+        "contact_panel",
+        "contact_offices",
+        "contact_faq"
+      ]
+    },
+    "faq": {
+      "sections": {
+        "faq": {
+          "type": "faq",
+          "enabled": true,
+          "settings": {
+            "heading": "Frequently asked questions",
+            "backgroundColor": "",
+            "textColor": ""
+          },
+          "blocks": {
+            "q1": {
+              "type": "faq-item",
+              "settings": {
+                "question": "Is Informatic an e-commerce theme?",
+                "answer": "No — Informatic is for content and information websites. Product, collection, cart, and checkout templates belong to catalog themes."
+              }
+            },
+            "q2": {
+              "type": "faq-item",
+              "settings": {
+                "question": "Can I edit navigation menus?",
+                "answer": "Yes. Header and footer menus use the same editable site menu contract as catalog store themes."
+              }
+            }
+          },
+          "block_order": [
+            "q1",
+            "q2"
+          ]
+        }
+      },
+      "section_order": [
+        "faq"
+      ]
+    },
+    "privacy": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Privacy policy",
+            "body": "Publish your privacy policy in Online Store → Policies. Until then, this placeholder copy is shown in the theme editor.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "terms": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Terms of service",
+            "body": "Publish your terms of service in Online Store → Policies. Until then, this placeholder copy is shown in the theme editor.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "return_refund": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Return and refund policy",
+            "body": "Publish your return and refund policy in Online Store → Policies.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "contact_info": {
+      "sections": {
+        "content": {
+          "type": "store-policy",
+          "enabled": true,
+          "settings": {
+            "heading": "Contact information",
+            "body": "Contact information is required for EU sales. Publish it in Online Store → Policies.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    },
+    "search": {
+      "sections": {
+        "content": {
+          "type": "rich-text",
+          "enabled": true,
+          "settings": {
+            "heading": "Search",
+            "body": "Search results for articles and pages will appear here when the content search API is connected.",
+            "backgroundColor": "",
+            "textColor": ""
+          }
+        }
+      },
+      "section_order": [
+        "content"
+      ]
+    }
+  }
+}
