@@ -30,26 +30,27 @@ jobs:
               --exclude=node_modules --exclude=.next . \
               2>/dev/null || true
 
-      - name: Deploy wabapanel-frontend to EC2
-        uses: easingthemes/ssh-deploy@v4
+      - name: Deploy files to EC2 via rsync
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
-          REMOTE_HOST: 3.25.126.235
-          REMOTE_USER: ubuntu
-          TARGET: /home/ubuntu/Ziplofy-deploy/webpanel/wabapanel-frontend
-        with:
-          source: 'webpanel/wabapanel-frontend/'
-          exclude: 'node_modules,.next,.env*'
+          SSH_KEY: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H 3.25.126.235 >> ~/.ssh/known_hosts 2>/dev/null || true
 
-      - name: Deploy remote-themes (resolved via ../../remote-themes)
-        uses: easingthemes/ssh-deploy@v4
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
-          REMOTE_HOST: 3.25.126.235
-          REMOTE_USER: ubuntu
-          TARGET: /home/ubuntu/Ziplofy-deploy/remote-themes
-        with:
-          source: 'remote-themes/'
+          rsync -az \
+            --exclude='node_modules' \
+            --exclude='.next' \
+            --exclude='.env*' \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            webpanel/wabapanel-frontend/ \
+            ubuntu@3.25.126.235:/home/ubuntu/Ziplofy-deploy/webpanel/wabapanel-frontend/
+
+          rsync -az \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
+            remote-themes/ \
+            ubuntu@3.25.126.235:/home/ubuntu/Ziplofy-deploy/remote-themes/
 
       - name: Install, build, and restart PM2 on EC2
         uses: appleboy/ssh-action@v1.0.3
