@@ -69,7 +69,7 @@ jobs:
             --exclude=sessions \
             --exclude=ecosystem.config.cjs \
             -e "ssh -i ~/.ssh/gateway_deploy_key -o StrictHostKeyChecking=no" \
-            gateway-server/ ubuntu@3.26.187.13:/home/ubuntu/Ziplofy/gateway-server/
+            . ubuntu@3.26.187.13:/home/ubuntu/Ziplofy/gateway-server/
 
       - name: Clean up temporary SSH key
         if: always()
