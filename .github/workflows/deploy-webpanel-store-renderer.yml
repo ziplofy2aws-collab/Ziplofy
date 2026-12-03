@@ -1,14 +1,3 @@
-# Required GitHub Secrets:
-#   WEBPANEL_STORE_RENDERER_EC2_SSH_KEY - Private SSH key for EC2 (contents of .pem file)
-# EC2 host (hardcoded): 52.77.118.136 (webpanel storefront / store-renderer)
-# SSH user (hardcoded): ubuntu
-# Deploy path (hardcoded): /var/www/webpanel-store-renderer
-# Preview port: 3003 (behind nginx / wildcard host *.crm-360.codiic.com)
-#
-# NOTE: vite aliases @informatic-theme to ../../remote-themes/informatic.
-# Keep remote-themes available on the server relative to this deploy path,
-# or place a copy/symlink so the production build can resolve theme sources.
-
 name: Deploy webpanel-store-renderer to EC2
 
 on:
