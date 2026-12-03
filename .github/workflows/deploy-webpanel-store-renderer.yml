@@ -103,12 +103,16 @@ jobs:
           npm ci
           npm run build
 
-      - name: Ship dist to preview/storefront edge
-        uses: easingthemes/ssh-deploy@v4
+      - name: Ship dist to preview/storefront edge via rsync
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.WEBPANEL_RENDERER_EDGE_EC2_SSH_KEY }}
-          REMOTE_HOST: 3.107.46.222
-          REMOTE_USER: ubuntu
-          TARGET: /var/www/webpanel-store-renderer
-        with:
-          source: 'webpanel/webpanel-store-renderer/dist/'
+          SSH_KEY: ${{ secrets.WEBPANEL_RENDERER_EDGE_EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/renderer_edge_key
+          chmod 600 ~/.ssh/renderer_edge_key
+          ssh-keyscan -H 3.107.46.222 >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          rsync -az \
+            -e "ssh -i ~/.ssh/renderer_edge_key -o IdentitiesOnly=yes" \
+            webpanel/webpanel-store-renderer/dist/ \
+            ubuntu@3.107.46.222:/var/www/webpanel-store-renderer/
