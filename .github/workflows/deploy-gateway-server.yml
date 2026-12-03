@@ -56,15 +56,24 @@ jobs:
               2>/dev/null || true
 
       - name: Deploy to EC2
-        uses: easingthemes/ssh-deploy@v4
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.GATEWAY_SERVER_EC2_SSH_KEY }}
-          REMOTE_HOST: 3.26.187.13
-          REMOTE_USER: ubuntu
-          TARGET: /home/ubuntu/Ziplofy/gateway-server
-        with:
-          source: 'gateway-server/'
-          exclude: 'node_modules,.env*,uploads,sessions,ecosystem.config.cjs'
+          SSH_KEY: ${{ secrets.GATEWAY_SERVER_EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/gateway_deploy_key
+          chmod 600 ~/.ssh/gateway_deploy_key
+          rsync -az --delete \
+            --exclude=node_modules \
+            --exclude='.env*' \
+            --exclude=uploads \
+            --exclude=sessions \
+            --exclude=ecosystem.config.cjs \
+            -e "ssh -i ~/.ssh/gateway_deploy_key -o StrictHostKeyChecking=no" \
+            gateway-server/ ubuntu@3.26.187.13:/home/ubuntu/Ziplofy/gateway-server/
+
+- name: Clean up temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/gateway_deploy_key
 
       - name: Install deps and restart PM2 on EC2
         uses: appleboy/ssh-action@v1.0.3
