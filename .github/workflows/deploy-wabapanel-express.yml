@@ -54,15 +54,23 @@ jobs:
               2>/dev/null || true
 
       - name: Deploy to EC2
-        uses: easingthemes/ssh-deploy@v4
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.WABAPANEL_EXPRESS_EC2_SSH_KEY }}
-          REMOTE_HOST: 3.26.187.13
-          REMOTE_USER: ubuntu
-          TARGET: /var/www/wabapanel-express
-        with:
-          source: 'webpanel/wabapanel-express/'
-          exclude: 'node_modules,uploads,wa_sessions,.env*'
+          SSH_KEY: ${{ secrets.WABAPANEL_EXPRESS_EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/wabapanel_deploy_key
+          chmod 600 ~/.ssh/wabapanel_deploy_key
+          rsync -az --delete \
+            --exclude=node_modules \
+            --exclude='.env*' \
+            --exclude=uploads \
+            --exclude=wa_sessions \
+            -e "ssh -i ~/.ssh/wabapanel_deploy_key -o StrictHostKeyChecking=no" \
+            webpanel/wabapanel-express/ ubuntu@3.26.187.13:/var/www/wabapanel-express/
+
+      - name: Clean up temporary SSH key
+        if: always()
+        run: rm -f ~/.ssh/wabapanel_deploy_key
 
       - name: Install deps and restart PM2 on EC2
         uses: appleboy/ssh-action@v1.0.3
