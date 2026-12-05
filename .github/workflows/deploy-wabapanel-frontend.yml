@@ -20,7 +20,7 @@ jobs:
       - name: Backup current deployment on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 3.25.126.235
+          host: 54.153.232.226
           username: ubuntu
           key: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
           script: |
@@ -37,7 +37,7 @@ jobs:
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 3.25.126.235 >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh-keyscan -H 54.153.232.226 >> ~/.ssh/known_hosts 2>/dev/null || true
 
           rsync -az \
             --exclude='node_modules' \
@@ -45,17 +45,17 @@ jobs:
             --exclude='.env*' \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
             webpanel/wabapanel-frontend/ \
-            ubuntu@3.25.126.235:/home/ubuntu/Ziplofy-deploy/webpanel/wabapanel-frontend/
+            ubuntu@54.153.232.226:/home/ubuntu/Ziplofy-deploy/webpanel/wabapanel-frontend/
 
           rsync -az \
             -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes" \
             remote-themes/ \
-            ubuntu@3.25.126.235:/home/ubuntu/Ziplofy-deploy/remote-themes/
+            ubuntu@54.153.232.226:/home/ubuntu/Ziplofy-deploy/remote-themes/
 
       - name: Install, build, and restart PM2 on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 3.25.126.235
+          host: 54.153.232.226
           username: ubuntu
           key: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
           script: |

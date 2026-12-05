@@ -1,8 +1,8 @@
 # Required GitHub Secrets:
 #   GATEWAY_SERVER_EC2_SSH_KEY - Private SSH key for EC2 (contents of .pem file)
 #   (Same EC2 as wabapanel-api — if the same key pair is authorized for
-#   ubuntu@3.26.187.13, reusing WABAPANEL_EXPRESS_EC2_SSH_KEY's value is fine.)
-# EC2 host (hardcoded): 3.26.187.13
+#   ubuntu@54.153.181.35, reusing WABAPANEL_EXPRESS_EC2_SSH_KEY's value is fine.)
+# EC2 host (hardcoded): 54.153.181.35
 # SSH user (hardcoded): ubuntu
 # Deploy path (hardcoded): /home/ubuntu/Ziplofy/gateway-server
 # PM2 process: gateway-server — this workflow only ever restarts that process.
@@ -45,7 +45,7 @@ jobs:
       - name: Backup current deployment on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 3.26.187.13
+          host: 54.153.181.35
           username: ubuntu
           key: ${{ secrets.GATEWAY_SERVER_EC2_SSH_KEY }}
           script: |
@@ -69,7 +69,7 @@ jobs:
             --exclude=sessions \
             --exclude=ecosystem.config.cjs \
             -e "ssh -i ~/.ssh/gateway_deploy_key -o StrictHostKeyChecking=no" \
-            . ubuntu@3.26.187.13:/home/ubuntu/Ziplofy/gateway-server/
+            . ubuntu@54.153.181.35:/home/ubuntu/Ziplofy/gateway-server/
 
       - name: Clean up temporary SSH key
         if: always()
@@ -78,7 +78,7 @@ jobs:
       - name: Install deps and restart PM2 on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 3.26.187.13
+          host: 54.153.181.35
           username: ubuntu
           key: ${{ secrets.GATEWAY_SERVER_EC2_SSH_KEY }}
           script: |
