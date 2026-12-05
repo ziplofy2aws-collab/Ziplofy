@@ -12,8 +12,7 @@ const emailUser = process.env.EMAIL_ADDRESS?.trim();
 const emailPass = (process.env.EMAIL_PASSWORD ?? '').replace(/\s/g, '');
 
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  host: 'smtp.gmail.com',
+  host: 'smtp.hostinger.com',
   port: 465,
   secure: true,
   auth: {
@@ -26,12 +25,6 @@ const transporter = nodemailer.createTransport({
 transporter.verify(function (error: Error | null, success?: boolean) {
   if (error) {
     console.error('Nodemailer configuration error:', error.message);
-    if (error.message?.includes('Invalid login')) {
-      console.error(
-        'Gmail tip: Use an App Password (not your regular password). ' +
-        'Go to Google Account > Security > 2-Step Verification > App passwords'
-      );
-    }
   } else {
     console.log('Nodemailer is ready to send emails');
   }

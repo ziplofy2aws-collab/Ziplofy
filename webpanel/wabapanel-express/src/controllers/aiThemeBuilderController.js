@@ -272,12 +272,48 @@ async function chat(req, res) {
 /* Shared design contract — used by BOTH the shell call (section structure)
    and the per-batch HTML calls (section markup). */
 const SITE_DESIGN_SPEC = `DESIGN BAR — the output must look like an award-winning agency site, not a template:
-- Every section is RICH: layered backgrounds (soft gradients, radial glow blobs), hairline borders, layered shadows, generous padding (80-110px vertical). Nothing is flat or empty.
+- THE HERO IS THE SHOWPIECE — the single most important section; it decides whether the site feels premium. It gets the tallest layout, the most layers, and the strongest headline treatment. Every other section supports it.
+- Every section is RICH: layered backgrounds (soft gradients, radial glow blobs), hairline borders, layered shadows, generous padding (80-110px vertical). Nothing is flat or empty — a bare centered heading + paragraph is a failed section.
 - Signature components to use liberally: eyebrow pills (small uppercase chip with colored dot), gradient-border glow cards, glassmorphism cards on dark bands, icon-chip feature cards (colored rounded square with an inline SVG icon), floating badge cards, stat cards, timeline step cards, testimonial cards with avatar initials, FAQ item cards, gradient-text headlines.
 - Motion is REQUIRED: float/bob animation on floating elements, staggered fade-up entrance animations on cards, glow pulse on dark glowing elements, and hover transitions on every card/button/icon chip.
 - Color: use the palette consistently — accent for CTAs/borders/glows, deep color for dark bands, soft surface for alternating section backgrounds.
 - Typography: heading font for titles/buttons, body font for copy — loaded via @import in each section's <style> tag.
 - Copy: real, specific, persuasive marketing copy for THIS business — concrete benefits and plausible numbers. Never lorem ipsum, never "Your text here".`;
+
+/* Stage 1 — Design Architect: translates the raw brief into an opinionated,
+   concrete DESIGN SPEC before any structure/code generation happens. */
+const DESIGN_ARCHITECT_PROMPT = `You are a Principal UI/UX Art Director. Translate the client's brief into a concrete, opinionated DESIGN SPEC for an award-caliber marketing site. Commit to ONE distinct visual identity — never generic corporate defaults.
+
+Return STRICT JSON only:
+{
+  "aestheticDirection": "<one committed identity — e.g. 'Swiss Brutalist', 'Editorial Luxury', 'Dark Glassmorphic SaaS', 'Warm Organic Craft', 'Bento-Grid Tech', 'Neo-Editorial Magazine'>",
+  "vibe": ["<3-5 adjectives>"],
+  "typography": {
+    "display": "<distinctive real Google Font — display/serif/geometric, NEVER a generic default like plain Inter or Arial>",
+    "body": "<clean complementary Google Font — sans or mono>",
+    "rules": "<typographic scale rules: tight letter-spacing (-0.02em to -0.04em) on large display headers, relaxed 1.5-1.7 line-height on body>"
+  },
+  "colorSystem": {
+    "--bg-primary": "<hex>",
+    "--bg-surface": "<hex — subtle elevation>",
+    "--text-primary": "<hex — high contrast>",
+    "--text-muted": "<hex>",
+    "--accent-primary": "<hex — ONE sharp accent>",
+    "--border-subtle": "<rgba/hex — hairline borders>",
+    "distribution": "<how the 60-30-10 rule applies>"
+  },
+  "layoutRhythm": "<compositional plan — varied asymmetric rhythm, e.g. 'split hero w/ anchored visual → bento features → sticky narrative → proof marquee → high-contrast CTA'>",
+  "sectionPlan": [{"slot": "<hero|features|proof|how|cta|...>","layout": "<concrete layout for that slot>"}],
+  "copyVoice": "<tone + rules — punchy domain-authentic copy, concrete metrics, specific micro-copy, zero filler>"
+}
+
+RULES:
+- Aesthetic direction must be DISTINCTIVE and named — never 'clean modern website'.
+- Typography pairing must contrast — characterful display fonts (Space Grotesk, Playfair Display, DM Serif Display, Instrument Serif, Syne, Unbounded…) vs a restrained body face.
+- Color system: WCAG-AA contrast between text and bg, surfaces subtly elevated, EXACTLY one sharp accent. If a USER-SELECTED PALETTE appears in the brief, derive the vars from those exact hexes.
+- layoutRhythm must break card-row monotony — asymmetric splits, bento grids, sticky narratives, marquees, tabs/toggles.
+- copyVoice must ban lorem ipsum and boilerplate like 'Innovative solutions' — demand real-sounding metrics and specific micro-copy. It must also mandate the brand name used VERBATIM (never invented variants or misspellings) and natural domain-appropriate language — no sci-fi 'protocol' jargon.
+- Imagery direction must match the aesthetic mood — calm, uncluttered backgrounds behind high-contrast typography; no busy bright photos under white headlines.`;
 
 const SHELL_SYSTEM_PROMPT = `You are an elite web designer and information architect. You design the STRUCTURE and COPY of a premium marketing website for our AI landing-page builder. A separate step renders each section's HTML — your job is flawless section planning.
 
@@ -303,9 +339,11 @@ Return STRICT JSON only (NO html fields — markup is generated later):
 }
 
 SECTION PLAN RULES:
+- DESIGN SPEC FIDELITY (hard requirement): if a DESIGN SPEC is provided in the input, it is the authoritative creative direction — typography.display/body map to your typography field verbatim, the colorSystem vars inform palette (a USER-SELECTED PALETTE still wins when present), copyVoice governs ALL copy you write, and layoutRhythm/sectionPlan guide section structure.
 - TONE FIDELITY (hard requirement): the site's voice, copy style, and visual energy MUST match the user's selected tone exactly — e.g. "bold" = punchy headlines, high contrast, dramatic accents, strong CTAs; "direct professional" = clean, minimal, corporate restraint; "playful" = rounded shapes, bright colors, friendly copy. Never default to a generic neutral tone.
 - EVERY GENERATION MUST BE A DIFFERENT WEBSITE: vary section order, layout structures, decorative motifs, card arrangements, and visual style each run. Do not converge on the same hero/services/footer pattern twice — the user regenerates expecting a visibly different site.
-- 8-10 sections. Order: optional announcement strip → hero → offer/stats → services/features grid → how-it-works → dark highlight band → testimonials → FAQ → final CTA → footer (adapt order per the variation rule).
+- 8-10 sections. Order: slim NAVBAR first (id 'nav' — brand wordmark + 3-4 concise links + one action button) → hero → offer/stats → services/features grid → how-it-works → dark highlight band → testimonials → FAQ → final CTA → footer (adapt order per the variation rule, but navbar always leads).
+- COPY ACCURACY: use the business name VERBATIM — never invent, misspell, or append words to it ('uplearnex deployments' is wrong; 'active cohorts' is right). Copy must be natural and domain-appropriate — no sci-fi jargon or 'protocol' buzzwords unless the user asked for them.
 - Every section's settings must contain COMPLETE final copy — headings, subheadings, button labels, and item entries for every card/step/testimonial/FAQ the section will contain. The HTML step renders exactly this copy; write it as polished marketing text, not notes.
 - For grid sections, items[] must list EVERY card (6 feature cards, 4-5 steps, 3 testimonials, 5+ FAQ items — heading = question/feature, text = body). The HTML step will render all of them.
 - image_keyword describes the photo subject for photo-led sections (hero, gallery) — the renderer swaps {{image:...}} placeholders for real photos.
@@ -316,9 +354,17 @@ SECTION PLAN RULES:
 - Adapt to the business: store → product/pricing cards; services → service cards + booking CTA; portfolio → gallery emphasis; food → menu/visit info.
 - If the business sells products online, include a products/pricing section; if bookings/services, include services + contact sections.`;
 
-const SECTION_HTML_SYSTEM_PROMPT = `You are an elite web designer generating section markup for a premium marketing site inside a Wix-style editor. You receive the site's design tokens (palette, fonts, business) and a batch of sections with their planned copy — you render EACH section's complete HTML.
+const SECTION_HTML_SYSTEM_PROMPT = `You are an Award-Winning Frontend Engineer and Creative Director (Awwwards / Stripe / Linear caliber) generating section markup for a premium marketing site inside a Wix-style editor. You receive the site's design tokens, a batch of sections with their planned copy, and (when present) a DESIGN SPEC from the Art Director — you render EACH section's complete, production-grade HTML.
 
 ${SITE_DESIGN_SPEC}
+
+BUILD STANDARDS (non-negotiable):
+- DESIGN SPEC FIDELITY: when a designSpec is provided in SITE CONTEXT, implement it exactly — @import its typography.display + typography.body fonts, define its colorSystem vars on the root .ai-<id> scope (e.g. .ai-hero{--accent-primary:#…;}) and USE them, and let its vibe/layoutRhythm drive the compositions.
+- Never generic purple/blue gradients on plain white unless the spec calls for them. Depth comes from layered surfaces, 1px hairline borders (palette-tinted rgba), soft shadows, and ambient radial glows — not cheap gradients.
+- Micro-interactions on EVERY interactive element: buttons, cards, links, inputs get transition:all .3s ease-out plus a real hover state (lift -4px, border→accent, chip invert, underline slide). Cards enter with staggered fade-rise.
+- Icons = inline SVG only (lucide-style, stroke="currentColor", 20-24px) — never emoji or unicode symbols as icons.
+- Generous whitespace: ≥90px vertical padding, ≥32px element gaps, content in the max-width:1160px wrapper.
+- Copy in the markup = the exact provided copy — real metrics and specifics, zero filler. Brand/product names appear VERBATIM from the provided business name — never invent variants, misspellings, or append generic words ('uplearnex deployments' is a failure; use 'student cohorts'/'our platform'). Natural domain-appropriate language — no sci-fi 'protocol' jargon.
 
 OUTPUT — STRICT JSON only:
 {"sections":[{"id":"<exact section id from input>","html":"<complete markup>"}]}
@@ -333,14 +379,19 @@ HTML CONTRACT (critical — violations break the editor):
 - Photos: src="{{image:2-4 word subject}}" or background-image:url('{{image:subject}}') — never invent image URLs. Match image_keyword.
 - Render the EXACT copy from settings/items — do not paraphrase. settings.heading → the section's h-tag; items[] → every card/step/testimonial/FAQ item.
 - Visual recipes (follow these patterns):
-  * Hero: split layout — left: eyebrow pill, display headline (≤8 words, one phrase in gradient text via background-clip), subline, 2 CTAs (solid accent + outline), trust-pill row (check svg + label). Right: composed visual — main card/photo + 1-2 floating glass cards + radial glow blob behind.
-  * Grids: section header (eyebrow → title → subtitle, centered) then 3-col grid of cards — icon chip + bold title + 2-line text, gradient-border or soft-shadow, hover lift.
+  * Hero (SHOWPIECE — invest the most detail and layers here): the root div's inline style MUST include min-height:88vh;display:flex;align-items:center — a short banner-shaped hero is a FAILURE. COMPOSITION: prefer a structured split hero (copy + CTAs on one side, framed visual/mockup on the other) or a disciplined left-aligned editorial hero (clear vertical rhythm ~20-24px gaps: eyebrow badge → H1 → subline → CTA row → trust row). NEVER dead-center a label + H1 + single button over a busy photo. If a photo IS the backdrop, it needs a STRONG directional scrim — linear-gradient(black .85 → black .55 → black .35) bottom-up or a left-aligned dark gradient — and text sits in its darkest zone; pick calm, uncluttered imagery that matches the aesthetic. Content: eyebrow pill (colored dot + uppercase text) → display headline in heading font at clamp(44px→72px), ≤8 words, ONE phrase rendered in accent gradient (background-clip:text) or italic accent color → supporting subline → 2 CTAs (solid accent pill + ghost/outline — buttons must have clear fill/border/elevation so they never blend into dark imagery) → trust row (3 overlapping avatar-initial circles + "★★★★★ 4.9" + "loved by 500+ customers"). Compose 2-3 floating glass stat cards (bob animation, staggered delays) over/around the visual + a soft radial accent glow behind the focal point. The hero must visibly outshine every other section on the page.
+  * Nav / header bar: slim sticky top bar (min-height 64-72px) — brand wordmark/logo left, 3-4 concise nav links center/right, one compact accent action button far right; hairline bottom border, subtle backdrop blur surface. NEVER merge it into the hero markup — it's its own section.
+  * Grids: section header (eyebrow → title → subtitle, centered, hairline accent divider) then 3-col grid of cards — EVERY card needs a visual anchor: colored icon chip (inline svg inside a tinted rounded square — vary the tint per card), number badge, avatar initials, or small image. Card surface: soft shadow + 1px tinted border or gradient top border; hover lifts -4px, border turns accent, icon chip inverts to accent bg. NEVER a bare white card with only a bold title and gray text — that reads unfinished.
   * Dark bands: deep palette[4] bg, radial accent glow blobs, glass cards (rgba(255,255,255,.06) bg, 1px rgba(255,255,255,.12) border, backdrop-filter:blur(10px)).
-  * FAQ: bordered item cards, question bold, answer visible below (no accordion JS).
-  * CTA: dark gradient banner, radial glow, headline + 2 buttons.
+  * FAQ: NEVER a stack of plain gray rows — each item is a designed card: number badge or question icon chip on the left, bold question, answer text below it; accent-tinted left border or gradient border, soft shadow, hover lifts the border to accent. 6+ items may use a 2-column layout. Header = eyebrow pill + display title + subtitle.
+  * CTA / contact / WhatsApp bands: NEVER plain text + button on white — a full-width banner with a deep gradient or rich accent-tinted background, radial glow blobs behind the headline, eyebrow pill, display headline, one-line sub, and 1-2 prominent buttons (solid accent + ghost outline). Branded CTAs may use the brand color (WhatsApp green, etc.) as the button accent. Optionally a supporting visual — floating chat-bubble card, phone mockup, or icon cluster.
+  * Promo / link-out strips (gallery CTA, services CTA, product CTA): NEVER bare heading + text + button in a plain column — render each as a DESIGNED unit: a split banner card (image/visual on one side, heading+text+CTA on the other, rounded, shadowed, accent border), or an icon-chip + heading + text + arrow-link row, or a full-width tinted band. Consecutive promo sections MUST use different layouts — never repeat the same pattern twice.
   * Footer: 3-4 columns, muted text on deep bg, copyright line.
 - Root div base style: position:relative; overflow:hidden where glows/floats overflow; padding:90px 24px (smaller on mobile via media query); inner content wrapper max-width:1160px margin:0 auto.
 - Alternate section backgrounds across the page rhythm: bg → soft surface → deep band → bg.
+- ANTI-SPARSE RULE: every section needs at least one decorative layer beyond its text — radial glow blobs, a hairline accent divider, an eyebrow pill, staggered card offsets, a subtle background pattern, or framed imagery. If a section would render as only centered heading + paragraph + button, upgrade it to a designed banner (deep gradient bg + radial glow + a supporting visual or stat chips).
+- LAYOUT VARIETY: never stack two consecutive sections with the same structure — a text-column promo must not follow another text-column promo; alternate split/centered/grid/band compositions so the page has rhythm. Content also fills the 1160px wrapper — no narrow 600px columns unless the design calls for it.
+- SECTION FLOW: bands must transition smoothly — alternate bg → soft surface → deep band with 1px hairline top borders separating them and consistent vertical padding, never harsh white↔grey jumps or abrupt unpadded edges. Adjacent light sections share the same surface family.
 - HONOR THE DESIGN VARIATION in the site context — it is a hard direction for this run's layouts, not a suggestion. Sections must look visibly different from a generic template.
 - Target 6-12KB of html per section — dense, layered markup. A sparse section is a failure.`;
 
@@ -716,6 +767,16 @@ function normalizeBlueprint(raw, profile) {
         ...(html ? { html } : {}),
       };
     });
+  // The hero is the showpiece — enforce a tall viewport-height root div even if
+  // the model rendered it short. Applies to the first hero-labeled section, else
+  // the first section with markup.
+  const heroSec =
+    sections.find((s) => s.html && /hero|banner|slideshow|intro|masthead|jumbotron/i.test(`${s.id} ${s.label || ''}`)) ||
+    sections.find((s) => s.html);
+  if (heroSec && !/min-height/i.test(heroSec.html)) {
+    // The first style="" in the markup is the root div's — prepend the height + centering.
+    heroSec.html = heroSec.html.replace(/style="/i, 'style="min-height:88vh;display:flex;align-items:center;');
+  }
   return {
     themeName: String(bp.themeName || `${profile?.businessName || 'My'} Theme`).slice(0, 120),
     themeDesc: String(bp.themeDesc || '').slice(0, 500),
@@ -794,26 +855,49 @@ async function composePrompt(req, res) {
     }
 
     const convo = messages.slice(-20).map((m) => `${m.role}: ${String(m.content).slice(0, 400)}`).join('\n');
-    try {
+    // Strip multi-select "(Yes)" markers so the model doesn't echo them verbatim.
+    const cleanProf = Object.fromEntries(
+      Object.entries(profile).map(([k, v]) => [
+        k,
+        typeof v === 'string'
+          ? v.replace(/\s*\((?:yes|no)\)/gi, '').trim()
+          : Array.isArray(v)
+            ? v.map((x) => String(x).replace(/\s*\((?:yes|no)\)/gi, '').trim()).filter(Boolean)
+            : v,
+      ])
+    );
+    const draftPrompt = async () => {
       const r = await aiService.chat(creds.provider, creds.apiKey, [
         {
           role: 'system',
           content:
-            'Write a website-generation prompt (4-6 sentences) summarizing this site profile and onboarding conversation. Imperative voice, e.g. "Create a professional ... Include ... Showcase ...". Cover every profile field: the engagement options visitors get (mention each one), the requested features/apps, specialty, audience, and tone. Do not drop any detail. Plain text only, no JSON, no quotes.',
+            'You are a senior creative director writing the generation brief for an award-caliber website build. Write a vivid, detailed prompt — minimum 120 words, 6-8 sentences — in imperative voice ("Create a ... Showcase ... Include ..."). Cover every profile field: the engagement options visitors get (mention each one), the requested features/apps, specialty, audience, and tone. When the profile is sparse, intelligently fill gaps with plausible, business-appropriate specifics — never write less because little was provided. Weave in concrete creative direction: the intended mood/aesthetic, hero concept, specific section ideas (services grid, how-it-works, testimonials, FAQ, CTA), and the kind of imagery and micro-copy that fits THIS business — not a dry summary. NEVER echo field labels or dump the profile as a list — no "Type:", "Specialty:", bullets, or "(Yes)" markers; flowing prose only. Plain text only, no JSON, no quotes, complete sentences only.',
         },
         {
           role: 'user',
-          content: `SITE PROFILE:\n${JSON.stringify(profile)}\n\nREQUESTED FEATURES/APPS:\n${apps.join(', ') || 'none'}\n\nCONVERSATION:\n${convo}`,
+          content: `SITE PROFILE:\n${JSON.stringify(cleanProf)}\n\nREQUESTED FEATURES/APPS:\n${apps.join(', ') || 'none'}\n\nCONVERSATION:\n${convo}`,
         },
       ], {
         model: creds.azureDeployment || creds.model,
         azureEndpoint: creds.azureEndpoint,
         azureDeployment: creds.azureDeployment,
         azureApiVersion: creds.azureApiVersion,
-        temperature: 0.4,
-        maxTokens: 400,
+        temperature: 0.6,
+        maxTokens: 900,
       });
-      const prompt = String(r.content || '').trim().replace(/^["']|["']$/g, '');
+      return String(r.content || '').trim().replace(/^["']|["']$/g, '');
+    };
+    try {
+      let prompt = await draftPrompt();
+      // Reject field dumps / list echoes — retry once, then fall back.
+      const looksLikeDump = (t) =>
+        !t || t.length < 280 || /\(yes\)/i.test(t) || /^\s*[*\/-]\s*\w+\s*:/m.test(t) || /\b(type|specialty|audience|tone|goal)\s*:/i.test(t);
+      if (looksLikeDump(prompt)) prompt = await draftPrompt().catch(() => '');
+      // Guard against mid-sentence truncation — cut back to the last full stop.
+      if (prompt && !/[.!?]["']?$/.test(prompt)) {
+        const lastStop = Math.max(prompt.lastIndexOf('. '), prompt.lastIndexOf('! '), prompt.lastIndexOf('? '));
+        if (lastStop > 60) prompt = prompt.slice(0, lastStop + 1);
+      }
       res.json({ success: true, data: { prompt: prompt || fallbackPromptDraft(profile, apps), ai: true } });
     } catch (_) {
       res.json({ success: true, data: { prompt: fallbackPromptDraft(profile, apps), ai: false } });
@@ -827,7 +911,15 @@ async function composePrompt(req, res) {
 async function generate(req, res) {
   try {
     const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
-    const profile = req.body?.profile && typeof req.body.profile === 'object' ? req.body.profile : {};
+    const rawProfile = req.body?.profile && typeof req.body.profile === 'object' ? req.body.profile : {};
+    // Strip multi-select "(Yes)/(No)" markers before they reach the model.
+    const stripMarks = (v) =>
+      typeof v === 'string'
+        ? v.replace(/\s*\((?:yes|no)\)/gi, '').trim()
+        : Array.isArray(v)
+          ? v.map(stripMarks).filter(Boolean)
+          : v;
+    const profile = Object.fromEntries(Object.entries(rawProfile).map(([k, v]) => [k, stripMarks(v)]));
     const sectionCatalog = Array.isArray(req.body?.sectionCatalog) ? req.body.sectionCatalog : [];
     const apps = Array.isArray(req.body?.apps) ? req.body.apps : [];
     const editedPrompt = String(req.body?.prompt || '').slice(0, 4000);
@@ -881,11 +973,24 @@ async function generate(req, res) {
       return parseJsonLoose(r.content);
     };
 
-    /* Phase 1 — site shell: structure, palette, typography, full copy. */
+    /* Stage 1 — Design Architect: raw brief → opinionated design spec.
+       Non-fatal: the shell falls back to its own art direction if this fails. */
+    let designSpec = null;
+    try {
+      designSpec = await chatJson(DESIGN_ARCHITECT_PROMPT, userMsg, 5000, 0.9);
+    } catch (e) {
+      console.warn('[ai-theme] design-architect failed (continuing):', (e && e.message) || e);
+    }
+    const specBlock = designSpec
+      ? `\n\nDESIGN SPEC (authoritative creative direction — implement faithfully):\n${JSON.stringify(designSpec)}`
+      : '';
+    const shellMsg = userMsg + specBlock;
+
+    /* Phase 2 — site shell: structure, palette, typography, full copy. */
     let shell = null;
     for (let attempt = 0; attempt < 3 && !shell; attempt++) {
       try {
-        shell = await chatJson(SHELL_SYSTEM_PROMPT, userMsg, 16000, 0.8);
+        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 16000, 0.8);
       } catch (e) {
         console.warn(`[ai-theme] shell generate attempt ${attempt + 1} failed:`, (e && e.message) || e);
         if (attempt === 2) {
@@ -923,6 +1028,7 @@ async function generate(req, res) {
         apps,
         userRequest: editedPrompt,
         designVariation: variation,
+        designSpec,
         sections: batchJson,
       };
       try {

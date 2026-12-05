@@ -160,6 +160,9 @@ export default function ThemesPage() {
   const [deletingCustomId, setDeletingCustomId] = useState<string | null>(null);
   const [applyingCustomId, setApplyingCustomId] = useState<string | null>(null);
   const [uninstallingId, setUninstallingId] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [previewModal, setPreviewModal] = useState<{
     isOpen: boolean;
     themeId: string;
@@ -357,6 +360,40 @@ export default function ThemesPage() {
     } finally {
       setDeletingCustomId(null);
     }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    if (
+      !window.confirm(
+        `Delete ${ids.length} selected theme${ids.length > 1 ? 's' : ''}? This cannot be undone.`
+      )
+    )
+      return;
+    setBulkDeleting(true);
+    const results = await Promise.allSettled(ids.map((id) => storeCustomThemesApi.remove(id)));
+    const deleted = new Set(ids.filter((_id, i) => results[i].status === 'fulfilled'));
+    setCustomThemes((prev) => prev.filter((t) => !deleted.has(t._id)));
+    const failed = ids.length - deleted.size;
+    if (failed > 0) window.alert(`${failed} theme${failed > 1 ? 's' : ''} could not be deleted.`);
+    await fetchStores();
+    setBulkDeleting(false);
+    exitSelectMode();
   };
 
   const handleApplyCustomTheme = async (theme: StoreCustomThemeItem) => {
@@ -597,6 +634,64 @@ export default function ThemesPage() {
                 <p className="mt-3 text-sm font-medium text-admin-text">Loading your themes…</p>
               </div>
             ) : customThemes.length > 0 ? (
+              <div className="flex flex-col gap-3">
+                {/* bulk-selection toolbar */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {selectMode ? (
+                      <>
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-admin-text-secondary">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.size === customThemes.length && customThemes.length > 0}
+                            onChange={(e) =>
+                              setSelectedIds(e.target.checked ? new Set(customThemes.map((t) => t._id)) : new Set())
+                            }
+                            className="h-4 w-4 accent-[#00896F]"
+                          />
+                          Select all
+                        </label>
+                        <span className="text-[13px] text-admin-text-secondary">
+                          {selectedIds.size} selected
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {selectMode ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={selectedIds.size === 0 || bulkDeleting}
+                          onClick={() => void handleBulkDelete()}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                        >
+                          {bulkDeleting ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          )}
+                          Delete ({selectedIds.size})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={exitSelectMode}
+                          className="rounded-md border border-admin-border bg-white px-3 py-1.5 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                        >
+                          Done
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setSelectMode(true)}
+                        className="rounded-md border border-admin-border bg-white px-3 py-1.5 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                      >
+                        Select
+                      </button>
+                    )}
+                  </div>
+                </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {customThemes.map((theme) => {
                   const isApplied =
@@ -604,13 +699,28 @@ export default function ThemesPage() {
                     String(activeStore?.appliedCustomThemeId) === String(theme._id);
                   const isDeleting = deletingCustomId === theme._id;
                   const isApplying = applyingCustomId === theme._id;
+                  const isSelected = selectedIds.has(theme._id);
 
                   return (
                     <article
                       key={theme._id}
-                      className="flex flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
+                      className={`flex flex-col overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${
+                        selectMode && isSelected
+                          ? 'border-[#00896F] ring-2 ring-[#00896F]/40'
+                          : 'border-admin-border'
+                      }`}
                     >
-                      <div className="flex h-36 items-center justify-center bg-gradient-to-br from-neutral-50 to-neutral-100">
+                      <div className="relative flex h-36 items-center justify-center bg-gradient-to-br from-neutral-50 to-neutral-100">
+                        {selectMode ? (
+                          <label className="absolute left-3 top-3 z-10 flex cursor-pointer items-center rounded-md bg-white/90 p-1 shadow-sm">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelect(theme._id)}
+                              className="h-4 w-4 accent-[#00896F]"
+                            />
+                          </label>
+                        ) : null}
                         <LayoutTemplate className="h-10 w-10 text-neutral-300" aria-hidden />
                       </div>
                       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -689,6 +799,7 @@ export default function ThemesPage() {
                     </article>
                   );
                 })}
+              </div>
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-admin-border bg-white px-6 py-12 text-center">
