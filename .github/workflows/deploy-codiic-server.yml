@@ -50,7 +50,7 @@ jobs:
         uses: easingthemes/ssh-deploy@v4
         env:
           SSH_PRIVATE_KEY: ${{ secrets.CODIIC_SERVER_EC2_SSH_KEY_NEW }}
-          REMOTE_HOST: 3.26.59.116
+          REMOTE_HOST: 52.62.63.198
           REMOTE_USER: ubuntu
           TARGET: /home/ubuntu/Ziplofy/codiic-server
         with:
@@ -60,7 +60,7 @@ jobs:
       - name: Install production dependencies and restart Codiic Server
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 3.26.59.116
+          host: 52.62.63.198
           username: ubuntu
           key: ${{ secrets.CODIIC_SERVER_EC2_SSH_KEY_NEW }}
           script: |

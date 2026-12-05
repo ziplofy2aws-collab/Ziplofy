@@ -36,7 +36,7 @@ permissions:
 env:
   GATEWAY_INSTANCE_ID: ${{ vars.GATEWAY_EC2_INSTANCE_ID }}
   # Public IP that gateway.codiic.com currently resolves to — the deploy target.
-  GATEWAY_PUBLIC_IP: 3.26.187.13
+  GATEWAY_PUBLIC_IP: 54.153.181.35
   DEPLOY_BUCKET: codiic-dashboard-deploy-965754373653-ap-southeast-2
 
 jobs:
