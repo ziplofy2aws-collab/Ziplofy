@@ -346,7 +346,7 @@ export default function SetupGuideCards() {
           title="2. Connect domain"
           description="Point your custom domain to your new website so customers find you at your own URL."
           ctaLabel="Add domain"
-          href="/client/domains"
+          href="/client/settings/domains"
           illustration={<AutomationIllustration />}
           connected={domainDone}
         />

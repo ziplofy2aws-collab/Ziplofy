@@ -640,6 +640,7 @@ export function AiLandingPageBuilder() {
     create: createStoreCustomTheme,
     update: updateStoreCustomTheme,
     getByStoreId: listStoreCustomThemes,
+    deleteTheme,
   } = useStoreCustomThemes();
 
   const [generated, setGenerated] = useState<Generated | null>(null);
@@ -685,6 +686,7 @@ export function AiLandingPageBuilder() {
   const [future, setFuture] = useState<AiThemeBlueprint[]>([]);
   const ariaInputRef = useRef<HTMLInputElement>(null);
   const draftIdRef = useRef<string | null>(null);
+  const discardingRef = useRef(false);
   const fromEditRef = useRef(false);
   const [ariaTab, setAriaTab] = useState<'type' | 'suggestions'>('type');
 
@@ -692,7 +694,7 @@ export function AiLandingPageBuilder() {
 
   /** Beacon the current blueprint to /draft — used on tab close (async fetch would be killed). */
   const beaconDraft = useCallback(() => {
-    if (!generated || !activeStoreId) return;
+    if (!generated || !activeStoreId || discardingRef.current) return;
     try {
       const base = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api').replace(/\/$/, '');
       const payload = {
@@ -1427,6 +1429,27 @@ export function AiLandingPageBuilder() {
     }
   }, [generated, savedThemeId, activeStoreId, createStoreCustomTheme, updateStoreCustomTheme]);
 
+  /** Discard Theme — deletes any persisted draft and exits; nothing is saved. */
+  const handleDiscard = useCallback(async () => {
+    if (!generated) return;
+    if (
+      !window.confirm(
+        'Discard this theme? Everything will be permanently deleted — this cannot be undone.'
+      )
+    )
+      return;
+    discardingRef.current = true;
+    const id = savedThemeId || draftIdRef.current;
+    if (id) {
+      try {
+        await deleteTheme(id);
+      } catch (_) {
+        /* best-effort */
+      }
+    }
+    router.push('/client/themes');
+  }, [generated, savedThemeId, deleteTheme, router]);
+
   /* ---------- generated: Wix-style editor ---------- */
   if (generated) {
     const sections = generated.blueprint.sections;
@@ -1631,6 +1654,14 @@ export function AiLandingPageBuilder() {
               className="rounded-md px-2.5 py-1.5 text-[13px] text-slate-600 hover:bg-slate-50"
             >
               Preview
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDiscard()}
+              title="Discard this theme — deletes any saved draft, nothing is kept"
+              className="rounded-md bg-[#dc2626] px-3.5 py-1.5 text-[13px] font-medium text-white hover:bg-[#b91c1c]"
+            >
+              Discard Theme
             </button>
             <button
               type="button"

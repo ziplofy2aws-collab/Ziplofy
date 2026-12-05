@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import {
   ArrowLeftIcon,
   ArrowPathIcon,
@@ -396,6 +397,7 @@ function PalettePicker({ value, onChange }: { value: string; onChange: (id: stri
 }
 
 export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
+  const router = useRouter();
   const { activeStoreId, activeStore } = useStore();
   const [step, setStep] = useState<WizardStep>('welcome');
   const [messages, setMessages] = useState<AiThemeChatMessage[]>([]);
@@ -741,6 +743,13 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
             Skip to Dashboard →
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => router.push('/client/themes')}
+          className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+        >
+          Exit to Themes
+        </button>
       </div>
     </div>
   );
@@ -750,7 +759,14 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
     if (step === 'welcome') {
       return (
         <div className="flex h-full flex-col">
-          <div className="flex justify-end px-8 pt-6">
+          <div className="flex justify-between px-8 pt-6">
+            <button
+              type="button"
+              onClick={() => router.push('/client/themes')}
+              className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
+            >
+              <ArrowLeftIcon className="h-4 w-4" /> Back to Themes
+            </button>
             <button
               type="button"
               onClick={onSkip ?? startQuestions}
