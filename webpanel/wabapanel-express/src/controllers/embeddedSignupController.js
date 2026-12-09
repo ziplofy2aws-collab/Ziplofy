@@ -141,6 +141,18 @@ async function performEmbeddedSignup(workspace, { code, sessionWabaId, sessionPh
     };
   }
 
+  // Trust Meta over the client hint: a number that stayed on the WhatsApp
+  // Business App reports is_on_biz_app=true and must be treated as coexistence.
+  try {
+    const phoneInfo = await axios.get(`${META_GRAPH_URL}/${phoneNumberId}`, {
+      params: { fields: 'is_on_biz_app,platform_type' },
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (typeof phoneInfo.data?.is_on_biz_app === 'boolean') coexistence = phoneInfo.data.is_on_biz_app;
+  } catch (e) {
+    console.log('[EmbeddedSignup] is_on_biz_app lookup:', e.response?.data?.error?.message || e.message);
+  }
+
   // Subscribe our app to this WABA so webhooks (messages + coexistence events) are delivered.
   // We also set a WABA-level webhook override so incoming messages are delivered straight to
   // THIS panel's own domain — the customer never has to configure a callback URL in Meta.
@@ -297,13 +309,10 @@ const getOAuthUrl = async (req, res) => {
       });
     }
 
-    const coexistence = req.query.coexistence === '1' || req.query.coexistence === 'true';
     const callbackUri = `${apiDomain(req)}/api/embedded-signup/callback`;
     const state = `${workspace._id}.${signState(workspace._id, appSecret)}`;
-    const extras = {
-      version: 'v5',
-      ...(!coexistence && { features: [{ name: 'whatsapp_business_app_onboarding', enabled: false }] }),
-    };
+    // v5: WhatsApp Business App onboarding (coexistence) is on by default.
+    const extras = { version: 'v5' };
 
     const url = 'https://www.facebook.com/v21.0/dialog/oauth'
       + `?client_id=${encodeURIComponent(appId)}`

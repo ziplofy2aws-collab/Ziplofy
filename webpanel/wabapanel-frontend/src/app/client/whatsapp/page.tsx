@@ -380,8 +380,8 @@ export default function WhatsAppPage() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // coexistence=true lets the user onboard an existing WhatsApp Business App
-  // number (v5 enables it by default); false opts out of Business App onboarding.
+  // coexistence is only a fallback hint — the FINISH event decides whether the
+  // chosen number stayed on the WhatsApp Business App.
   const launchSignup = (coexistence: boolean) => {
     if (!currentWorkspace?._id || saving) return;
     if (!signupConfig.appId || !signupConfig.configId) { toast.error('Meta App ID / Config ID not configured'); return; }
@@ -410,10 +410,9 @@ export default function WhatsAppPage() {
         config_id: signupConfig.configId,
         response_type: 'code',
         override_default_response_type: true,
-        extras: {
-          version: 'v5',
-          ...(!coexistence && { features: [{ name: 'whatsapp_business_app_onboarding', enabled: false }] }),
-        },
+        // v5 keeps WhatsApp Business App onboarding on by default, so numbers already
+        // running in the Business App can connect from either button (coexistence).
+        extras: { version: 'v5' },
       });
     };
 
