@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Wifi, Settings, CheckCircle, Copy, RefreshCw, Activity, ShieldCheck, AlertTriangle } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Badge from '@/components/ui/Badge';
@@ -282,22 +282,155 @@ export default function WhatsAppPage() {
     } catch { toast.error('Failed'); } finally { setSubmitting(false); }
   };
 
-  // Launch WhatsApp Embedded Signup via full-page OAuth redirect — the backend
-  // builds the Facebook URL with all credentials, Meta sends the browser back
-  // to our backend callback which completes onboarding, then lands here again.
-  // coexistence=true onboards an existing WhatsApp Business App number.
-  const launchSignup = async (coexistence: boolean) => {
-    if (!currentWorkspace?._id || saving) return;
+  // Embedded Signup v5 (JS SDK popup). The auth code arrives via the FB.login
+  // callback and the WABA/phone IDs via a WA_EMBEDDED_SIGNUP postMessage, in
+  // either order — submit to the backend only once both are present.
+  type SignupSessionInfo = { wabaId?: string; phoneNumberId?: string; businessId?: string; isOnBizApp: boolean };
+  const pendingSignupRef = useRef<{ code?: string; info?: SignupSessionInfo; coexistence?: boolean; submitted?: boolean; fallbackTimer?: ReturnType<typeof setTimeout> }>({});
+  const submitSignupRef = useRef<(force?: boolean) => void>(() => {});
+
+  const resetPendingSignup = () => {
+    if (pendingSignupRef.current.fallbackTimer) clearTimeout(pendingSignupRef.current.fallbackTimer);
+    pendingSignupRef.current = {};
+  };
+
+  submitSignupRef.current = (force = false) => {
+    const pending = pendingSignupRef.current;
+    if (!pending.code || pending.submitted || !currentWorkspace?._id) return;
+    if (!pending.info && !force) return;
+    pending.submitted = true;
+    const { code } = pending;
+    const info = pending.info;
+    const coexistence = info ? info.isOnBizApp : !!pending.coexistence;
+    resetPendingSignup();
+
     setSaving(true);
-    try {
-      const r = await workspaceApi.getWhatsAppOAuthUrl(currentWorkspace._id, coexistence);
-      const url = r.data?.data?.url;
-      if (!url) throw new Error('No OAuth URL returned');
-      window.location.href = url;
-    } catch (err: unknown) {
+    workspaceApi.embeddedSignup(currentWorkspace._id, {
+      code,
+      coexistence,
+      wabaId: info?.wabaId,
+      phoneNumberId: info?.phoneNumberId,
+      businessId: info?.businessId,
+    }).then((res) => {
+      toast.success(coexistence ? 'WhatsApp Business App number connected!' : 'WhatsApp connected successfully!');
+      const updatedWs = res.data.data;
+      if (updatedWs) {
+        useAuthStore.setState({
+          currentWorkspace: {
+            ...currentWorkspace,
+            whatsapp: { ...currentWorkspace?.whatsapp, isConnected: true, connectionMethod: coexistence ? 'coexistence' : 'embedded', ...updatedWs },
+          } as typeof currentWorkspace,
+        });
+      }
+      window.location.reload();
+    }).catch((err: unknown) => {
       const error = err as { response?: { data?: { message?: string } } };
-      toast.error(error.response?.data?.message || 'Could not start Facebook signup');
-      setSaving(false);
+      toast.error(error.response?.data?.message || 'Embedded signup failed');
+    }).finally(() => setSaving(false));
+  };
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      let hostname: string;
+      try { hostname = new URL(event.origin).hostname; } catch { return; }
+      if (hostname !== 'facebook.com' && !hostname.endsWith('.facebook.com')) return;
+      let data: { type?: string; event?: string; data?: Record<string, unknown> };
+      try {
+        data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+      } catch { return; }
+      if (data?.type !== 'WA_EMBEDDED_SIGNUP') return;
+      const payload = (data.data || {}) as {
+        messaging_account_ids?: unknown; waba_id?: string; phone_number_id?: string; business_id?: string;
+        is_on_biz_app?: boolean; current_step?: string; error_message?: string;
+      };
+
+      if (data.event === 'CANCEL') {
+        console.warn('[EmbeddedSignup] cancelled at step:', payload.current_step);
+        toast.error('WhatsApp signup cancelled');
+        resetPendingSignup();
+        return;
+      }
+      if (data.event === 'ERROR') {
+        console.error('[EmbeddedSignup] error:', payload);
+        toast.error(payload.error_message || 'Meta signup failed');
+        resetPendingSignup();
+        return;
+      }
+      if (data.event !== 'FINISH' && data.event !== 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' && data.event !== 'FINISH_ONLY_WABA') return;
+
+      const accountIds = Array.isArray(payload.messaging_account_ids)
+        ? (payload.messaging_account_ids as unknown[]).map(String)
+        : payload.waba_id ? [payload.waba_id] : [];
+      if (accountIds.length > 1) {
+        console.error('[EmbeddedSignup] unexpected messaging account IDs:', accountIds);
+        toast.error('Unable to identify the WhatsApp Business Account');
+        resetPendingSignup();
+        return;
+      }
+
+      pendingSignupRef.current.info = {
+        wabaId: accountIds[0],
+        phoneNumberId: payload.phone_number_id,
+        businessId: payload.business_id,
+        isOnBizApp: payload.is_on_biz_app === true || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+      };
+      submitSignupRef.current();
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  // coexistence=true lets the user onboard an existing WhatsApp Business App
+  // number (v5 enables it by default); false opts out of Business App onboarding.
+  const launchSignup = (coexistence: boolean) => {
+    if (!currentWorkspace?._id || saving) return;
+    if (!signupConfig.appId || !signupConfig.configId) { toast.error('Meta App ID / Config ID not configured'); return; }
+    resetPendingSignup();
+    pendingSignupRef.current.coexistence = coexistence;
+
+    type FBLoginResponse = { authResponse?: { code?: string } };
+    type FBSdk = { init: (o: object) => void; login: (cb: (r: FBLoginResponse) => void, opts: object) => void };
+    const launchFBLogin = () => {
+      const FB = (window as unknown as { FB?: FBSdk }).FB;
+      if (!FB) { toast.error('Facebook SDK failed to load. Please disable ad-blockers and try again.'); return; }
+      FB.login((response) => {
+        const code = response.authResponse?.code;
+        if (!code) {
+          resetPendingSignup();
+          toast.error('Facebook login cancelled or failed');
+          return;
+        }
+        pendingSignupRef.current.code = code;
+        submitSignupRef.current();
+        // If Meta never posts the session info, let the backend discover the WABA via Graph.
+        if (!pendingSignupRef.current.submitted) {
+          pendingSignupRef.current.fallbackTimer = setTimeout(() => submitSignupRef.current(true), 5000);
+        }
+      }, {
+        config_id: signupConfig.configId,
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: {
+          version: 'v5',
+          ...(!coexistence && { features: [{ name: 'whatsapp_business_app_onboarding', enabled: false }] }),
+        },
+      });
+    };
+
+    const w = window as unknown as { FB?: FBSdk; fbAsyncInit?: () => void };
+    if (w.FB) { launchFBLogin(); return; }
+    w.fbAsyncInit = () => {
+      w.FB!.init({ appId: signupConfig.appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+      launchFBLogin();
+    };
+    if (!document.getElementById('facebook-jssdk')) {
+      const s = document.createElement('script');
+      s.id = 'facebook-jssdk';
+      s.src = 'https://connect.facebook.net/en_US/sdk.js';
+      s.async = true;
+      s.defer = true;
+      s.crossOrigin = 'anonymous';
+      document.body.appendChild(s);
     }
   };
 

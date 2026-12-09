@@ -175,8 +175,9 @@ async function performEmbeddedSignup(workspace, { code, sessionWabaId, sessionPh
 
   // Register the phone number on Cloud API (two-step PIN). Best-effort — newly
   // onboarded numbers may already be registered, in which case Meta returns an
-  // error we can safely ignore.
-  try {
+  // error we can safely ignore. Coexistence numbers stay on the WhatsApp
+  // Business App and must not be re-registered.
+  if (!coexistence) try {
     const regPin = settings?.whatsapp?.registerPin || process.env.WHATSAPP_REGISTER_PIN || '123456';
     await axios.post(
       `${META_GRAPH_URL}/${phoneNumberId}/register`,
@@ -300,9 +301,8 @@ const getOAuthUrl = async (req, res) => {
     const callbackUri = `${apiDomain(req)}/api/embedded-signup/callback`;
     const state = `${workspace._id}.${signState(workspace._id, appSecret)}`;
     const extras = {
-      setup: {},
-      featureType: coexistence ? 'whatsapp_business_app_onboarding' : 'only_waba_sharing',
-      sessionInfoVersion: coexistence ? 3 : 2,
+      version: 'v5',
+      ...(!coexistence && { features: [{ name: 'whatsapp_business_app_onboarding', enabled: false }] }),
     };
 
     const url = 'https://www.facebook.com/v21.0/dialog/oauth'
