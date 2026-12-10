@@ -42,5 +42,7 @@ export async function aiThemeGenerate(payload: {
   return {
     blueprint: data.blueprint,
     ai: data.ai === true,
+    sectionsMissingHtml:
+      typeof data.sectionsMissingHtml === 'number' ? data.sectionsMissingHtml : 0,
   };
 }

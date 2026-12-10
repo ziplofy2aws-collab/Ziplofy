@@ -148,6 +148,9 @@ export default function WhatsAppPage() {
   });
   const [metaAppForm, setMetaAppForm] = useState({ appId: '', appSecret: '', configId: '' });
   const [metaAppSaving, setMetaAppSaving] = useState(false);
+  const [signupConfigLoaded, setSignupConfigLoaded] = useState(false);
+  // Manual setup hidden for now — code kept, just not rendered.
+  const showManualSetup = false;
   // Tenant connection record (status lifecycle: connected / pending / disconnected)
   interface WaConnection {
     connectionStatus?: 'connected' | 'pending' | 'disconnected';
@@ -213,6 +216,7 @@ export default function WhatsAppPage() {
       // shows the own-Meta-app form, which is how a tenant enables it.
       if (cfg.enableEmbeddedSignup) setMethod('embedded');
     } catch { /* keep defaults */ }
+    setSignupConfigLoaded(true);
   };
 
   useEffect(() => {
@@ -665,7 +669,7 @@ export default function WhatsAppPage() {
               </div>
               <p className="text-[12px] text-admin-text-secondary">Connect via Facebook directly</p>
             </button>
-            {signupConfig.enableManualSignup && (
+            {showManualSetup && signupConfig.enableManualSignup && (
               <button
                 type="button"
                 onClick={() => setMethod('manual')}
@@ -692,7 +696,11 @@ export default function WhatsAppPage() {
                 )}
               </div>
 
-              {!signupConfig.enableEmbeddedSignup ? (
+              {!signupConfigLoaded ? (
+                <div className="flex items-center justify-center py-8">
+                  <Spinner />
+                </div>
+              ) : !signupConfig.enableEmbeddedSignup ? (
                 <>
                   <p className="mb-4 text-[13px] text-admin-text-secondary">
                     One-click signup needs a Meta developer app. Enter your own Meta app credentials below — or ask your administrator to configure the platform app.
@@ -740,7 +748,7 @@ export default function WhatsAppPage() {
             </div>
           )}
 
-              {method === 'manual' && signupConfig.enableManualSignup && (
+              {showManualSetup && method === 'manual' && signupConfig.enableManualSignup && (
                 <div className={cardClass}>
                   <h3 className="mb-2 text-[15px] font-semibold text-admin-text">Manual configuration</h3>
                   <p className="mb-4 text-[13px] text-admin-text-secondary">Enter your WhatsApp Business API credentials from Meta Business Suite.</p>

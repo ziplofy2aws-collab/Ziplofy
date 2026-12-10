@@ -10,6 +10,7 @@ import {
   ArrowUturnLeftIcon,
   ArrowUturnRightIcon,
   ArrowUpIcon,
+  ChatBubbleLeftRightIcon,
   CheckIcon,
   ChevronDownIcon,
   CloudIcon,
@@ -40,6 +41,49 @@ import type {
 
 const GREEN = '#00896F';
 
+/** Font choices for the element toolbar — Google Fonts loaded once into the editor head. */
+const AI_FONT_OPTIONS: { label: string; stack: string }[] = [
+  { label: 'Inter', stack: "'Inter', system-ui, sans-serif" },
+  { label: 'Instrument Sans', stack: "'Instrument Sans', system-ui, sans-serif" },
+  { label: 'Outfit', stack: "'Outfit', system-ui, sans-serif" },
+  { label: 'Poppins', stack: "'Poppins', system-ui, sans-serif" },
+  { label: 'Montserrat', stack: "'Montserrat', system-ui, sans-serif" },
+  { label: 'DM Sans', stack: "'DM Sans', system-ui, sans-serif" },
+  { label: 'Work Sans', stack: "'Work Sans', system-ui, sans-serif" },
+  { label: 'Manrope', stack: "'Manrope', system-ui, sans-serif" },
+  { label: 'Plus Jakarta Sans', stack: "'Plus Jakarta Sans', system-ui, sans-serif" },
+  { label: 'Nunito', stack: "'Nunito', system-ui, sans-serif" },
+  { label: 'Open Sans', stack: "'Open Sans', system-ui, sans-serif" },
+  { label: 'Lato', stack: "'Lato', system-ui, sans-serif" },
+  { label: 'Raleway', stack: "'Raleway', system-ui, sans-serif" },
+  { label: 'Rubik', stack: "'Rubik', system-ui, sans-serif" },
+  { label: 'Quicksand', stack: "'Quicksand', system-ui, sans-serif" },
+  { label: 'Space Grotesk', stack: "'Space Grotesk', system-ui, sans-serif" },
+  { label: 'Sora', stack: "'Sora', system-ui, sans-serif" },
+  { label: 'Archivo', stack: "'Archivo', system-ui, sans-serif" },
+  { label: 'Playfair Display', stack: "'Playfair Display', Georgia, serif" },
+  { label: 'Fraunces', stack: "'Fraunces', Georgia, serif" },
+  { label: 'Merriweather', stack: "'Merriweather', Georgia, serif" },
+  { label: 'Lora', stack: "'Lora', Georgia, serif" },
+  { label: 'Cormorant Garamond', stack: "'Cormorant Garamond', Georgia, serif" },
+  { label: 'Libre Baskerville', stack: "'Libre Baskerville', Georgia, serif" },
+  { label: 'DM Serif Display', stack: "'DM Serif Display', Georgia, serif" },
+  { label: 'Georgia', stack: "Georgia, 'Times New Roman', serif" },
+  { label: 'Bebas Neue', stack: "'Bebas Neue', 'Arial Narrow', sans-serif" },
+  { label: 'Oswald', stack: "'Oswald', 'Arial Narrow', sans-serif" },
+  { label: 'Dancing Script', stack: "'Dancing Script', cursive" },
+  { label: 'Space Mono', stack: "'Space Mono', 'Courier New', monospace" },
+  { label: 'JetBrains Mono', stack: "'JetBrains Mono', 'Courier New', monospace" },
+  { label: 'Arial', stack: 'Arial, Helvetica, sans-serif' },
+];
+const AI_GOOGLE_FONTS_URL =
+  'https://fonts.googleapis.com/css2?' +
+  AI_FONT_OPTIONS.map((o) => {
+    const fam = /'([^']+)'/.exec(o.stack)?.[1] || o.stack.split(',')[0].trim();
+    return `family=${encodeURIComponent(fam).replace(/%20/g, '+')}:wght@400;500;600;700;800`;
+  }).join('&') +
+  '&display=swap';
+
 /* ------------------------------------------------------------------ */
 /* Section labels + add-section defaults                               */
 /* ------------------------------------------------------------------ */
@@ -63,6 +107,7 @@ const SECTION_LABELS: Record<string, string> = {
   newsletter: 'Email signup',
   'contact-form': 'Contact form',
   'rich-text': 'Rich text',
+  'whatsapp-button': 'WhatsApp button',
   'featured-collection-grid': 'Collection grid',
   'featured-collection-carousel': 'Collection carousel',
   'featured-product': 'Featured product',
@@ -78,6 +123,23 @@ const sanitizeHtml = (html: string) =>
     .replace(/<\s*(script|iframe|object|embed|link|meta|form)[^>]*\/?>/gi, '')
     .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/javascript\s*:/gi, '');
+
+/**
+ * Responsive safety net appended at render-time ONLY (never persisted into
+ * section.html — element edits stay clean). Catches generated markup missing
+ * breakpoints: inline-style grids collapse to fluid/1-col, row flexes wrap or
+ * stack, pixel widths cap at 100%, oversized display type clamps on phones.
+ */
+const responsivePatchHtml = (html: string): string => {
+  const cls = /class="(ai-[\w-]+)"/.exec(html)?.[1] || 'ai-section';
+  const p = `.${cls}`;
+  return (
+    html +
+    `<style>@media (max-width:1024px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important}}` +
+    `@media (max-width:820px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:1fr!important}${p} [style*="flex-direction:row"],${p} [style*="flex-direction: row"]{flex-direction:column!important}${p} [style*="display:flex"],${p} [style*="display: flex"]{flex-wrap:wrap!important}${p} [style*="min-width"]{min-width:0!important}${p} [style*="width:"]{max-width:100%!important}}` +
+    `@media (max-width:560px){${p} [style*="font-size:3"],${p} [style*="font-size: 3"],${p} [style*="font-size:4"],${p} [style*="font-size: 4"],${p} [style*="font-size:5"],${p} [style*="font-size: 5"],${p} [style*="font-size:6"],${p} [style*="font-size: 6"],${p} [style*="font-size:7"],${p} [style*="font-size: 7"],${p} [style*="font-size:8"],${p} [style*="font-size: 8"]{font-size:clamp(24px,7vw,38px)!important}}</style>`
+  );
+};
 
 /** Elements inside a section's html that can be clicked + edited individually. */
 const AI_EL_SELECTOR =
@@ -130,7 +192,48 @@ const SECTION_DEFAULTS: Record<string, Record<string, string>> = {
   'rich-text': { heading: 'About us', text: 'Write a few lines about your business.' },
   pricing: { heading: 'Pricing', text: 'Simple, transparent plans for every need.' },
   services: { heading: 'Our services', text: 'What we do best.' },
+  'whatsapp-button': { phone: '', message: 'Hi! I would like to know more about your services' },
 };
+
+/** Floating WhatsApp chat bubble — self-contained fixed-position markup. */
+const WA_SVG =
+  '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+  '<path d="M16 3C9.4 3 4 8.4 4 15c0 2.3.7 4.5 1.9 6.4L4 29l7.8-1.8c1.1.4 2.3.6 3.5.6h.1c6.6 0 12-5.4 12-12S22.6 3 16 3zm5.9 16.9c-.3.8-1.5 1.5-2.3 1.6-.6.1-1.4.2-4.1-.9-3.5-1.4-5.7-4.9-5.9-5.2-.2-.2-1.4-1.9-1.4-3.6s.9-2.5 1.2-2.9c.3-.3.7-.4.9-.4h.7c.2 0 .5-.1.8.6.3.8 1 2.5 1.1 2.7.1.2.2.4 0 .7-.1.3-.2.4-.4.7l-.6.7c-.2.2-.4.4-.2.8.2.4 1 1.7 2.2 2.7 1.5 1.4 2.8 1.8 3.2 2 .4.2.6.2.8-.1s.9-1 1.1-1.4c.2-.4.5-.3.8-.2s2.1 1 2.4 1.2c.4.2.6.3.7.4.1.2.1.7-.2 1.4z"/></svg>';
+
+function buildWhatsAppHref(phoneRaw: string, messageRaw?: string): string {
+  const phone = String(phoneRaw || '').replace(/\D/g, '');
+  const msg = String(messageRaw || '').trim() || 'Hi! I would like to know more about your services';
+  return (
+    `https://api.whatsapp.com/send/?phone=${phone}&text=${encodeURIComponent(msg)}` +
+    '&type=phone_number&app_absent=0'
+  );
+}
+
+/** True when a link points at WhatsApp (AI-generated or ours). */
+function isWhatsAppHref(href?: string | null): boolean {
+  return /wa\.me\/|api\.whatsapp\.com|whatsapp\.com\/send/i.test(String(href || ''));
+}
+
+/** Pull phone + prefilled message back out of a WhatsApp link. */
+function parseWhatsAppHref(href?: string | null): { phone: string; message: string } {
+  const h = String(href || '');
+  const phone =
+    /[?&]phone=(\d+)/.exec(h)?.[1] || /wa\.me\/(\d+)/.exec(h)?.[1] || '';
+  const message = decodeURIComponent(/[?&]text=([^&]*)/.exec(h)?.[1] || '');
+  return { phone, message };
+}
+
+function buildWhatsAppHtml(phoneRaw: string, messageRaw?: string): string {
+  const href = buildWhatsAppHref(phoneRaw, messageRaw);
+  return (
+    `<a class="ai-wa-fab" href="${href}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">${WA_SVG}</a>` +
+    '<style>.ai-wa-fab{position:fixed;right:22px;bottom:22px;z-index:9990;width:56px;height:56px;' +
+    'border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;' +
+    'box-shadow:0 8px 24px rgba(0,0,0,.28);transition:transform .2s ease,box-shadow .2s ease}' +
+    '.ai-wa-fab:hover{transform:scale(1.07);box-shadow:0 12px 30px rgba(0,0,0,.34)}' +
+    '.ai-wa-fab svg{width:30px;height:30px;fill:#fff}</style>'
+  );
+}
 
 /** AI-native section picker for "+ Add" — no legacy theme-editor elements. */
 const AI_SECTION_TYPES: { id: string; label: string }[] = [
@@ -146,6 +249,7 @@ const AI_SECTION_TYPES: { id: string; label: string }[] = [
   { id: 'contact-form', label: 'Contact form' },
   { id: 'rich-text', label: 'Rich text' },
   { id: 'announcement-bar', label: 'Announcement bar' },
+  { id: 'whatsapp-button', label: 'WhatsApp button' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -200,20 +304,35 @@ function SectionBlock({
   section,
   palette,
   fonts,
+  editor = false,
 }: {
   section: AiThemeBlueprintSection;
   palette: Palette;
   fonts: { heading: string; body: string };
+  editor?: boolean;
 }) {
   const s = section.settings || {};
   const items = section.items || [];
 
   /* AI-designed markup — rendered verbatim (sanitized). The visual source of truth. */
   if (section.html) {
+    if (editor && section.id === 'whatsapp-button') {
+      /* editor-only in-flow marker; the hidden html host lets the fixed-element
+         scanner discover the fab and portal a floating clone to document.body */
+      return (
+        <>
+          <div className="flex items-center justify-center gap-2 border-y border-dashed border-[#25D366]/40 bg-[#25D366]/5 px-4 py-2.5 text-[12px] font-medium text-[#128C7E]">
+            <ChatBubbleLeftRightIcon className="h-4 w-4" />
+            WhatsApp chat button — floats bottom-right on the page
+          </div>
+          <div className="ai-section-html hidden" dangerouslySetInnerHTML={{ __html: sanitizeHtml(section.html) }} />
+        </>
+      );
+    }
     return (
       <div
         className="ai-section-html"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(section.html) }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(responsivePatchHtml(section.html)) }}
       />
     );
   }
@@ -477,6 +596,7 @@ function GeneratedLandingPage({
   onAddSectionAt,
   onSectionOp,
   onSectionResize,
+  onElementSelect,
 }: {
   blueprint: AiThemeBlueprint;
   selected: number | null;
@@ -484,12 +604,58 @@ function GeneratedLandingPage({
   onAddSectionAt: (i: number) => void;
   onSectionOp?: (i: number, op: 'up' | 'down' | 'dup' | 'del' | 'ai') => void;
   onSectionResize?: (i: number, minH: number) => void;
+  onElementSelect?: (sec: number, tag: string, ord: number) => void;
 }) {
   const palette = paletteOf(blueprint);
   const fonts = {
     heading: fontStack(blueprint.typography?.heading, 'Georgia, serif'),
     body: fontStack(blueprint.typography?.body, 'Inter, system-ui, sans-serif'),
   };
+
+  /* AI-generated markup may contain position:fixed elements (floating chat CTAs,
+     pinned navs). The canvas is CSS-transformed (zoom/fit), which traps fixed
+     positioning inside it — so those elements render pinned to the BOTTOM of the
+     whole page instead of floating. Find them and render viewport-fixed clones
+     via portal; clicking a clone selects the real element for editing. */
+  const [fixedEls, setFixedEls] = useState<{ sec: number; tag: string; ord: number; html: string; shiftRight: number }[]>([]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scan = () => {
+      const found: { sec: number; tag: string; ord: number; html: string; shiftRight: number }[] = [];
+      /* Right gutter = editor chrome (Codici AI panel etc.) eating viewport width —
+         right-anchored floating elements must shift left by it or they hide behind. */
+      const canvasHost = document.getElementById('ai-sec-0');
+      const gap = canvasHost ? Math.max(0, window.innerWidth - canvasHost.getBoundingClientRect().right) : 0;
+      blueprint.sections.forEach((_, i) => {
+        const host = document
+          .getElementById(`ai-sec-${i}`)
+          ?.querySelector('.ai-section-html') as HTMLElement | null;
+        if (!host) return;
+        host.querySelectorAll('*').forEach((node) => {
+          const el = node as HTMLElement;
+          const cs = window.getComputedStyle(el);
+          if (cs.position !== 'fixed') return;
+          if (el.parentElement && el.parentElement !== host && window.getComputedStyle(el.parentElement).position === 'fixed') return;
+          /* only widget-like fabs (right-anchored, narrow) — full-width navs/bars
+             pinned to the canvas top already read correctly in the editor */
+          const rightAnchored = cs.left === 'auto' && cs.right !== 'auto';
+          const wide = el.getBoundingClientRect().width > window.innerWidth * 0.5;
+          if (!rightAnchored || wide) return;
+          const tag = el.tagName.toLowerCase();
+          const ord = Array.from(host.querySelectorAll(tag)).indexOf(el);
+          if (ord >= 0) found.push({ sec: i, tag, ord, html: el.outerHTML, shiftRight: (parseFloat(cs.right) || 0) + gap });
+        });
+      });
+      setFixedEls(found);
+    };
+    const raf = requestAnimationFrame(scan);
+    window.addEventListener('resize', scan);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', scan);
+    };
+  }, [blueprint]);
+
   return (
     <div
       className="mx-auto w-full overflow-hidden"
@@ -596,8 +762,10 @@ function GeneratedLandingPage({
                 ) : null}
               </>
             ) : null}
-            <SectionBlock section={section} palette={palette} fonts={fonts} />
+            <SectionBlock section={section} palette={palette} fonts={fonts} editor />
           </div>
+          {/* Floating WhatsApp bubble — rendered by the generic fixed-element
+              clone portal below (canvas transform traps position:fixed inside it). */}
         </React.Fragment>
       ))}
       {/* trailing add-section */}
@@ -610,6 +778,29 @@ function GeneratedLandingPage({
           + Add Section
         </button>
       </div>
+      {/* viewport-fixed clones of generated floating elements (chat CTAs etc.) */}
+      {typeof document !== 'undefined'
+        ? fixedEls.map((f, k) =>
+            createPortal(
+              <div
+                key={k}
+                className={`ai-fxcl${k}`}
+                title="Floating element — click to select"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onElementSelect?.(f.sec, f.tag, f.ord);
+                }}
+                dangerouslySetInnerHTML={{
+                  __html:
+                    f.html +
+                    `<style>.ai-fxcl${k} *{z-index:40!important;cursor:pointer;right:${f.shiftRight}px!important;left:auto!important}</style>`,
+                }}
+              />,
+              document.body
+            )
+          )
+        : null}
     </div>
   );
 }
@@ -680,6 +871,21 @@ export function AiLandingPageBuilder() {
   const [draggingEl, setDraggingEl] = useState(false);
   const [ariaOpen, setAriaOpen] = useState(true);
   const [addSectionAt, setAddSectionAt] = useState<number | null>(null);
+  const [waEditor, setWaEditor] = useState<
+    { mode: 'add'; at: number } | { mode: 'edit'; idx: number } | { mode: 'element' } | null
+  >(null);
+  const [waPhone, setWaPhone] = useState('');
+  const [waMessage, setWaMessage] = useState('');
+
+  /* Load the toolbar's font families once (editor only). */
+  useEffect(() => {
+    if (typeof document === 'undefined' || document.getElementById('ai-toolbar-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'ai-toolbar-fonts';
+    link.rel = 'stylesheet';
+    link.href = AI_GOOGLE_FONTS_URL;
+    document.head.appendChild(link);
+  }, []);
   const [mobileView, setMobileView] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [past, setPast] = useState<AiThemeBlueprint[]>([]);
@@ -1303,7 +1509,8 @@ export function AiLandingPageBuilder() {
         e.preventDefault();
         removeSection(selected);
       } else if (e.key === 'Escape') {
-        if (addSectionAt !== null) setAddSectionAt(null);
+        if (waEditor) setWaEditor(null);
+        else if (addSectionAt !== null) setAddSectionAt(null);
         else if (livePreview) setLivePreview(false);
         else if (pagesOpen) setPagesOpen(false);
         else if (elSel) clearElSel();
@@ -1313,7 +1520,7 @@ export function AiLandingPageBuilder() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generated, undo, redo, selected, elSel, livePreview, pagesOpen, addSectionAt]);
+  }, [generated, undo, redo, selected, elSel, livePreview, pagesOpen, addSectionAt, waEditor]);
 
   const moveSection = (idx: number, dir: -1 | 1) => {
     clearElSel();
@@ -1340,6 +1547,13 @@ export function AiLandingPageBuilder() {
   };
 
   const addSection = (at: number, id: string) => {
+    if (id === 'whatsapp-button') {
+      setAddSectionAt(null);
+      setWaPhone('');
+      setWaMessage('Hi! I would like to know more about your services');
+      setWaEditor({ mode: 'add', at });
+      return;
+    }
     setAddSectionAt(null);
     clearElSel();
     commitBlueprint((bp) => {
@@ -1354,6 +1568,49 @@ export function AiLandingPageBuilder() {
       () => document.getElementById(`ai-sec-${at}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
       60
     );
+  };
+
+  const saveWhatsApp = () => {
+    if (!waEditor) return;
+    const phone = waPhone.replace(/\D/g, '');
+    if (phone.length < 8) {
+      toast.error('Enter a valid WhatsApp number with country code');
+      return;
+    }
+    /* AI-generated WhatsApp link inside section markup — rewrite only its href. */
+    if (waEditor.mode === 'element') {
+      setElementAttr('href', buildWhatsAppHref(phone, waMessage));
+      if (elSel) {
+        commitBlueprint((bp) => {
+          const s = bp.sections[elSel.sec];
+          if (s?.id === 'whatsapp-button') {
+            s.settings = { ...(s.settings || {}), phone, message: waMessage };
+          }
+        });
+      }
+      setWaEditor(null);
+      toast.success('WhatsApp link updated');
+      return;
+    }
+    const html = buildWhatsAppHtml(phone, waMessage);
+    clearElSel();
+    commitBlueprint((bp) => {
+      if (waEditor.mode === 'add') {
+        bp.sections.splice(waEditor.at, 0, {
+          id: 'whatsapp-button',
+          label: 'WhatsApp button',
+          settings: { phone, message: waMessage },
+          html,
+        });
+      } else {
+        const sec = bp.sections[waEditor.idx];
+        if (!sec) return;
+        sec.settings = { ...(sec.settings || {}), phone, message: waMessage };
+        sec.html = html;
+      }
+    });
+    if (waEditor.mode === 'add') setSelected(waEditor.at);
+    setWaEditor(null);
   };
 
   /** Regenerate — optionally with an extra change request appended to the prompt. */
@@ -1379,6 +1636,14 @@ export function AiLandingPageBuilder() {
         setGenInputs({ ...genInputs, prompt });
         setSelected(null);
         clearElSel();
+        if (!res.ai) {
+          toast.error('AI was busy — a basic starter theme was generated. Regenerate to retry.');
+        } else if ((res.sectionsMissingHtml ?? 0) > 0) {
+          toast.error(
+            `AI was busy — ${res.sectionsMissingHtml} section${res.sectionsMissingHtml === 1 ? ' is' : 's are'} placeholder${res.sectionsMissingHtml === 1 ? '' : 's'}. Regenerate to retry.`,
+            { duration: 6000 }
+          );
+        }
       } catch (e) {
         toast.error((e as Error)?.message ?? 'Regeneration failed');
       } finally {
@@ -1462,6 +1727,7 @@ export function AiLandingPageBuilder() {
     /** Live view of the selected element (text + link/image attrs + inline styles). */
     let elInfo: {
       text: string;
+      cls?: string;
       href?: string;
       src?: string;
       alt?: string;
@@ -1485,6 +1751,7 @@ export function AiLandingPageBuilder() {
         const w = parseInt(st.fontWeight || '', 10);
         elInfo = {
           text: el.tagName === 'IMG' ? '' : (el.textContent ?? ''),
+          cls: el.getAttribute('class') ?? undefined,
           href: el.getAttribute('href') ?? undefined,
           src: el.getAttribute('src') ?? undefined,
           alt: el.getAttribute('alt') ?? undefined,
@@ -1761,10 +2028,11 @@ export function AiLandingPageBuilder() {
                       className="h-8 w-[130px] shrink-0 truncate rounded-lg border border-slate-200 bg-white px-2 text-[12.5px] text-slate-700 outline-none focus:border-[#00896F]"
                     >
                       <option value="">Default font</option>
-                      <option value="Inter, system-ui, sans-serif">Instrument Sans</option>
-                      <option value="Georgia, 'Times New Roman', serif">Playfair Display</option>
-                      <option value="'Courier New', monospace">Space Mono</option>
-                      <option value="Arial, Helvetica, sans-serif">Arial</option>
+                      {AI_FONT_OPTIONS.map((f) => (
+                        <option key={f.label} value={f.stack} style={{ fontFamily: f.stack }}>
+                          {f.label}
+                        </option>
+                      ))}
                     </select>
                     <input
                       type="number"
@@ -1789,6 +2057,21 @@ export function AiLandingPageBuilder() {
                           className="w-28 bg-transparent text-[12.5px] outline-none"
                         />
                       </span>
+                    ) : null}
+                    {elSel.tag === 'a' && (isWhatsAppHref(elInfo.href) || /whatsapp/i.test(`${elInfo.cls || ''} ${elInfo.text || ''}`)) ? (
+                      <button
+                        type="button"
+                        title="Edit WhatsApp number & message"
+                        onClick={() => {
+                          const p = parseWhatsAppHref(elInfo.href);
+                          setWaPhone(p.phone);
+                          setWaMessage(p.message || 'Hi! I would like to know more about your services');
+                          setWaEditor({ mode: 'element' });
+                        }}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#25D366]/10 px-2.5 text-[12.5px] font-semibold text-[#128C7E] hover:bg-[#25D366]/20"
+                      >
+                        <ChatBubbleLeftRightIcon className="h-4 w-4" /> WhatsApp
+                      </button>
                     ) : null}
                     <label title="Text color" className="relative h-8 w-8 shrink-0 cursor-pointer rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50">
                       <span className="block h-full w-full rounded-full border border-slate-200" style={{ backgroundColor: elInfo.color || '#334155' }} />
@@ -1855,6 +2138,19 @@ export function AiLandingPageBuilder() {
                 >
                   <Square2StackIcon className="h-4 w-4 text-slate-400" /> Change Layout
                 </button>
+                {sel.id === 'whatsapp-button' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaPhone(String(sel.settings?.phone || ''));
+                      setWaMessage(String(sel.settings?.message || ''));
+                      setWaEditor({ mode: 'edit', idx: selected! });
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] font-medium text-[#128C7E] hover:bg-[#25D366]/10"
+                  >
+                    <ChatBubbleLeftRightIcon className="h-4 w-4" /> Edit number
+                  </button>
+                ) : null}
                 <label
                   title="Replace background color"
                   className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[12.5px] text-slate-600 hover:bg-slate-50"
@@ -2274,6 +2570,11 @@ export function AiLandingPageBuilder() {
                     selected={selected}
                     onSelect={handleSectionSelect}
                     onAddSectionAt={setAddSectionAt}
+                    onElementSelect={(sec, tag, ord) => {
+                      setSelected(sec);
+                      setElSel({ sec, tag, ord });
+                      setElEditing(false);
+                    }}
                     onSectionOp={(i, op) => {
                       if (op === 'up') moveSection(i, -1);
                       else if (op === 'down') moveSection(i, 1);
@@ -2725,6 +3026,72 @@ export function AiLandingPageBuilder() {
                       {opt.label}
                     </button>
                   ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* whatsapp-button config modal */}
+          {waEditor ? (
+            <div
+              className="absolute inset-0 z-50 flex items-center justify-center bg-black/30 p-6"
+              onClick={() => setWaEditor(null)}
+            >
+              <div
+                className="w-[380px] rounded-2xl bg-white p-5 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between">
+                  <p className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366]">
+                      <ChatBubbleLeftRightIcon className="h-4 w-4 text-white" />
+                    </span>
+                    WhatsApp button
+                  </p>
+                  <button type="button" onClick={() => setWaEditor(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[12px] leading-snug text-slate-500">
+                  Adds a floating chat button at the bottom-right of your page. Visitors tap it
+                  to open a WhatsApp chat with this number.
+                </p>
+                <label className="mt-4 block text-[12px] font-medium text-slate-600">
+                  WhatsApp number (with country code)
+                  <input
+                    type="tel"
+                    value={waPhone}
+                    onChange={(e) => setWaPhone(e.target.value)}
+                    placeholder="919876543210"
+                    autoFocus
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366]/40"
+                  />
+                </label>
+                <label className="mt-3 block text-[12px] font-medium text-slate-600">
+                  Prefilled message (optional)
+                  <input
+                    type="text"
+                    value={waMessage}
+                    onChange={(e) => setWaMessage(e.target.value)}
+                    placeholder="Hi! I would like to know more about your services"
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366]/40"
+                  />
+                </label>
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWaEditor(null)}
+                    className="rounded-lg px-3.5 py-2 text-[13px] font-medium text-slate-500 hover:bg-slate-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveWhatsApp}
+                    className="rounded-lg bg-[#25D366] px-4 py-2 text-[13px] font-semibold text-white shadow hover:bg-[#1ebe5b]"
+                  >
+                    {waEditor.mode === 'add' ? 'Add button' : 'Save'}
+                  </button>
                 </div>
               </div>
             </div>
