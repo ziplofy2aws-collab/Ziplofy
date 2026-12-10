@@ -116,12 +116,15 @@ export function useAiFormCapture(rootRef: React.RefObject<HTMLElement | null>, s
       (btn as HTMLButtonElement).disabled = true;
       btn.textContent = 'Sending…';
       try {
-        const res = await axiosi.post(`/storefront/${storeId}/ai-form-submissions`, {
-          fields: { ...canonical, ...extra },
+        const res = await axiosi.post('/storefront/contact-form-submissions', {
+          storeId,
+          ...canonical,
+          ...extra,
+          source: 'ai-theme',
           section,
           page: window.location.pathname,
           theme: themeName || '',
-          hp,
+          website: hp,
           t: Date.now() - mountTime.current,
         });
         if (!res.data?.success) throw new Error(res.data?.message || 'Submit failed');
