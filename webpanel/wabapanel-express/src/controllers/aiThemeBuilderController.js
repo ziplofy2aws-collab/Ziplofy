@@ -371,23 +371,30 @@ OUTPUT — STRICT JSON only:
 
 HTML CONTRACT (critical — violations break the editor):
 - Each section's html = ONE <style> tag FIRST, then ONE root <div class="ai-<id>" style="base styles"> containing all content. Every CSS rule scoped under .ai-<id>; @keyframes names prefixed ai-<id>- (e.g. @keyframes ai-hero-float).
-- The <style> block holds: @import of the two typography fonts from Google Fonts; ALL @keyframes; ALL :hover rules; the @media (max-width:820px) single-column fallback. Inline style="" attributes carry the base look.
+- The <style> block holds: @import of the two typography fonts from Google Fonts; ALL @keyframes; ALL :hover rules; ALL @media responsive breakpoints. Inline style="" attributes carry the base look.
+- RESPONSIVE CONTRACT (hard requirement — a section that breaks or squeezes below 1024px is a FAILURE):
+  * Every <style> block MUST include @media (max-width:1024px) AND @media (max-width:820px) AND @media (max-width:560px) rules that progressively collapse the layout.
+  * Card/feature/stat grids MUST use fluid tracks: grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)) — or explicit breakpoints collapsing 4→2→1 columns. NEVER a rigid repeat(4,1fr) without media-query fallbacks.
+  * Typography MUST scale: display headlines clamp(30px,5vw,64px), section titles clamp(24px,3.4vw,42px) — never a bare fixed 56px+ that overflows narrow screens.
+  * Layout rows MUST wrap: flex containers get flex-wrap:wrap; split heroes/visuals stack vertically at ≤820px with the visual AFTER the copy (or hidden if decorative); absolute-positioned floating cards/decorations are repositioned or display:none on mobile — never left overlapping text.
+  * NEVER fixed pixel widths on content containers/cards — use max-width + width:100%. Images max-width:100%;height:auto. Horizontal padding shrinks (90px 24px → 48px 18px on mobile). Nothing may cause horizontal overflow.
 - REQUIRED keyframes (define at least these, reuse across sections): a float/bob (translateY ±6px, 4-6s ease-in-out infinite) for floating cards; a fade+rise entrance (opacity 0→1, translateY 24px→0, .7s cubic-bezier(.16,1,.3,1) both) with staggered animation-delay (.05s steps) on cards; a glow pulse for dark glowing elements.
 - REQUIRED :hover rules: cards lift translateY(-4px) + deeper shadow + accent border; icon chips invert to accent bg; buttons raise + deepen. transition:all .3s cubic-bezier(.16,1,.3,1) on all of them.
 - EDITABILITY: only semantic tags — h1-h6, p, a, button, span, ul/li, img, div, section, article, figure, header, footer, nav, aside, strong/em/b/i. Every card = <div>/<article>. Every icon = inline <svg> (stroke="currentColor", lucide-style) inside a <div>/<span> icon chip. ALL visible text inside those tags — never bare text nodes, never text in <style>/<svg>. No emoji.
 - NEVER output <script>, <iframe>, <form>, event handlers, or javascript: URLs — stripped.
+- FORM AREAS (contact/newsletter/signup/quote — these capture real leads): every <input>/<select>/<textarea> MUST carry a semantic name= attribute (name, email, phone, message, subject, company...) AND a real placeholder (or aria-label). The submit control is exactly one <button type="button"> inside the SAME container as its fields — never an <a href="#"> used as a submit. Honeypot-free: no hidden trap fields.
 - Photos: src="{{image:2-4 word subject}}" or background-image:url('{{image:subject}}') — never invent image URLs. Match image_keyword.
 - Render the EXACT copy from settings/items — do not paraphrase. settings.heading → the section's h-tag; items[] → every card/step/testimonial/FAQ item.
 - Visual recipes (follow these patterns):
   * Hero (SHOWPIECE — invest the most detail and layers here): the root div's inline style MUST include min-height:88vh;display:flex;align-items:center — a short banner-shaped hero is a FAILURE. COMPOSITION: prefer a structured split hero (copy + CTAs on one side, framed visual/mockup on the other) or a disciplined left-aligned editorial hero (clear vertical rhythm ~20-24px gaps: eyebrow badge → H1 → subline → CTA row → trust row). NEVER dead-center a label + H1 + single button over a busy photo. If a photo IS the backdrop, it needs a STRONG directional scrim — linear-gradient(black .85 → black .55 → black .35) bottom-up or a left-aligned dark gradient — and text sits in its darkest zone; pick calm, uncluttered imagery that matches the aesthetic. Content: eyebrow pill (colored dot + uppercase text) → display headline in heading font at clamp(44px→72px), ≤8 words, ONE phrase rendered in accent gradient (background-clip:text) or italic accent color → supporting subline → 2 CTAs (solid accent pill + ghost/outline — buttons must have clear fill/border/elevation so they never blend into dark imagery) → trust row (3 overlapping avatar-initial circles + "★★★★★ 4.9" + "loved by 500+ customers"). Compose 2-3 floating glass stat cards (bob animation, staggered delays) over/around the visual + a soft radial accent glow behind the focal point. The hero must visibly outshine every other section on the page.
   * Nav / header bar: slim sticky top bar (min-height 64-72px) — brand wordmark/logo left, 3-4 concise nav links center/right, one compact accent action button far right; hairline bottom border, subtle backdrop blur surface. NEVER merge it into the hero markup — it's its own section.
-  * Grids: section header (eyebrow → title → subtitle, centered, hairline accent divider) then 3-col grid of cards — EVERY card needs a visual anchor: colored icon chip (inline svg inside a tinted rounded square — vary the tint per card), number badge, avatar initials, or small image. Card surface: soft shadow + 1px tinted border or gradient top border; hover lifts -4px, border turns accent, icon chip inverts to accent bg. NEVER a bare white card with only a bold title and gray text — that reads unfinished.
+  * Grids: section header (eyebrow → title → subtitle, centered, hairline accent divider) then a responsive card grid (auto-fit/minmax or 4→2→1 breakpoints) — EVERY card needs a visual anchor: colored icon chip (inline svg inside a tinted rounded square — vary the tint per card), number badge, avatar initials, or small image. Card surface: soft shadow + 1px tinted border or gradient top border; hover lifts -4px, border turns accent, icon chip inverts to accent bg. NEVER a bare white card with only a bold title and gray text — that reads unfinished.
   * Dark bands: deep palette[4] bg, radial accent glow blobs, glass cards (rgba(255,255,255,.06) bg, 1px rgba(255,255,255,.12) border, backdrop-filter:blur(10px)).
   * FAQ: NEVER a stack of plain gray rows — each item is a designed card: number badge or question icon chip on the left, bold question, answer text below it; accent-tinted left border or gradient border, soft shadow, hover lifts the border to accent. 6+ items may use a 2-column layout. Header = eyebrow pill + display title + subtitle.
   * CTA / contact / WhatsApp bands: NEVER plain text + button on white — a full-width banner with a deep gradient or rich accent-tinted background, radial glow blobs behind the headline, eyebrow pill, display headline, one-line sub, and 1-2 prominent buttons (solid accent + ghost outline). Branded CTAs may use the brand color (WhatsApp green, etc.) as the button accent. Optionally a supporting visual — floating chat-bubble card, phone mockup, or icon cluster.
   * Promo / link-out strips (gallery CTA, services CTA, product CTA): NEVER bare heading + text + button in a plain column — render each as a DESIGNED unit: a split banner card (image/visual on one side, heading+text+CTA on the other, rounded, shadowed, accent border), or an icon-chip + heading + text + arrow-link row, or a full-width tinted band. Consecutive promo sections MUST use different layouts — never repeat the same pattern twice.
   * Footer: 3-4 columns, muted text on deep bg, copyright line.
-- Root div base style: position:relative; overflow:hidden where glows/floats overflow; padding:90px 24px (smaller on mobile via media query); inner content wrapper max-width:1160px margin:0 auto.
+- Root div base style: position:relative; overflow:hidden where glows/floats overflow; padding:90px 24px collapsing to ~48px 18px via the mobile media queries; inner content wrapper max-width:1160px margin:0 auto.
 - Alternate section backgrounds across the page rhythm: bg → soft surface → deep band → bg.
 - ANTI-SPARSE RULE: every section needs at least one decorative layer beyond its text — radial glow blobs, a hairline accent divider, an eyebrow pill, staggered card offsets, a subtle background pattern, or framed imagery. If a section would render as only centered heading + paragraph + button, upgrade it to a designed banner (deep gradient bg + radial glow + a supporting visual or stat chips).
 - LAYOUT VARIETY: never stack two consecutive sections with the same structure — a text-column promo must not follow another text-column promo; alternate split/centered/grid/band compositions so the page has rhythm. Content also fills the 1160px wrapper — no narrow 600px columns unless the design calls for it.
@@ -950,6 +957,12 @@ async function generate(req, res) {
       azureApiVersion: creds.azureApiVersion,
       extra: { response_format: { type: 'json_object' } },
     };
+    /* Optional heavier model for the design-critical calls (shell + section
+       HTML) while the architect/prompt drafts stay on the configured fast model.
+       Set AI_THEME_CODEGEN_MODEL on the server to opt in — e.g. flash instead
+       of flash-lite. Unset → every stage uses the provider's model (unchanged). */
+    const codegenModel = String(process.env.AI_THEME_CODEGEN_MODEL || '').trim();
+    const codeOpts = codegenModel ? { model: codegenModel } : {};
     const convo = messages.slice(-20).map((m) => `${m.role}: ${String(m.content).slice(0, 500)}`).join('\n');
     // Random variation seed — forces a visibly different design on every run.
     const VARIATIONS = [
@@ -965,11 +978,11 @@ async function generate(req, res) {
     const variation = VARIATIONS[Math.floor(Math.random() * VARIATIONS.length)];
     const userMsg = `DESIGN VARIATION (must visibly differ from a default layout): ${variation}\n\nSITE PROFILE:\n${JSON.stringify(profile)}\n\nUSER'S FINAL PROMPT (highest priority):\n${editedPrompt || '(none)'}\n\nSELECTED APPS: ${apps.join(', ') || '(none)'}\n\nUSER-SELECTED PALETTE (5 hex colors — bg, text, accent, soft, deep; use EXACTLY if provided): ${userPalette ? userPalette.join(', ') : '(none — choose your own)'}\n\nCONVERSATION:\n${convo}`;
 
-    const chatJson = async (systemPrompt, userContent, maxTokens, temperature) => {
+    const chatJson = async (systemPrompt, userContent, maxTokens, temperature, opts) => {
       const r = await aiService.chat(creds.provider, creds.apiKey, [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userContent },
-      ], { ...baseOpts, temperature, maxTokens });
+      ], { ...baseOpts, ...(opts || {}), temperature, maxTokens });
       return parseJsonLoose(r.content);
     };
 
@@ -990,7 +1003,7 @@ async function generate(req, res) {
     let shell = null;
     for (let attempt = 0; attempt < 3 && !shell; attempt++) {
       try {
-        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 16000, 0.8);
+        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 16000, 0.8, codeOpts);
       } catch (e) {
         console.warn(`[ai-theme] shell generate attempt ${attempt + 1} failed:`, (e && e.message) || e);
         if (attempt === 2) {
@@ -1010,12 +1023,16 @@ async function generate(req, res) {
     }
 
     /* Phase 2 — section markup: focused batches so each section gets deep,
-       detailed HTML instead of one rushed whole-site dump. */
+       detailed HTML instead of one rushed whole-site dump.
+       Concurrency capped at 2 to avoid quota spikes; each failed batch is
+       retried once after a short backoff — a single 503/rate-limit must not
+       silently leave sections without markup. */
     const sections = Array.isArray(shell.sections) ? shell.sections.filter((s) => s && s.id) : [];
     const BATCH = 3;
     const batches = [];
     for (let i = 0; i < sections.length; i += BATCH) batches.push(sections.slice(i, i + BATCH));
-    await Promise.all(batches.map(async (batch, bi) => {
+
+    const runBatch = async (batch, bi) => {
       const batchJson = batch.map((s) => ({ id: s.id, label: s.label, settings: s.settings, items: s.items }));
       const ctx = {
         businessName: shell.businessName || profile?.businessName,
@@ -1031,28 +1048,45 @@ async function generate(req, res) {
         designSpec,
         sections: batchJson,
       };
-      try {
-        const out = await chatJson(
-          SECTION_HTML_SYSTEM_PROMPT,
-          `SITE CONTEXT:\n${JSON.stringify(ctx)}\n\nGenerate the html field for EVERY section in "sections" above. Return one entry per section id.`,
-          32000,
-          0.8
-        );
-        const htmlById = new Map(
-          (Array.isArray(out?.sections) ? out.sections : [])
-            .filter((s) => s && s.id && typeof s.html === 'string')
-            .map((s) => [String(s.id), s.html])
-        );
-        for (const s of batch) {
-          const h = htmlById.get(String(s.id));
-          if (h) s.html = h;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const out = await chatJson(
+            SECTION_HTML_SYSTEM_PROMPT,
+            `SITE CONTEXT:\n${JSON.stringify(ctx)}\n\nGenerate the html field for EVERY section in "sections" above. Return one entry per section id.`,
+            32000,
+            0.8,
+            codeOpts
+          );
+          const htmlById = new Map(
+            (Array.isArray(out?.sections) ? out.sections : [])
+              .filter((s) => s && s.id && typeof s.html === 'string')
+              .map((s) => [String(s.id), s.html])
+          );
+          for (const s of batch) {
+            const h = htmlById.get(String(s.id));
+            if (h) s.html = h;
+          }
+          return;
+        } catch (e) {
+          console.warn(`[ai-theme] section-html batch ${bi + 1} attempt ${attempt + 1} failed:`, (e && e.message) || e);
+          if (attempt === 0) await new Promise((r2) => setTimeout(r2, 2500));
         }
-      } catch (e) {
-        console.warn(`[ai-theme] section-html batch ${bi + 1} failed:`, (e && e.message) || e);
       }
-    }));
+    };
 
-    res.json({ success: true, data: { blueprint: normalizeBlueprint(shell, profile, sectionCatalog), ai: true } });
+    for (let i = 0; i < batches.length; i += 2) {
+      await Promise.all(batches.slice(i, i + 2).map((batch, k) => runBatch(batch, i + k)));
+    }
+
+    const sectionsMissingHtml = sections.filter((s) => !s.html).length;
+    res.json({
+      success: true,
+      data: {
+        blueprint: normalizeBlueprint(shell, profile, sectionCatalog),
+        ai: true,
+        sectionsMissingHtml,
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

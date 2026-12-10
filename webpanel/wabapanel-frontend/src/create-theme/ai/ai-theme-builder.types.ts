@@ -53,6 +53,8 @@ export type AiChatResponse = {
 export type AiGenerateResponse = {
   blueprint: AiThemeBlueprint;
   ai: boolean;
+  /** Sections the model failed to emit markup for — placeholders need a retry. */
+  sectionsMissingHtml?: number;
 };
 
 /** Inputs used for a generation run — returned so callers can refine/regenerate. */

@@ -109,6 +109,8 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
   }, []);
 
   const showWallet = !isAdmin && user?.role !== "super_admin" && user?.role !== "admin";
+  // The "Wallet" row itself is hidden for now — code kept, just not rendered.
+  const showWalletRow = false;
   const canManageStores =
     showWallet && user?.role === "vendor" && features.onlineStore !== false;
   const activeStore = stores.find((s) => s._id === activeStoreId) || stores[0] || null;
@@ -390,17 +392,19 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
 
                   {showWallet && (
                     <div className="border-b border-[#e8efe9]/80 py-1">
-                      <Link
-                        href="/client/billing"
-                        onClick={() => setShowWsDropdown(false)}
-                        className={adminHeaderDropdownItemClass()}
-                      >
-                        <Wallet className="h-4 w-4 shrink-0 text-[#616161]" />
-                        <span className="min-w-0 flex-1 truncate">Wallet</span>
-                        <span className="shrink-0 text-[13px] font-semibold text-[#303030]">
-                          {walletBalance}
-                        </span>
-                      </Link>
+                      {showWalletRow ? (
+                        <Link
+                          href="/client/billing"
+                          onClick={() => setShowWsDropdown(false)}
+                          className={adminHeaderDropdownItemClass()}
+                        >
+                          <Wallet className="h-4 w-4 shrink-0 text-[#616161]" />
+                          <span className="min-w-0 flex-1 truncate">Wallet</span>
+                          <span className="shrink-0 text-[13px] font-semibold text-[#303030]">
+                            {walletBalance}
+                          </span>
+                        </Link>
+                      ) : null}
                       {canManageStores ? (
                         <>
                           {stores.length > 0 ? (
@@ -577,7 +581,7 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
         </div>
       </div>
       <div className="flex items-center gap-3">
-        {!isAdmin && user?.role !== "super_admin" && user?.role !== "admin" && (
+        {showWalletRow && !isAdmin && user?.role !== "super_admin" && user?.role !== "admin" && (
           <div className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 ring-1 ring-inset ring-emerald-600/10 dark:bg-emerald-900/30 sm:flex">
             <Wallet className="h-4 w-4 text-emerald-600" />
             <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">

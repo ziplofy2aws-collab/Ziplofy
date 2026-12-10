@@ -652,6 +652,14 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
       if (!blueprint || !Array.isArray(blueprint.sections)) {
         throw new Error('Theme generation returned an invalid blueprint');
       }
+      if (!res.ai) {
+        toast.error('AI was busy — a basic starter theme was generated. Regenerate to retry.');
+      } else if ((res.sectionsMissingHtml ?? 0) > 0) {
+        toast.error(
+          `AI was busy — ${res.sectionsMissingHtml} section${res.sectionsMissingHtml === 1 ? ' is' : 's are'} placeholder${res.sectionsMissingHtml === 1 ? '' : 's'}. Regenerate to retry.`,
+          { duration: 6000 }
+        );
+      }
       onDone(blueprint, {
         messages: messagesRef.current,
         profile: effectiveProfile(),
