@@ -2263,7 +2263,8 @@ function ChatPageInner() {
                 </div>
               </div>
               {/* One-line toolbar: Chat AI + Stage / Labels / Pay / Notes / Search / Export */}
-              <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-hide">
+              <div className="flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain scrollbar-hide">
+              <div className="ml-auto flex items-center gap-1.5">
                 {isMsgChat && (
                 <button
                   ref={chatAiBtnRef}
@@ -2482,6 +2483,7 @@ function ChatPageInner() {
                     </>
                   );
                 })()}
+              </div>
               </div>
             </div>
             {/* Portals / modals (no second toolbar row) */}
