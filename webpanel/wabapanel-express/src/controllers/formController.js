@@ -1,9 +1,23 @@
 const Form = require('../models/Form');
 const Contact = require('../models/Contact');
+const { getOwnerFeatures } = require('../middleware/featureGate');
+
+/* When the Lead Gen Forms feature is toggled off for an account, system-created
+   lead buckets (website form capture) stay visible — they're infrastructure,
+   not a user-managed feature. */
+const formsFeatureOff = async (req) => {
+  if (req.user && (req.user.role === 'super_admin' || req.user.role === 'admin')) return false;
+  const ownerId = req.workspace?.owner || req.user?._id;
+  if (!ownerId) return false;
+  const features = await getOwnerFeatures(ownerId);
+  return features.forms === false;
+};
 
 const getForms = async (req, res) => {
   try {
-    const forms = await Form.find({ workspace: req.workspace._id }).sort('-createdAt');
+    const query = { workspace: req.workspace._id };
+    if (await formsFeatureOff(req)) query.system = true;
+    const forms = await Form.find(query).sort('-createdAt');
     res.json({ success: true, data: forms });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -21,7 +35,9 @@ const createForm = async (req, res) => {
 
 const getForm = async (req, res) => {
   try {
-    const form = await Form.findOne({ _id: req.params.id, workspace: req.workspace._id });
+    const query = { _id: req.params.id, workspace: req.workspace._id };
+    if (await formsFeatureOff(req)) query.system = true;
+    const form = await Form.findOne(query);
     if (!form) return res.status(404).json({ success: false, message: 'Form not found' });
     res.json({ success: true, data: form });
   } catch (error) {

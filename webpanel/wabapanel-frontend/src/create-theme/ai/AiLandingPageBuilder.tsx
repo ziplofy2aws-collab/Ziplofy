@@ -33,6 +33,7 @@ import { useStore } from '../../contexts/store.context';
 import { useStoreCustomThemes } from '../../contexts/store-custom-themes.context';
 import { AiThemeWizard } from './AiThemeWizard';
 import { aiThemeGenerate } from './ai-theme-builder.client';
+import { formApi } from '@/lib/api';
 import type {
   AiThemeBlueprint,
   AiThemeBlueprintSection,
@@ -106,6 +107,7 @@ const SECTION_LABELS: Record<string, string> = {
   'email-signup': 'Email signup',
   newsletter: 'Email signup',
   'contact-form': 'Contact form',
+  'lead-gen-form': 'Lead gen form',
   'rich-text': 'Rich text',
   'whatsapp-button': 'WhatsApp button',
   'featured-collection-grid': 'Collection grid',
@@ -115,6 +117,29 @@ const SECTION_LABELS: Record<string, string> = {
 
 const sectionLabel = (s: AiThemeBlueprintSection) =>
   s.label || SECTION_LABELS[s.id] || s.id.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** When the user picked a Lead Gen Form in the wizard, swap the first form-like
+    AI section for a bound lead-gen-form section — or append one if none exists. */
+const applyLeadFormChoice = (
+  blueprint: AiThemeBlueprint,
+  leadForm?: AiThemeGenInputs['leadForm']
+): AiThemeBlueprint => {
+  if (!leadForm?.id) return blueprint;
+  const bp = JSON.parse(JSON.stringify(blueprint)) as AiThemeBlueprint;
+  const settings = {
+    heading: leadForm.name,
+    form_id: leadForm.id,
+    form_name: leadForm.name,
+    form_fields: (leadForm.fields || []).map((f) => f.label).filter(Boolean).join('|'),
+  };
+  const sec: AiThemeBlueprintSection = { id: 'lead-gen-form', label: leadForm.name, settings };
+  const idx = bp.sections.findIndex(
+    (s) => s.id !== 'lead-gen-form' && /contact|form|newsletter|signup/i.test(s.id)
+  );
+  if (idx >= 0) bp.sections.splice(idx, 1, sec);
+  else bp.sections.push(sec);
+  return bp;
+};
 
 /** Client-side mirror of the backend sanitizer — defense in depth for injected markup. */
 const sanitizeHtml = (html: string) =>
@@ -189,6 +214,7 @@ const SECTION_DEFAULTS: Record<string, Record<string, string>> = {
   faq: { heading: 'Frequently asked questions' },
   'email-signup': { heading: 'Stay in the loop', text: 'Get updates and offers in your inbox.' },
   'contact-form': { heading: 'Contact us', button_label: 'Send' },
+  'lead-gen-form': { heading: 'Get in touch', form_id: '', form_name: '', form_fields: '' },
   'rich-text': { heading: 'About us', text: 'Write a few lines about your business.' },
   pricing: { heading: 'Pricing', text: 'Simple, transparent plans for every need.' },
   services: { heading: 'Our services', text: 'What we do best.' },
@@ -247,6 +273,7 @@ const AI_SECTION_TYPES: { id: string; label: string }[] = [
   { id: 'faq', label: 'FAQ' },
   { id: 'email-signup', label: 'Email signup' },
   { id: 'contact-form', label: 'Contact form' },
+  { id: 'lead-gen-form', label: 'Lead gen form' },
   { id: 'rich-text', label: 'Rich text' },
   { id: 'announcement-bar', label: 'Announcement bar' },
   { id: 'whatsapp-button', label: 'WhatsApp button' },
@@ -305,11 +332,13 @@ function SectionBlock({
   palette,
   fonts,
   editor = false,
+  onPickLeadForm,
 }: {
   section: AiThemeBlueprintSection;
   palette: Palette;
   fonts: { heading: string; body: string };
   editor?: boolean;
+  onPickLeadForm?: () => void;
 }) {
   const s = section.settings || {};
   const items = section.items || [];
@@ -515,6 +544,71 @@ function SectionBlock({
     );
   }
 
+  if (section.id === 'lead-gen-form') {
+    const formName = pick(s, 'form_name');
+    const fieldLabels = pick(s, 'form_fields').split('|').map((x) => x.trim()).filter(Boolean);
+    return (
+      <div className="relative overflow-hidden px-6 py-16" style={{ backgroundColor: palette.bg, color: palette.text }}>
+        {/* soft accent glow behind the card — matches AI section styling */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-25 blur-3xl"
+          style={{ background: `radial-gradient(circle, ${palette.accent}55, transparent 70%)` }}
+        />
+        <div
+          className="relative mx-auto max-w-[520px] rounded-3xl p-8 shadow-2xl"
+          style={{
+            backgroundColor: palette.soft,
+            border: `1px solid ${palette.accent}3d`,
+            boxShadow: `0 24px 60px -20px ${palette.accent}30, 0 2px 10px rgba(0,0,0,0.06)`,
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: palette.accent }} />
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
+              Lead gen form
+            </p>
+          </div>
+          <h2 className="mt-2.5 text-[26px] font-semibold leading-tight" style={{ fontFamily: fonts.heading }}>
+            {heading || formName || 'Lead gen form'}
+          </h2>
+          {formName ? (
+            <p className="mt-1.5 text-[12.5px] opacity-65">
+              Submissions go to “{formName}” in Lead Gen Forms
+            </p>
+          ) : null}
+          <div className="mt-6 space-y-4">
+            {(fieldLabels.length ? fieldLabels : ['Name', 'Email', 'Message']).map((label) => (
+              <div key={label}>
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide opacity-60">{label}</p>
+                <div
+                  className="rounded-xl border bg-white px-4 py-3"
+                  style={{ borderColor: `${palette.text}1f` }}
+                />
+              </div>
+            ))}
+            <div
+              className="mt-2 rounded-full py-3.5 text-center text-[14px] font-bold tracking-wide shadow-lg"
+              style={{ backgroundColor: palette.accent, color: palette.bg, boxShadow: `0 10px 24px -8px ${palette.accent}80` }}
+            >
+              {btn || 'Submit'}
+            </div>
+          </div>
+          {editor && onPickLeadForm ? (
+            <button
+              type="button"
+              onClick={onPickLeadForm}
+              className="mt-5 w-full rounded-xl border border-dashed px-3 py-2 text-[12.5px] font-medium transition hover:opacity-80"
+              style={{ borderColor: palette.accent, color: palette.accent }}
+            >
+              {formName ? 'Change form' : 'Choose a form'}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   if (/contact-form|form/.test(section.id)) {
     return (
       <div className="mx-auto max-w-[560px] px-6 py-14" style={{ backgroundColor: palette.bg, color: palette.text }}>
@@ -597,6 +691,7 @@ function GeneratedLandingPage({
   onSectionOp,
   onSectionResize,
   onElementSelect,
+  onPickLeadForm,
 }: {
   blueprint: AiThemeBlueprint;
   selected: number | null;
@@ -605,6 +700,7 @@ function GeneratedLandingPage({
   onSectionOp?: (i: number, op: 'up' | 'down' | 'dup' | 'del' | 'ai') => void;
   onSectionResize?: (i: number, minH: number) => void;
   onElementSelect?: (sec: number, tag: string, ord: number) => void;
+  onPickLeadForm?: (secIdx: number) => void;
 }) {
   const palette = paletteOf(blueprint);
   const fonts = {
@@ -762,7 +858,7 @@ function GeneratedLandingPage({
                 ) : null}
               </>
             ) : null}
-            <SectionBlock section={section} palette={palette} fonts={fonts} editor />
+            <SectionBlock section={section} palette={palette} fonts={fonts} editor onPickLeadForm={() => onPickLeadForm?.(i)} />
           </div>
           {/* Floating WhatsApp bubble — rendered by the generic fixed-element
               clone portal below (canvas transform traps position:fixed inside it). */}
@@ -876,6 +972,13 @@ export function AiLandingPageBuilder() {
   >(null);
   const [waPhone, setWaPhone] = useState('');
   const [waMessage, setWaMessage] = useState('');
+  const [formPicker, setFormPicker] = useState<
+    { mode: 'add'; at: number } | { mode: 'edit'; idx: number } | null
+  >(null);
+  const [leadForms, setLeadForms] = useState<
+    { _id: string; name: string; fields?: { label?: string }[]; submissionCount?: number }[] | null
+  >(null);
+  const [leadFormsErr, setLeadFormsErr] = useState('');
 
   /* Load the toolbar's font families once (editor only). */
   useEffect(() => {
@@ -1010,7 +1113,7 @@ export function AiLandingPageBuilder() {
   const handleDone = useCallback((blueprint: AiThemeBlueprint, inputs: AiThemeGenInputs) => {
     try {
       setGenInputs(inputs);
-      setGenerated({ blueprint });
+      setGenerated({ blueprint: applyLeadFormChoice(blueprint, inputs.leadForm) });
       setPast([]);
       setFuture([]);
       setSelected(null);
@@ -1509,7 +1612,8 @@ export function AiLandingPageBuilder() {
         e.preventDefault();
         removeSection(selected);
       } else if (e.key === 'Escape') {
-        if (waEditor) setWaEditor(null);
+        if (formPicker) setFormPicker(null);
+        else if (waEditor) setWaEditor(null);
         else if (addSectionAt !== null) setAddSectionAt(null);
         else if (livePreview) setLivePreview(false);
         else if (pagesOpen) setPagesOpen(false);
@@ -1520,7 +1624,7 @@ export function AiLandingPageBuilder() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generated, undo, redo, selected, elSel, livePreview, pagesOpen, addSectionAt, waEditor]);
+  }, [generated, undo, redo, selected, elSel, livePreview, pagesOpen, addSectionAt, waEditor, formPicker]);
 
   const moveSection = (idx: number, dir: -1 | 1) => {
     clearElSel();
@@ -1546,7 +1650,51 @@ export function AiLandingPageBuilder() {
     });
   };
 
+  const openFormPicker = (target: { mode: 'add'; at: number } | { mode: 'edit'; idx: number }) => {
+    setFormPicker(target);
+    setLeadForms(null);
+    setLeadFormsErr('');
+    formApi
+      .list()
+      .then((r) => setLeadForms(r.data.data || []))
+      .catch((err) => {
+        setLeadFormsErr(err?.response?.data?.message || 'Could not load your forms');
+        setLeadForms([]);
+      });
+  };
+
+  const pickLeadForm = (f: { _id: string; name: string; fields?: { label?: string }[] }) => {
+    if (!formPicker) return;
+    const settings = {
+      heading: f.name,
+      form_id: f._id,
+      form_name: f.name,
+      form_fields: (f.fields || []).map((x) => x.label).filter(Boolean).join('|'),
+    };
+    commitBlueprint((bp) => {
+      if (formPicker.mode === 'add') {
+        bp.sections.splice(formPicker.at, 0, { id: 'lead-gen-form', label: f.name, settings });
+      } else {
+        const sec = bp.sections[formPicker.idx];
+        if (sec) sec.settings = { ...(sec.settings || {}), ...settings };
+      }
+    });
+    if (formPicker.mode === 'add') {
+      setSelected(formPicker.at);
+      setTimeout(
+        () => document.getElementById(`ai-sec-${formPicker.at}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+        60
+      );
+    }
+    setFormPicker(null);
+  };
+
   const addSection = (at: number, id: string) => {
+    if (id === 'lead-gen-form') {
+      setAddSectionAt(null);
+      openFormPicker({ mode: 'add', at });
+      return;
+    }
     if (id === 'whatsapp-button') {
       setAddSectionAt(null);
       setWaPhone('');
@@ -1632,7 +1780,7 @@ export function AiLandingPageBuilder() {
         if (!res.blueprint) throw new Error('Generation returned an invalid blueprint');
         setPast((p) => [...p, generated?.blueprint ?? res.blueprint]);
         setFuture([]);
-        setGenerated({ blueprint: res.blueprint });
+        setGenerated({ blueprint: applyLeadFormChoice(res.blueprint, genInputs.leadForm) });
         setGenInputs({ ...genInputs, prompt });
         setSelected(null);
         clearElSel();
@@ -2570,6 +2718,7 @@ export function AiLandingPageBuilder() {
                     selected={selected}
                     onSelect={handleSectionSelect}
                     onAddSectionAt={setAddSectionAt}
+                    onPickLeadForm={(secIdx) => openFormPicker({ mode: 'edit', idx: secIdx })}
                     onElementSelect={(sec, tag, ord) => {
                       setSelected(sec);
                       setElSel({ sec, tag, ord });
@@ -3092,6 +3241,61 @@ export function AiLandingPageBuilder() {
                   >
                     {waEditor.mode === 'add' ? 'Add button' : 'Save'}
                   </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* lead-gen form picker modal */}
+          {formPicker ? (
+            <div
+              className="absolute inset-0 z-50 flex items-center justify-center bg-black/30 p-6"
+              onClick={() => setFormPicker(null)}
+            >
+              <div
+                className="max-h-[80vh] w-[420px] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-[15px] font-semibold text-slate-900">Choose a form</p>
+                  <button type="button" onClick={() => setFormPicker(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[12px] leading-snug text-slate-500">
+                  Renders one of your Lead Gen Forms on this page — submissions land in that
+                  form&apos;s responses.
+                </p>
+                <div className="mt-4 space-y-2">
+                  {leadForms === null ? (
+                    <p className="py-6 text-center text-[13px] text-slate-400">Loading your forms…</p>
+                  ) : leadFormsErr ? (
+                    <p className="rounded-xl border border-slate-200 px-4 py-5 text-center text-[12.5px] text-slate-500">
+                      {leadFormsErr}
+                    </p>
+                  ) : leadForms.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
+                      <p className="text-[13px] text-slate-500">No forms yet</p>
+                      <p className="mt-1 text-[12px] text-slate-400">
+                        Create one under Leads &amp; Commerce → Lead Gen Forms, then come back.
+                      </p>
+                    </div>
+                  ) : (
+                    leadForms.map((f) => (
+                      <button
+                        key={f._id}
+                        type="button"
+                        onClick={() => pickLeadForm(f)}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-left transition hover:border-[#00896F] hover:bg-[#00896F]/5"
+                      >
+                        <p className="text-[13.5px] font-medium text-slate-800">{f.name}</p>
+                        <p className="mt-0.5 text-[11.5px] text-slate-400">
+                          {(f.fields || []).length} fields
+                          {typeof f.submissionCount === 'number' ? ` · ${f.submissionCount} responses` : ''}
+                        </p>
+                      </button>
+                    ))
+                  )}
                 </div>
               </div>
             </div>

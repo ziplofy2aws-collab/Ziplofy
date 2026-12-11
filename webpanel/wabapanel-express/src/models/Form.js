@@ -20,6 +20,7 @@ const formSchema = new mongoose.Schema({
     submittedAt: { type: Date, default: Date.now },
   }],
   autoCreateContact: { type: Boolean, default: true },
+  system: { type: Boolean, default: false },
   autoAssignTag: { type: mongoose.Schema.Types.ObjectId, ref: 'Tag' },
   autoTriggerAutomation: { type: mongoose.Schema.Types.ObjectId, ref: 'Automation' },
   status: { type: String, enum: ['active', 'inactive'], default: 'active' },

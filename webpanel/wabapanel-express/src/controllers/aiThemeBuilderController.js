@@ -277,6 +277,7 @@ const SITE_DESIGN_SPEC = `DESIGN BAR — the output must look like an award-winn
 - Signature components to use liberally: eyebrow pills (small uppercase chip with colored dot), gradient-border glow cards, glassmorphism cards on dark bands, icon-chip feature cards (colored rounded square with an inline SVG icon), floating badge cards, stat cards, timeline step cards, testimonial cards with avatar initials, FAQ item cards, gradient-text headlines.
 - Motion is REQUIRED: float/bob animation on floating elements, staggered fade-up entrance animations on cards, glow pulse on dark glowing elements, and hover transitions on every card/button/icon chip.
 - Color: use the palette consistently — accent for CTAs/borders/glows, deep color for dark bands, soft surface for alternating section backgrounds.
+- COHESION: the whole site shares ONE decorative motif — a recurring visual signature (hairline frames, numbered badges, dotted grids, pill eyebrows, diagonal cuts, thin-rule dividers…). It appears in nav, hero, section headers, cards, and footer so the page reads as one authored design, not stacked templates.
 - Typography: heading font for titles/buttons, body font for copy — loaded via @import in each section's <style> tag.
 - Copy: real, specific, persuasive marketing copy for THIS business — concrete benefits and plausible numbers. Never lorem ipsum, never "Your text here".`;
 
@@ -304,6 +305,8 @@ Return STRICT JSON only:
   },
   "layoutRhythm": "<compositional plan — varied asymmetric rhythm, e.g. 'split hero w/ anchored visual → bento features → sticky narrative → proof marquee → high-contrast CTA'>",
   "sectionPlan": [{"slot": "<hero|features|proof|how|cta|...>","layout": "<concrete layout for that slot>"}],
+  "decorMotif": "<ONE recurring decorative signature the whole site shares — e.g. 'thin-rule corner frames', 'numbered eyebrow badges', 'dotted grid overlays', 'pill chips with status dots', 'diagonal edge cuts'> — named concretely so every section can echo it",
+  "iconStyle": "<how icons look site-wide — e.g. 'outlined lucide glyphs in tinted rounded squares', 'mono line icons on hairline chips'>",
   "copyVoice": "<tone + rules — punchy domain-authentic copy, concrete metrics, specific micro-copy, zero filler>"
 }
 
@@ -313,6 +316,7 @@ RULES:
 - Color system: WCAG-AA contrast between text and bg, surfaces subtly elevated, EXACTLY one sharp accent. If a USER-SELECTED PALETTE appears in the brief, derive the vars from those exact hexes.
 - layoutRhythm must break card-row monotony — asymmetric splits, bento grids, sticky narratives, marquees, tabs/toggles.
 - copyVoice must ban lorem ipsum and boilerplate like 'Innovative solutions' — demand real-sounding metrics and specific micro-copy. It must also mandate the brand name used VERBATIM (never invented variants or misspellings) and natural domain-appropriate language — no sci-fi 'protocol' jargon.
+- decorMotif + iconStyle give the whole site a shared visual signature — pick ONE and commit; sections reuse it in nav, cards, headers, and footer.
 - Imagery direction must match the aesthetic mood — calm, uncluttered backgrounds behind high-contrast typography; no busy bright photos under white headlines.`;
 
 const SHELL_SYSTEM_PROMPT = `You are an elite web designer and information architect. You design the STRUCTURE and COPY of a premium marketing website for our AI landing-page builder. A separate step renders each section's HTML — your job is flawless section planning.
@@ -343,6 +347,12 @@ SECTION PLAN RULES:
 - TONE FIDELITY (hard requirement): the site's voice, copy style, and visual energy MUST match the user's selected tone exactly — e.g. "bold" = punchy headlines, high contrast, dramatic accents, strong CTAs; "direct professional" = clean, minimal, corporate restraint; "playful" = rounded shapes, bright colors, friendly copy. Never default to a generic neutral tone.
 - EVERY GENERATION MUST BE A DIFFERENT WEBSITE: vary section order, layout structures, decorative motifs, card arrangements, and visual style each run. Do not converge on the same hero/services/footer pattern twice — the user regenerates expecting a visibly different site.
 - 8-10 sections. Order: slim NAVBAR first (id 'nav' — brand wordmark + 3-4 concise links + one action button) → hero → offer/stats → services/features grid → how-it-works → dark highlight band → testimonials → FAQ → final CTA → footer (adapt order per the variation rule, but navbar always leads).
+- COMPLETENESS CONTRACT (every site needs all of these — missing any is a failure):
+  * 'nav' as the FIRST section and a multi-column 'footer' as the LAST — always, no exceptions.
+  * At least ONE social-proof element: testimonial cards, a stats/metrics band, or a client-logo marquee.
+  * At least ONE conversion element: a contact/lead-capture form section, a booking CTA band, or a newsletter signup.
+  * Section-type VARIETY: never three similar card-grids in a row — mix compositions (split layouts, bands, bento, timelines, marquees).
+- SELECTED APPS map to real sections: Online Store → product/pricing grid; Forms → a contact/lead-capture section; Bookings → an appointment/booking CTA band with service + slot copy; Events → an events listing (date blocks + details + CTA); Blog → article cards with image/date/title; Gallery → a photo grid; Newsletter → a signup band; FAQ → FAQ cards; Live Chat / WhatsApp Button → a chat CTA band. Selected apps must visibly exist on the page — never mention an app without a dedicated section.
 - COPY ACCURACY: use the business name VERBATIM — never invent, misspell, or append words to it ('uplearnex deployments' is wrong; 'active cohorts' is right). Copy must be natural and domain-appropriate — no sci-fi jargon or 'protocol' buzzwords unless the user asked for them.
 - Every section's settings must contain COMPLETE final copy — headings, subheadings, button labels, and item entries for every card/step/testimonial/FAQ the section will contain. The HTML step renders exactly this copy; write it as polished marketing text, not notes.
 - For grid sections, items[] must list EVERY card (6 feature cards, 4-5 steps, 3 testimonials, 5+ FAQ items — heading = question/feature, text = body). The HTML step will render all of them.
@@ -393,6 +403,18 @@ HTML CONTRACT (critical — violations break the editor):
   * FAQ: NEVER a stack of plain gray rows — each item is a designed card: number badge or question icon chip on the left, bold question, answer text below it; accent-tinted left border or gradient border, soft shadow, hover lifts the border to accent. 6+ items may use a 2-column layout. Header = eyebrow pill + display title + subtitle.
   * CTA / contact / WhatsApp bands: NEVER plain text + button on white — a full-width banner with a deep gradient or rich accent-tinted background, radial glow blobs behind the headline, eyebrow pill, display headline, one-line sub, and 1-2 prominent buttons (solid accent + ghost outline). Branded CTAs may use the brand color (WhatsApp green, etc.) as the button accent. Optionally a supporting visual — floating chat-bubble card, phone mockup, or icon cluster.
   * Promo / link-out strips (gallery CTA, services CTA, product CTA): NEVER bare heading + text + button in a plain column — render each as a DESIGNED unit: a split banner card (image/visual on one side, heading+text+CTA on the other, rounded, shadowed, accent border), or an icon-chip + heading + text + arrow-link row, or a full-width tinted band. Consecutive promo sections MUST use different layouts — never repeat the same pattern twice.
+  * Stats / metrics band: 3-4 big-figure cells in a row (deep band or bordered surface) — display-size numerals in heading font with accent color or gradient text, small uppercase label beneath each, hairline dividers between cells. On mobile they collapse to a 2×2 grid.
+  * Process / how-it-works: numbered steps (01/02/03) as cards or a horizontal timeline — each step = number badge or icon chip + step title + short copy, connected visually by a dashed/hairline line or chevron arrows. Steps get staggered entrance delays.
+  * Testimonials: 2-3 quote cards — star rating row (★ or svg stars), the quote in a larger readable size, avatar-initials circle + name + role line. Variant allowed: one large featured pull-quote with quotation-mark glyph + 2 smaller cards.
+  * Client-logo / partner marquee: a row of 4-6 muted wordmark chips or svg logo marks (grayscale → accent on hover), optionally auto-scrolling via a translateX keyframe marquee — never emoji logos.
+  * Pricing / product cards: 2-3 plan cards side by side; the recommended plan gets an accent "Most popular" pill + elevated border/glow. Each card = plan name, price in display size, checkmark-icon feature list, one CTA button (filled accent on the popular card, ghost on others).
+  * Gallery / lookbook: a responsive image grid (masonry-feel via varying row spans or uniform 3-col grid) — images with rounded corners, hover scale 1.03-1.05 + overlay caption slide-up.
+  * Blog / article cards: 3 cards — image top (rounded), date or category chip, title, one-line excerpt, "Read more →" link; hover lifts card.
+  * Events listing: date-block cards — a square day/month block in accent tint + event title + time/place line + CTA; or timeline rows with date left, details right.
+  * Newsletter / signup band: a deep or tinted band — eyebrow + heading + one-line promise + an input pill + accent button inline (stacks on mobile) + tiny privacy note.
+  * Booking / appointment band: split card — left = service name + duration/price chips + short copy, right = "Book now" accent CTA + availability note; or a simple slot-picker-style visual (day/time chips as static decorative markup).
+  * Contact-info strip: small icon-chipped rows (address, phone, email, hours) beside or under a form — never a bare text list.
+  * FORM SECTIONS (contact/lead-capture — the most important visual after the hero): the form sits inside a DESIGNED card, not bare inputs on the page — elevated card on soft bg or glass on a deep band, accent-tinted 1px border, generous padding. Each field = a visible <label> above the control (small, semibold, uppercase-optional) + input with real padding (12-14px), rounded corners (10-12px), 1px hairline border, and a :focus state (accent border + soft accent ring). Inputs pair side-by-side (name+email row) where natural, textarea full-width. EXACTLY ONE prominent submit: full-width accent pill with hover lift + shadow. Section header = eyebrow + heading + one-line sub. Optionally a contact-info column beside the form (split layout). NEVER dump unlabeled inputs in a row.
   * Footer: 3-4 columns, muted text on deep bg, copyright line.
 - Root div base style: position:relative; overflow:hidden where glows/floats overflow; padding:90px 24px collapsing to ~48px 18px via the mobile media queries; inner content wrapper max-width:1160px margin:0 auto.
 - Alternate section backgrounds across the page rhythm: bg → soft surface → deep band → bg.
@@ -974,6 +996,10 @@ async function generate(req, res) {
       'corporate grid with sharp edges and strong hierarchy',
       'magazine-style alternating image bands',
       'glassmorphism-heavy modern SaaS look',
+      'neo-brutalist bold borders with sticker-like badges',
+      'quiet-luxury editorial with hairline rules and serif accents',
+      'modern bento-grid modular showcase',
+      'warm tactile craft with soft surfaces and organic spacing',
     ];
     const variation = VARIATIONS[Math.floor(Math.random() * VARIATIONS.length)];
     const userMsg = `DESIGN VARIATION (must visibly differ from a default layout): ${variation}\n\nSITE PROFILE:\n${JSON.stringify(profile)}\n\nUSER'S FINAL PROMPT (highest priority):\n${editedPrompt || '(none)'}\n\nSELECTED APPS: ${apps.join(', ') || '(none)'}\n\nUSER-SELECTED PALETTE (5 hex colors — bg, text, accent, soft, deep; use EXACTLY if provided): ${userPalette ? userPalette.join(', ') : '(none — choose your own)'}\n\nCONVERSATION:\n${convo}`;

@@ -6,10 +6,13 @@ const { getForms, createForm, getForm, getPublicForm, updateForm, deleteForm, su
 router.post('/:id/submit', submitForm); // Public route
 router.get("/:id/public", getPublicForm);
 router.use(protect, workspaceAccess);
-router.use(requireFeature('forms'));
+/* Reads stay open so system lead-bucket forms (website form capture) remain
+   visible even when the Lead Gen Forms feature is toggled off — getForms/getForm
+   restrict to system forms in that case. Mutations stay gated. */
 router.get('/', getForms);
-router.post('/', createForm);
 router.get('/:id', getForm);
+router.use(requireFeature('forms'));
+router.post('/', createForm);
 router.put('/:id', updateForm);
 router.post('/:id/publish-flow', publishFlow);
 router.post('/:id/send-flow', sendFlow);

@@ -15,8 +15,36 @@ const BTN_SELECTOR = 'button,[role="button"],a';
 /** input types that never carry lead data */
 const SKIP_TYPES = new Set(['hidden', 'submit', 'button', 'file', 'image', 'password']);
 
+/** Visible label text attached to a field — <label for>, wrapping <label>,
+    or a preceding label/heading sibling inside the field's wrapper. */
+function visibleLabel(el: HTMLElement): string {
+  const input = el as HTMLInputElement;
+  if (input.labels && input.labels.length) {
+    return (input.labels[0].textContent || '').trim();
+  }
+  const labelledBy = el.getAttribute('aria-labelledby');
+  if (labelledBy) {
+    const l = document.getElementById(labelledBy);
+    if (l) return (l.textContent || '').trim();
+  }
+  let node = el.parentElement;
+  for (let i = 0; node && i < 3; i++) {
+    const lab = node.querySelector('label');
+    if (lab) return (lab.textContent || '').trim();
+    const txt = Array.from(node.children).find(
+      (c) => c !== el && !c.querySelector('input,textarea,select') && /^(P|SPAN|DIV|H[1-6])$/i.test(c.tagName)
+    );
+    if (txt && (txt.textContent || '').trim().length < 80) {
+      return (txt.textContent || '').trim();
+    }
+    node = node.parentElement;
+  }
+  return '';
+}
+
 function fieldLabel(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): string {
   return (
+    visibleLabel(el) ||
     el.getAttribute('name') ||
     el.getAttribute('placeholder') ||
     el.getAttribute('aria-label') ||

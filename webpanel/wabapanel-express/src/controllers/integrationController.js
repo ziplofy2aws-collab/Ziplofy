@@ -3,6 +3,7 @@ const Integration = require('../models/Integration');
 const axios = require('axios');
 const Template = require('../models/Template');
 const Contact = require('../models/Contact');
+const Tag = require('../models/Tag');
 const WhatsAppService = require('../services/whatsappService');
 const { LEAD_SOURCES, getEffectivePresets, submitPresetTemplate } = require('../services/integrationAutomation');
 
@@ -608,18 +609,27 @@ const updateAutomation = async (req, res) => {
 const getAllLeads = async (req, res) => {
   try {
     const { page = 1, limit = 25, source = '', search = '' } = req.query;
-    const query = { workspace: req.workspace._id, tags: 'lead' };
-    if (source) query.tags = { $all: ['lead', source] };
+    // Contact.tags holds Tag ObjectIds — resolve the tag names to docs first
+    const names = source ? ['lead', source] : ['lead'];
+    const tagDocs = await Tag.find({ workspace: req.workspace._id, name: { $in: names } }).select('name').lean();
+    const idByName = new Map(tagDocs.map(t => [t.name, t._id]));
+    const leadTag = idByName.get('lead');
+    const sourceTag = source ? idByName.get(source) : null;
+    if (!leadTag || (source && !sourceTag)) {
+      return res.json({ success: true, data: { items: [], total: 0, page: Number(page), pages: 0 } });
+    }
+    const query = { workspace: req.workspace._id, tags: sourceTag ? { $all: [leadTag, sourceTag] } : leadTag };
     if (search) query.$or = [
       { name: { $regex: search, $options: 'i' } },
       { phone: { $regex: search, $options: 'i' } },
       { email: { $regex: search, $options: 'i' } },
     ];
     const [items, total] = await Promise.all([
-      Contact.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(Number(limit)).select('name phone email tags createdAt').lean(),
+      Contact.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(Number(limit)).select('name phone email tags createdAt').populate('tags', 'name').lean(),
       Contact.countDocuments(query),
     ]);
-    res.json({ success: true, data: { items, total, page: Number(page), pages: Math.ceil(total / limit) } });
+    const mapped = items.map(i => ({ ...i, tags: (i.tags || []).map(t => (t && t.name) || String(t)) }));
+    res.json({ success: true, data: { items: mapped, total, page: Number(page), pages: Math.ceil(total / limit) } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

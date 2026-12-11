@@ -18,6 +18,7 @@ import {
 } from '../../lib/api';
 import { aiThemeChat, aiThemeGenerate, aiThemePrompt } from './ai-theme-builder.client';
 import { flagUserInput } from './ai-input-validation';
+import { formApi } from '@/lib/api';
 import type {
   AiAppOption,
   AiSiteProfile,
@@ -425,6 +426,20 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
   const [catalogThemes, setCatalogThemes] = useState<InformaticThemeCatalogItem[]>([]);
   const [installingThemeId, setInstallingThemeId] = useState<string | null>(null);
   const [genElapsed, setGenElapsed] = useState(0);
+  const [leadForms, setLeadForms] = useState<
+    { _id: string; name: string; fields?: { label?: string }[] }[] | null
+  >(null);
+  const [pickedFormId, setPickedFormId] = useState('');
+
+  /* Load the user's Lead Gen Forms when the Forms app is selected on the apps step. */
+  useEffect(() => {
+    if (!checkedApps.has('forms') || leadForms !== null) return;
+    formApi
+      .list()
+      .then((r) => setLeadForms(r.data.data || []))
+      .catch(() => setLeadForms([]));
+  }, [checkedApps, leadForms]);
+  const pickedLeadForm = (leadForms || []).find((f) => f._id === pickedFormId) || null;
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef(profile);
@@ -666,12 +681,15 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
         prompt: promptText,
         apps: selectedAppLabels,
         palette: palette && palette.length === 5 ? palette : undefined,
+        leadForm: pickedLeadForm
+          ? { id: pickedLeadForm._id, name: pickedLeadForm.name, fields: pickedLeadForm.fields }
+          : undefined,
       });
     } catch (e) {
       toast.error((e as Error)?.message ?? 'Theme generation failed');
       setStep('prompt');
     }
-  }, [checkedApps, effectiveProfile, onDone, promptText, selectedAppLabels]);
+  }, [checkedApps, effectiveProfile, onDone, promptText, selectedAppLabels, pickedLeadForm]);
 
   const handleUseTemplate = useCallback(
     async (themeId: string) => {
@@ -1243,6 +1261,31 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
                             </span>
                           </span>
                         </button>
+                        {app.id === 'forms' && checkedApps.has('forms') ? (
+                          <div className="pb-3 pl-8">
+                            <select
+                              value={pickedFormId}
+                              onChange={(e) => setPickedFormId(e.target.value)}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 outline-none focus:border-[#00896F]"
+                            >
+                              <option value="">
+                                Let AI design a form (submissions go to Website leads)
+                              </option>
+                              {(leadForms || []).map((f) => (
+                                <option key={f._id} value={f._id}>
+                                  Use my form: {f.name}
+                                </option>
+                              ))}
+                            </select>
+                            {leadForms === null ? (
+                              <p className="mt-1 text-[11px] text-slate-400">Loading your forms…</p>
+                            ) : leadForms.length === 0 ? (
+                              <p className="mt-1 text-[11px] text-slate-400">
+                                No Lead Gen Forms yet — create one under Lead Gen Forms to pick it here.
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </li>
                     ))}
                   </ul>

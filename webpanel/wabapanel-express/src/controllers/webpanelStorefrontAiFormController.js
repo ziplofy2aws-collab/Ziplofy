@@ -4,6 +4,7 @@ const Workspace = require('../models/Workspace');
 const User = require('../models/User');
 const Form = require('../models/Form');
 const Contact = require('../models/Contact');
+const Tag = require('../models/Tag');
 const WebpanelStoreContactSubmission = require('../models/WebpanelStoreContactSubmission');
 const { sendAiLeadEmail } = require('../utils/aiLeadEmail.util');
 
@@ -45,6 +46,7 @@ async function resolveLeadForm(store) {
         { id: 'message', type: 'textarea', label: 'Message', order: 3 },
       ],
       autoCreateContact: true,
+      system: true,
       status: 'active',
       submissions: [],
       submissionCount: 0,
@@ -103,22 +105,45 @@ const createAiFormSubmission = async (req, res) => {
       theme: String(body.theme || '').slice(0, 80),
     };
 
-    /* --- CRM contact upsert (phone preferred, email fallback for newsletters) --- */
+    /* --- CRM contact upsert — only when a phone was captured (matches the existing
+           Form→Contact semantics: contacts are WhatsApp-addressable entities;
+           email-only leads live in Form responses) --- */
     let contactId = null;
-    const contactKey = fields.phone ? { phone: fields.phone } : fields.email ? { email: fields.email } : null;
-    if (workspaceId && contactKey) {
+    if (workspaceId && fields.phone) {
       const contact = await Contact.findOneAndUpdate(
-        { workspace: workspaceId, ...contactKey },
+        { workspace: workspaceId, phone: fields.phone },
         {
           workspace: workspaceId,
           name: fields.name || '',
-          phone: fields.phone || '',
+          phone: fields.phone,
           email: fields.email || '',
           source: 'form',
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       ).lean();
       contactId = contact?._id || null;
+
+      /* --- Mark as an All Leads entry: find-or-create 'lead' + 'website'
+             tags and attach missing ones (best-effort — never fails the lead) --- */
+      if (contactId) {
+        try {
+          const tagIds = [];
+          for (const tn of ['lead', 'website']) {
+            const t = await Tag.findOneAndUpdate(
+              { workspace: workspaceId, name: tn },
+              { $setOnInsert: { workspace: workspaceId, name: tn } },
+              { upsert: true, new: true }
+            );
+            tagIds.push(t._id);
+          }
+          const have = new Set((contact.tags || []).map(String));
+          const fresh = tagIds.filter(id => !have.has(String(id)));
+          if (fresh.length) {
+            await Contact.updateOne({ _id: contactId }, { $addToSet: { tags: { $each: fresh } } });
+            await Tag.updateMany({ _id: { $in: fresh } }, { $inc: { contactCount: 1 } });
+          }
+        } catch (_) { /* tagging is best-effort */ }
+      }
     }
 
     /* --- Form bucket → /client/forms "Website leads — <store>" --- */
