@@ -1,7 +1,9 @@
 const mongoose = require('mongoose');
 const WebpanelStore = require('../models/WebpanelStore');
+const Workspace = require('../models/Workspace');
 const Form = require('../models/Form');
 const Contact = require('../models/Contact');
+const Tag = require('../models/Tag');
 
 async function resolveStoreAndForm(storeId, formId) {
   if (!mongoose.Types.ObjectId.isValid(storeId)) {
@@ -11,12 +13,19 @@ async function resolveStoreAndForm(storeId, formId) {
     return { error: { status: 400, message: 'Invalid form id' } };
   }
 
-  const store = await WebpanelStore.findById(storeId).select('_id workspace status storeName').lean();
+  const store = await WebpanelStore.findById(storeId).select('_id workspace userId status storeName').lean();
   if (!store) {
     return { error: { status: 404, message: 'Store not found' } };
   }
   if (store.status === 'suspended') {
     return { error: { status: 403, message: 'Store is suspended' } };
+  }
+
+  /* Older stores may not carry workspace — fall back to the owner's workspace. */
+  let storeWorkspace = store.workspace;
+  if (!storeWorkspace && store.userId) {
+    const ws = await Workspace.findOne({ owner: store.userId }).select('_id').lean();
+    storeWorkspace = ws?._id || null;
   }
 
   const form = await Form.findById(formId)
@@ -25,7 +34,7 @@ async function resolveStoreAndForm(storeId, formId) {
   if (!form || form.status !== 'active') {
     return { error: { status: 404, message: 'Form not found or inactive' } };
   }
-  if (String(form.workspace) !== String(store.workspace)) {
+  if (!storeWorkspace || String(form.workspace) !== String(storeWorkspace)) {
     return { error: { status: 404, message: 'Form not found for this store' } };
   }
 
@@ -91,7 +100,7 @@ const submitStorefrontLeadGenForm = async (req, res) => {
     await formDoc.save();
 
     if (formDoc.autoCreateContact && submissionData.phone) {
-      await Contact.findOneAndUpdate(
+      const contact = await Contact.findOneAndUpdate(
         { workspace: formDoc.workspace, phone: submissionData.phone },
         {
           workspace: formDoc.workspace,
@@ -100,8 +109,30 @@ const submitStorefrontLeadGenForm = async (req, res) => {
           email: submissionData.email || '',
           source: 'form',
         },
-        { upsert: true }
-      );
+        { upsert: true, new: true }
+      ).lean();
+
+      /* Mark as an All Leads entry — find-or-create 'lead' + 'website' tags
+         (best-effort — never fails the submission). */
+      if (contact?._id) {
+        try {
+          const tagIds = [];
+          for (const tn of ['lead', 'website']) {
+            const t = await Tag.findOneAndUpdate(
+              { workspace: formDoc.workspace, name: tn },
+              { $setOnInsert: { workspace: formDoc.workspace, name: tn } },
+              { upsert: true, new: true }
+            );
+            tagIds.push(t._id);
+          }
+          const have = new Set((contact.tags || []).map(String));
+          const fresh = tagIds.filter((id) => !have.has(String(id)));
+          if (fresh.length) {
+            await Contact.updateOne({ _id: contact._id }, { $addToSet: { tags: { $each: fresh } } });
+            await Tag.updateMany({ _id: { $in: fresh } }, { $inc: { contactCount: 1 } });
+          }
+        } catch (_) { /* tagging is best-effort */ }
+      }
     }
 
     return res.status(201).json({

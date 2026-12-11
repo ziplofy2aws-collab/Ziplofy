@@ -91,6 +91,10 @@ export default function FormsPage() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [respSort, setRespSort] = useState<'newest' | 'oldest'>('newest');
+  const [respDate, setRespDate] = useState<'all' | 'today' | '7d' | '30d' | 'custom'>('all');
+  const [respFrom, setRespFrom] = useState('');
+  const [respTo, setRespTo] = useState('');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
@@ -215,6 +219,44 @@ export default function FormsPage() {
             </div>
             <p className="mt-1 text-[13px] text-admin-text-secondary">{showResponses.submissionCount || 0} total submissions</p>
           </div>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {respDate === 'custom' && (
+              <>
+                <input
+                  type="date"
+                  value={respFrom}
+                  onChange={e => setRespFrom(e.target.value)}
+                  className="rounded-lg border border-admin-border bg-white px-2.5 py-1.5 text-[13px] text-admin-text shadow-sm outline-none focus:border-admin-accent"
+                />
+                <span className="text-[12px] text-admin-text-subdued">to</span>
+                <input
+                  type="date"
+                  value={respTo}
+                  onChange={e => setRespTo(e.target.value)}
+                  className="rounded-lg border border-admin-border bg-white px-2.5 py-1.5 text-[13px] text-admin-text shadow-sm outline-none focus:border-admin-accent"
+                />
+              </>
+            )}
+            <select
+              value={respDate}
+              onChange={e => setRespDate(e.target.value as typeof respDate)}
+              className="rounded-lg border border-admin-border bg-white px-3 py-1.5 text-[13px] text-admin-text shadow-sm outline-none focus:border-admin-accent"
+            >
+              <option value="all">All time</option>
+              <option value="today">Today</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="custom">Custom range</option>
+            </select>
+            <select
+              value={respSort}
+              onChange={e => setRespSort(e.target.value as 'newest' | 'oldest')}
+              className="rounded-lg border border-admin-border bg-white px-3 py-1.5 text-[13px] text-admin-text shadow-sm outline-none focus:border-admin-accent"
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </div>
         </div>
 
         {(!showResponses.submissions || showResponses.submissions.length === 0) ? (
@@ -227,32 +269,77 @@ export default function FormsPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-admin-border bg-white">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-admin-border">
-                <thead className="bg-[#f6f6f7]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-admin-text-subdued">#</th>
-                    {showResponses.fields?.map(f => (
-                      <th key={f.id} className="px-4 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-admin-text-subdued">{f.label}</th>
-                    ))}
-                    <th className="px-4 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-admin-text-subdued">Submitted At</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-admin-border">
-                  {showResponses.submissions.map((sub, i) => (
-                    <tr key={i} className="hover:bg-[#f6f6f7]">
-                      <td className="px-4 py-3 text-[13px] text-admin-text-secondary">{i + 1}</td>
-                      {showResponses.fields?.map(f => (
-                        <td key={f.id} className="px-4 py-3 text-[13px] text-admin-text">{sub.data?.[f.label] || sub.data?.[f.id] || '-'}</td>
-                      ))}
-                      <td className="px-4 py-3 text-[13px] text-admin-text-secondary">{new Date(sub.submittedAt).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          (() => {
+            const covered = new Set(
+              (showResponses.fields || []).flatMap(f => [f.label, f.id]).filter(Boolean).map(String)
+            );
+            const extraKeys: string[] = [];
+            showResponses.submissions.forEach(sub => {
+              Object.keys(sub.data || {}).forEach(k => {
+                if (k === '_meta' || covered.has(k) || extraKeys.includes(k)) return;
+                extraKeys.push(k);
+              });
+            });
+            const dayMs = 86400000;
+            const inRange = (t: string) => {
+              const ts = new Date(t).getTime();
+              if (respDate === 'today') return new Date(t).toDateString() === new Date().toDateString();
+              if (respDate === '7d') return ts >= Date.now() - 7 * dayMs;
+              if (respDate === '30d') return ts >= Date.now() - 30 * dayMs;
+              if (respDate === 'custom') {
+                if (respFrom && ts < new Date(respFrom).getTime()) return false;
+                if (respTo && ts > new Date(respTo).getTime() + dayMs - 1) return false;
+              }
+              return true;
+            };
+            const ordered = showResponses.submissions
+              .map((sub, idx) => ({ sub, num: idx + 1 }))
+              .filter(o => inRange(o.sub.submittedAt))
+              .sort((a, b) =>
+                respSort === 'newest'
+                  ? new Date(b.sub.submittedAt).getTime() - new Date(a.sub.submittedAt).getTime()
+                  : new Date(a.sub.submittedAt).getTime() - new Date(b.sub.submittedAt).getTime()
+              );
+            return ordered.length === 0 ? (
+              <div className={`${cardClass} p-12 text-center`}>
+                <p className="text-[13px] text-admin-text-subdued">No submissions in this date range</p>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {ordered.map(({ sub, num }) => {
+                  const rows: { label: string; value: string }[] = [];
+                  showResponses.fields?.forEach(f => {
+                    const v = sub.data?.[f.label] || sub.data?.[f.id];
+                    if (v) rows.push({ label: f.label, value: v });
+                  });
+                  extraKeys.forEach(k => {
+                    const v = sub.data?.[k];
+                    if (v) rows.push({ label: k, value: v });
+                  });
+                  return (
+                    <div key={num} className={`${cardClass} !p-4 space-y-2.5 border-t-2 !border-t-admin-accent transition-shadow hover:shadow-md`}>
+                      <div className="flex items-center justify-between gap-2 border-b border-admin-border pb-2">
+                        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-emerald-50 px-1.5 text-[11px] font-semibold text-admin-accent ring-1 ring-inset ring-emerald-600/15">
+                          #{num}
+                        </span>
+                        <span className="text-[11px] text-admin-text-subdued">{new Date(sub.submittedAt).toLocaleString()}</span>
+                      </div>
+                      {rows.length === 0 ? (
+                        <p className="text-[13px] text-admin-text-subdued">No field data</p>
+                      ) : (
+                        rows.map(r => (
+                          <div key={r.label} className="min-w-0">
+                            <p className="text-[10px] font-medium uppercase tracking-wide text-admin-text-subdued">{r.label}</p>
+                            <p className="mt-0.5 break-words text-[13px] text-admin-text">{r.value}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()
         )}
       </div>
     );

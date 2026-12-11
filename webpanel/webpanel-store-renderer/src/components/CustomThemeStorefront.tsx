@@ -78,7 +78,7 @@ export function CustomThemeStorefront({ store }: { store: StorefrontMeta }) {
   // AI Landing Page Builder themes carry an aiBlueprint — render it directly
   // (the composer expects themeConfig.pages/sections and would render blank).
   if ((runtime.themeConfig as { aiBlueprint?: unknown }).aiBlueprint) {
-    return <AiGeneratedStorefront themeConfig={runtime.themeConfig} storeName={store.name} />;
+    return <AiGeneratedStorefront themeConfig={runtime.themeConfig} storeName={store.name} storeId={store.storeId} />;
   }
 
   return (

@@ -65,6 +65,8 @@ export type AiThemeGenInputs = {
   apps: string[];
   /** User-picked palette [bg, text, accent, soft, deep] — honored exactly. */
   palette?: string[];
+  /** Lead Gen Forms entry the user picked to render as the site's form section. */
+  leadForm?: { id: string; name: string; fields?: { label?: string }[] };
 };
 
 /** App-checkbox option on the recommendations step — maps to editor sections. */
