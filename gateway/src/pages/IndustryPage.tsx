@@ -16,7 +16,10 @@ const ECOMMERCE = [
   { id: 'other_ecommerce', label: 'Other ecommerce' },
 ];
 
+const LIVE_SERVICE = new Set(['healthcare', 'education', 'tour_travel']);
+
 const SERVICE = [
+  { id: 'tour_travel', label: 'Tour & travel' },
   { id: 'healthcare', label: 'Healthcare' },
   { id: 'education', label: 'Education' },
   { id: 'real_estate', label: 'Real estate' },
@@ -24,7 +27,6 @@ const SERVICE = [
   { id: 'legal', label: 'Legal' },
   { id: 'hospitality', label: 'Hospitality' },
   { id: 'salon', label: 'Salon / spa' },
-  { id: 'tour_travel', label: 'Tour & travel' },
   { id: 'other_service', label: 'Other service' },
 ];
 
@@ -80,19 +82,32 @@ export default function IndustryPage() {
         <div className="bucket">
           <h3>Service sector → Webpanel</h3>
           <div className="pills">
-            {SERVICE.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={kind === 'service' && industry === item.id ? 'pill active' : 'pill'}
-                onClick={() => {
-                  setKind('service');
-                  setIndustry(item.id);
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            {SERVICE.map((item) => {
+              const live = LIVE_SERVICE.has(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={!live}
+                  className={`${kind === 'service' && industry === item.id ? 'pill active' : 'pill'} ${live ? '' : 'opacity-50 cursor-not-allowed'}`}
+                  onClick={
+                    live
+                      ? () => {
+                          setKind('service');
+                          setIndustry(item.id);
+                        }
+                      : undefined
+                  }
+                >
+                  {item.label}
+                  {!live && (
+                    <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                      Soon
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

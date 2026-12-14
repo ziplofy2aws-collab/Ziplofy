@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  Users, Package, DollarSign, MessageSquare, Building2, Send, Phone, Wallet,
+  Users, Package, DollarSign, MessageSquare, Building2, Send, Phone,
   TrendingUp, Clock, UserPlus, AlertTriangle, CreditCard, Activity, Shield, BarChart3,
   BellRing, ArrowRight, LifeBuoy, Mail,
 } from 'lucide-react';
@@ -216,7 +216,7 @@ export default function AdminDashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Total Campaigns" value={d?.platform?.campaigns || 0} icon={<Send className="w-6 h-6" />} color="emerald" />
-        <StatCard title="Wallets Total" value={`\u20B9${(d?.platform?.walletTotal || 0).toLocaleString()}`} icon={<Wallet className="w-6 h-6" />} color="blue" />
+        <StatCard title="Messages Today" value={(d?.platform?.msgToday || 0).toLocaleString()} icon={<MessageSquare className="w-6 h-6" />} color="blue" />
         <L href="/admin/plan-reminders"><StatCard title="Expiring Soon (7d)" value={(d?.expiringSoon || []).length} icon={<AlertTriangle className="w-6 h-6" />} color="red" /></L>
         <StatCard title="Expired Plans" value={d?.expiredUsers || 0} icon={<Clock className="w-6 h-6" />} color="orange" />
       </div>

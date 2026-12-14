@@ -71,7 +71,6 @@ export default function VendorDetailPage() {
         <Card className="p-4"><p className="text-xs text-gray-500">Phone</p><p className="font-medium">{vendor.phone || '-'}</p></Card>
         <Card className="p-4"><p className="text-xs text-gray-500">Plan</p><p className="font-medium">{vendor.plan?.name || 'Free'} <span className="text-xs text-gray-400">({vendor.plan?.interval || '-'})</span></p></Card>
         <Card className="p-4"><p className="text-xs text-gray-500">Plan Expiry</p><p className="font-medium">{vendor.planExpiry ? new Date(vendor.planExpiry).toLocaleDateString() : 'Lifetime'}</p></Card>
-        <Card className="p-4"><p className="text-xs text-gray-500">Wallet Balance</p><p className="font-medium text-emerald-600">Rs.{(vendor.walletBalance || 0).toLocaleString()}</p></Card>
       </div>
 
       {/* Stats */}

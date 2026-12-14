@@ -7,6 +7,13 @@ import { adminContentColumnClass, dashboardCardShell } from '@/components/layout
 
 type BusinessOption = { id: string; label: string };
 
+const BUSINESS_ORDER = ['tour_travel', 'healthcare', 'education'];
+const ENABLED_BUSINESS_IDS = new Set(BUSINESS_ORDER);
+const businessRank = (id: string) => {
+  const i = BUSINESS_ORDER.indexOf(id);
+  return i === -1 ? BUSINESS_ORDER.length : i;
+};
+
 export default function ChooseBusinessPage() {
   const applyServiceChoices = useAuthStore((s) => s.applyServiceChoices);
   const [options, setOptions] = useState<BusinessOption[]>([]);
@@ -17,7 +24,8 @@ export default function ChooseBusinessPage() {
   const load = async () => {
     try {
       const res = await authApi.businessOptions();
-      setOptions(res.data.data.options || []);
+      const opts: BusinessOption[] = res.data.data.options || [];
+      setOptions([...opts].sort((a, b) => businessRank(a.id) - businessRank(b.id)));
       setIndustry(res.data.data.industry || '');
     } catch {
       toast.error('Could not load business options');
@@ -31,7 +39,7 @@ export default function ChooseBusinessPage() {
   }, []);
 
   const select = async (option: BusinessOption) => {
-    if (option.id === industry || savingId) return;
+    if (!ENABLED_BUSINESS_IDS.has(option.id) || option.id === industry || savingId) return;
     setSavingId(option.id);
     try {
       const res = await authApi.updateIndustry(option.id);
@@ -66,14 +74,19 @@ export default function ChooseBusinessPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {options.map((option) => {
             const selected = industry === option.id;
+            const comingSoon = !ENABLED_BUSINESS_IDS.has(option.id);
             return (
               <button
                 key={option.id}
                 type="button"
-                disabled={savingId === option.id}
+                disabled={comingSoon || savingId === option.id}
                 onClick={() => select(option)}
                 className={`${dashboardCardShell} text-left transition ${
-                  selected ? 'ring-2 ring-admin-text' : 'hover:border-admin-text/40'
+                  selected
+                    ? 'ring-2 ring-admin-text'
+                    : comingSoon
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'hover:border-admin-text/40'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -82,10 +95,18 @@ export default function ChooseBusinessPage() {
                     <p className="mt-1 text-[12px] text-admin-text-secondary">
                       {selected
                         ? 'Currently active in your sidebar'
-                        : 'Replace the current sector workspace with this one'}
+                        : comingSoon
+                          ? 'This sector is not available yet'
+                          : 'Replace the current sector workspace with this one'}
                     </p>
                   </div>
-                  <input type="radio" readOnly checked={selected} className="mt-1" />
+                  {comingSoon ? (
+                    <span className="mt-1 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                      Coming soon
+                    </span>
+                  ) : (
+                    <input type="radio" readOnly checked={selected} className="mt-1" />
+                  )}
                 </div>
               </button>
             );

@@ -28,7 +28,7 @@ const SECTIONS: GuideSection[] = [
         q: 'How is the screen organised?',
         a: [
           'Left sidebar = all the sections (Inbox, Contacts, Campaigns, Automation, etc.). Click a heading to expand its sub-items.',
-          'Top bar = global search, wallet balance, language, theme, and your profile.',
+          'Top bar = global search, language, theme, and your profile.',
           'Main area = the page you selected. Most list pages have their own search and filters at the top.',
         ],
       },
@@ -270,9 +270,9 @@ const SECTIONS: GuideSection[] = [
     intro: 'Manage your subscription and spending.',
     items: [
       {
-        q: 'What is the wallet balance in the top bar?',
+        q: 'How do I top up or recharge?',
         a: [
-          'Your wallet funds usage-based charges (e.g. certain message/AI costs, depending on your plan). Top it up from the billing area; low-balance reminders keep you informed.',
+          'Prepaid credits fund usage-based charges (e.g. certain message/AI costs, depending on your plan). Top up from the billing area; transactions are listed there too.',
         ],
       },
       {

@@ -195,7 +195,7 @@ export default function AnalyticsPage() {
     lines.push(`Contacts,${data.contacts},New Contacts,${data.newContacts || 0}`);
     lines.push(`Conversations,${data.conversations?.total || 0},Active,${data.conversations?.active || 0}`);
     lines.push(`AI Calls,${data.aiCalls?.total || 0},Minutes,${data.aiCalls?.minutes || 0}`);
-    lines.push(`Spend,₹${(data.spend || 0).toFixed(2)},Wallet Balance,₹${(data.walletBalance || 0).toFixed(2)}`);
+    lines.push(`Spend,₹${(data.spend || 0).toFixed(2)}`);
     lines.push(`Avg Response Time (min),${data.responseTime?.avgMinutes || 0},Median (min),${data.responseTime?.medianMinutes || 0}`);
     lines.push('');
     lines.push('DAILY MESSAGES');
@@ -620,7 +620,6 @@ export default function AnalyticsPage() {
             <ShopifyStatCard title="Campaign messages sent" value={c?.sentTotal || 0} icon={<Megaphone />} href="/client/broadcasts" color="purple" />
             <ShopifyStatCard title="Total campaigns" value={c?.total || 0} icon={<TrendingUp />} href="/client/broadcasts" color="emerald" />
             <ShopifyStatCard title="AI calls completed" value={data?.aiCalls?.completed || 0} icon={<Phone />} href="/client/ai-calling" color="blue" />
-            <ShopifyStatCard title="Wallet balance" value={`₹${(data?.walletBalance || 0).toFixed(2)}`} icon={<Wallet />} href="/client/wallet" color="orange" />
           </div>
         </ShopifySection>
       </div>

@@ -101,7 +101,7 @@ const HELP: Record<string, { title: string; points: string[] }> = {
   '/client/online-store/media-library': { title: 'Media Library', points: [
     'Central storage for images, videos, and documents used in messages and templates.',
   ]},
-  '/client/wallet': { title: 'Wallet', points: [
+  '/client/billing': { title: 'Billing', points: [
     'Prepaid credits used for message sending and AI features.',
     'Top up here; every transaction is listed under Transactions.',
   ]},

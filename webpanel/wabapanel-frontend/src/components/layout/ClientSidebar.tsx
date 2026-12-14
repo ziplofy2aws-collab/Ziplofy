@@ -27,13 +27,14 @@ import {
   adminSidebarNavItemClass,
 } from './admin-sidebar';
 
-type NavGroup = 'main' | 'growth' | 'industry' | 'system' | 'resources';
+type NavGroup = 'main' | 'growth' | 'industry' | 'integrations' | 'system' | 'resources';
 
-const NAV_GROUP_ORDER: NavGroup[] = ['main', 'growth', 'industry', 'system', 'resources'];
+const NAV_GROUP_ORDER: NavGroup[] = ['main', 'growth', 'industry', 'integrations', 'system', 'resources'];
 const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   main: 'Main Hub',
   growth: 'Growth & Marketing',
   industry: 'Industry',
+  integrations: 'Integrations',
   system: 'System',
   resources: 'Help & Resources',
 };
@@ -43,6 +44,7 @@ interface NavItem {
   icon: React.ReactNode;
   href?: string;
   group?: NavGroup;
+  comingSoon?: boolean;
   children?: { label: string; href: string; icon: React.ReactNode }[];
 }
 
@@ -78,6 +80,7 @@ const navItems: NavItem[] = [
       { label: 'Pages', href: '/client/online-store/pages', icon: <FileText className="w-4 h-4" /> },
       { label: 'Menus', href: '/client/online-store/menus', icon: <List className="w-4 h-4" /> },
       { label: 'Policies', href: '/client/online-store/policies', icon: <Scale className="w-4 h-4" /> },
+      { label: 'Domains', href: '/client/settings/domains', icon: <Globe className="w-4 h-4" /> },
     ],
   },
   { label: 'Analytics', icon: <BarChart3 className="w-5 h-5" />, href: '/client/analytics', group: 'growth' },
@@ -303,7 +306,6 @@ const navItems: NavItem[] = [
     children: [
       { label: 'Organization Teams', href: '/client/teams', icon: <Users className="w-4 h-4" /> },
       { label: 'Agents', href: '/client/agents', icon: <UserPlus className="w-4 h-4" /> },
-      { label: 'Integrations', href: '/client/integrations', icon: <Puzzle className="w-4 h-4" /> },
       { label: 'Chat Appearance', href: '/client/chat-appearance', icon: <Palette className="w-4 h-4" /> },
       { label: 'AI Settings', href: '/client/ai-settings', icon: <Brain className="w-4 h-4" /> },
       { label: 'AI Calling Settings', href: '/client/ai-calling', icon: <Phone className="w-4 h-4" /> },
@@ -313,6 +315,7 @@ const navItems: NavItem[] = [
       { label: 'Business Settings', href: '/client/settings', icon: <Wrench className="w-4 h-4" /> },
     ],
   },
+  { label: 'Integrations', icon: <Puzzle className="w-5 h-5" />, href: '/client/integrations', group: 'integrations' },
   {
     label: 'Subscription & Plans',
     icon: <CreditCard className="w-5 h-5" />,
@@ -324,7 +327,7 @@ const navItems: NavItem[] = [
       { label: 'Invoices', href: '/client/invoices', icon: <FileText className="w-4 h-4" /> },
     ],
   },
-  { label: 'CTWA Ads', icon: <Megaphone className="w-5 h-5" />, href: '/client/ctwa-ads', group: 'growth' },
+  { label: 'CTWA Ads', icon: <Megaphone className="w-5 h-5" />, href: '/client/ctwa-ads', group: 'growth', comingSoon: true },
   { label: 'Instagram Auto DM', icon: <FaInstagram className="w-5 h-5 text-pink-600" />, href: '/client/instagram-auto-dm', group: 'growth' },
   { label: 'API & Developers', icon: <Plug className="w-5 h-5" />, href: '/client/api-docs', group: 'resources' },
   { label: 'Choose your business', icon: <Briefcase className="w-5 h-5" />, href: '/client/choose-business', group: 'resources' },
@@ -509,6 +512,7 @@ export const MODULE_KEY_MAP: Record<string, string> = {
   'Subscription & Plans': 'billing',
   'Media Library': 'media',
   'CTWA Ads': 'campaigns',
+  'Integrations': 'settings',
   'API & Developers': 'developer',
 };
 
@@ -759,7 +763,7 @@ export default function ClientSidebar() {
 
   useEffect(() => {
     if (!activeGroup) return;
-    setExpandedGroups((prev) => (prev.includes(activeGroup) ? prev : [...prev, activeGroup]));
+    setExpandedGroups((prev) => (prev.includes(activeGroup) ? prev : [activeGroup]));
   }, [activeGroup]);
 
   // Stable key so we only expand when the active section actually changes —
@@ -779,23 +783,12 @@ export default function ClientSidebar() {
   useEffect(() => {
     if (!defaultExpandedKey) return;
     const labels = defaultExpandedKey.split('\0').filter(Boolean);
-    setExpandedSections((prev) => {
-      let changed = false;
-      const next = [...prev];
-      for (const label of labels) {
-        if (!next.includes(label)) {
-          next.push(label);
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
+    setExpandedSections(labels.slice(0, 1));
   }, [defaultExpandedKey]);
 
   const toggleSection = useCallback((label: string) => {
-    setExpandedSections((prev) =>
-      prev.includes(label) ? prev.filter((s) => s !== label) : [...prev, label]
-    );
+    // Accordion: opening one section closes all the others.
+    setExpandedSections((prev) => (prev.includes(label) ? [] : [label]));
   }, []);
 
   const isSectionOpen = useCallback(
@@ -804,9 +797,8 @@ export default function ClientSidebar() {
   );
 
   const toggleGroup = useCallback((group: NavGroup) => {
-    setExpandedGroups((prev) =>
-      prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group]
-    );
+    // Accordion: opening one group closes all the others.
+    setExpandedGroups((prev) => (prev.includes(group) ? [] : [group]));
   }, []);
 
   const isGroupOpen = useCallback(
@@ -921,6 +913,20 @@ export default function ClientSidebar() {
                 )}
 
                 {section.href && !hasKids ? (
+                  section.comingSoon ? (
+                    <div
+                      title={`${t(section.label)} — Coming soon`}
+                      className={`${adminSidebarNavItemClass(false, collapsed)} cursor-not-allowed opacity-60`}
+                    >
+                      <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
+                      {!collapsed && <span className="flex-1">{t(section.label)}</span>}
+                      {!collapsed && (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700">
+                          Soon
+                        </span>
+                      )}
+                    </div>
+                  ) : (
                   <Link
                     href={section.href}
                     title={t(section.label)}
@@ -934,6 +940,7 @@ export default function ClientSidebar() {
                     <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
                     {!collapsed && <span className="flex-1">{t(section.label)}</span>}
                   </Link>
+                  )
                 ) : (
                   <>
                     {section.href ? (

@@ -151,7 +151,6 @@ export default function VendorsPage() {
       <Badge variant={v.status === 'active' ? 'success' : v.status === 'suspended' ? 'danger' : 'default'}>{v.status}</Badge>
     )},
     { key: 'usage', title: 'Messages (30d)', render: (v: Vendor) => (v.messages30d ?? 0).toLocaleString() },
-    { key: 'wallet', title: 'Wallet', render: (v: Vendor) => `\u20B9${(v.walletBalance || 0).toLocaleString()}` },
     { key: 'spend', title: 'Total Spend', render: (v: Vendor) => `\u20B9${(v.totalSpend || 0).toLocaleString()}` },
     { key: 'last', title: 'Last Login', render: (v: Vendor) => v.lastLogin ? new Date(v.lastLogin).toLocaleDateString() : '—' },
     { key: 'date', title: 'Joined', render: (v: Vendor) => {

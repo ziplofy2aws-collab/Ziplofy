@@ -38,7 +38,7 @@ const navItems: NavItem[] = [
     icon: <Receipt className="w-5 h-5" />,
     children: [
       { label: 'Payments', href: '/admin/payments', icon: <Receipt className="w-4 h-4" /> },
-      { label: 'Wallet Ledger', href: '/admin/wallet', icon: <Wallet className="w-4 h-4" /> },
+      { label: 'Ledger', href: '/admin/wallet', icon: <Wallet className="w-4 h-4" /> },
       { label: 'Subscriptions', href: '/admin/subscriptions', icon: <CreditCard className="w-4 h-4" /> },
       { label: 'Billing & Invoices', href: '/admin/billing', icon: <Receipt className="w-4 h-4" /> },
       { label: 'Taxes', href: '/admin/taxes', icon: <Percent className="w-4 h-4" /> },
