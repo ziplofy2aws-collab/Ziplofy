@@ -28,6 +28,8 @@ server {
     ssl_certificate     {{CERT_PATH}};
     ssl_certificate_key {{KEY_PATH}};
 
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     root {{RENDERER_ROOT}};
     index index.html;
 

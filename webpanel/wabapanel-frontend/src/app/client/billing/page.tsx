@@ -46,7 +46,7 @@ export default function BillingPage() {
   const [autoTopupStatus, setAutoTopupStatus] = useState<{ active: boolean; amount?: number } | null>(null);
   const [cancellingAutoTopup, setCancellingAutoTopup] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const walletBalance = user?.walletBalance ?? currentWorkspace?.walletBalance ?? 0;
+
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -209,13 +209,11 @@ export default function BillingPage() {
         {t.type === 'credit' ? '+' : '-'}₹{t.amount.toFixed(2)}
       </span>
     )},
-    { key: 'balance', title: 'Balance', render: (t: WalletTransaction) => `₹${t.balance.toFixed(2)}` },
     { key: 'date', title: 'Date', render: (t: WalletTransaction) => new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) },
     { key: 'status', title: 'Status', render: (t: WalletTransaction) => <Badge variant={t.status === 'completed' ? 'success' : t.status === 'pending' ? 'warning' : 'default'}>{t.status}</Badge> },
   ];
 
   const statCards = [
-    { label: 'Wallet Balance', value: `₹${walletBalance.toFixed(2)}`, icon: <Wallet className="h-5 w-5" /> },
     { label: 'Current Plan', value: planName, icon: <CreditCard className="h-5 w-5" /> },
     { label: 'This Month Spent', value: `₹${monthSpent.toFixed(2)}`, icon: <ArrowUpRight className="h-5 w-5" /> },
     { label: 'Total Credits', value: `₹${totalCredits.toFixed(2)}`, icon: <ArrowDownLeft className="h-5 w-5" /> },

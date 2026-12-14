@@ -232,7 +232,6 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
     children: [
       { label: 'Organization Teams', href: '/client/teams', keywords: ['team', 'org'] },
       { label: 'Agents', href: '/client/agents', keywords: ['staff', 'users'] },
-      { label: 'Integrations', href: '/client/integrations', keywords: ['connect', 'apps'] },
       { label: 'Chat Appearance', href: '/client/chat-appearance', keywords: ['theme', 'branding'] },
       { label: 'AI Settings', href: '/client/ai-settings', keywords: ['chatbot ai', 'gpt'] },
       { label: 'AI Calling Settings', href: '/client/ai-calling', keywords: ['voice ai'] },
@@ -256,7 +255,8 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
   { label: 'Pages', href: '/client/online-store/pages', keywords: ['custom page', 'about', 'faq', 'content', 'online store'] },
   { label: 'Menus', href: '/client/online-store/menus', keywords: ['navigation', 'header', 'footer', 'nav', 'online store'] },
   { label: 'Policies', href: '/client/online-store/policies', keywords: ['privacy', 'terms', 'refund', 'legal', 'online store'] },
-  { label: 'CTWA Ads', href: '/client/ctwa-ads', keywords: ['click to whatsapp', 'meta ads'] },
+  { label: 'Domains', href: '/client/settings/domains', keywords: ['custom domain', 'website domain', 'online store'] },
+  { label: 'Integrations', href: '/client/integrations', keywords: ['connect', 'apps'] },
   { label: 'Instagram Auto DM', href: '/client/instagram-auto-dm', keywords: ['ig dm', 'auto dm'] },
   { label: 'API & Developers', href: '/client/api-docs', keywords: ['api', 'webhook', 'developer'] },
   { label: 'Support', href: '/client/support', keywords: ['help', 'ticket', 'contact us'] },
@@ -267,7 +267,7 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
   { label: 'Drip Campaigns', href: '/client/drips', keywords: ['drip', 'nurture'] },
   { label: 'Predefined Actions', href: '/client/predefined-actions', keywords: ['actions', 'macros'] },
   { label: 'Response Resources', href: '/client/response-resources', keywords: ['resources', 'assets'] },
-  { label: 'Wallet', href: '/client/wallet', keywords: ['balance', 'credits'] },
+  { label: 'Wallet', href: '/client/billing', keywords: ['balance', 'credits'] },
   { label: 'Toolset', href: '/client/toolset', keywords: ['tools', 'utilities'] },
 ];
 

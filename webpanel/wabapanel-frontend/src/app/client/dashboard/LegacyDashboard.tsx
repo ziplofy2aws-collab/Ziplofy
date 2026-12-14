@@ -195,7 +195,6 @@ export default function DashboardPage() {
               <ShopifyStatCard title="Active chats" value={data?.conversations?.active || 0} subtitle={`${data?.resolvedCount || 0} resolved`} icon={<MessageSquare />} href="/client/chat" color="blue" />
               <ShopifyStatCard title="Active bot flows" value={data?.botFlowsActive || 0} subtitle="Auto-replying 24×7" icon={<Zap />} href="/client/bot-flows" color="purple" />
               <ShopifyStatCard title="AI follow-ups" value="Review" subtitle="Needs reply / gone quiet" icon={<TrendingUp />} href="/client/followups" color="indigo" />
-              <ShopifyStatCard title="Wallet balance" value={`₹${(data?.walletBalance || 0).toFixed(0)}`} subtitle={`₹${(data?.spend || 0).toFixed(0)} spent (30d)`} icon={<Wallet />} href="/client/billing" color="emerald" />
             </div>
           </div>
         </ShopifySection>
@@ -234,7 +233,6 @@ export default function DashboardPage() {
             <ShopifyStatCard title="Conversations" value={data?.conversations?.total || 0} icon={<MessageSquare />} href="/client/chat" color="blue" />
             <ShopifyStatCard title="Failed" value={m?.failed || 0} icon={<AlertCircle />} href="/client/chat" color="red" />
             <ShopifyStatCard title="Campaigns" value={`${data?.campaigns?.running || 0} running / ${data?.campaigns?.total || 0}`} icon={<Megaphone />} href="/client/broadcasts" color="purple" />
-            <ShopifyStatCard title="Wallet balance" value={`₹${(data?.walletBalance || 0).toFixed(2)}`} icon={<Wallet />} href="/client/billing" color="emerald" />
           </div>
         </ShopifySection>
 

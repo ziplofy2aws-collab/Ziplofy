@@ -127,7 +127,6 @@ export default function WalletPage() {
 
   const balanceColumns = [
     { key: 'user', title: 'Customer', render: (v: VendorRate) => <div><p className="font-medium text-sm">{v.name}</p><p className="text-xs text-gray-400">{v.email}</p></div> },
-    { key: 'balance', title: 'Wallet Balance', render: (v: VendorRate) => v.walletBillingExempt ? <Badge variant="info">No Wallet / Unlimited</Badge> : <span className="font-medium">₹{Number(v.walletBalance || 0).toFixed(2)}</span> },
     { key: 'spend', title: 'Total Spent', render: (v: VendorRate) => `₹${Number(v.totalSpend || 0).toFixed(2)}` },
     { key: 'actions', title: '', render: (v: VendorRate) => (
       <div className="flex gap-1">
@@ -226,7 +225,7 @@ export default function WalletPage() {
       <Modal isOpen={showAdjust} onClose={() => setShowAdjust(false)} title="Adjust Wallet Balance">
         <div className="space-y-4">
           <Select label="Customer" value={adjustForm.userId} onChange={(e) => setAdjustForm({ ...adjustForm, userId: e.target.value })}
-            options={[{ value: '', label: 'Select customer…' }, ...vendors.map(v => ({ value: v._id, label: `${v.name} (${v.email}) — ₹${Number(v.walletBalance || 0).toFixed(2)}` }))]} />
+            options={[{ value: '', label: 'Select customer…' }, ...vendors.map(v => ({ value: v._id, label: `${v.name} (${v.email})` }))]} />
           <Select label="Type" value={adjustForm.type} onChange={(e) => setAdjustForm({ ...adjustForm, type: e.target.value })}
             options={[{ value: 'credit', label: 'Credit (Add)' }, { value: 'debit', label: 'Debit (Subtract)' }]} />
           <Input label="Amount (₹)" type="number" value={adjustForm.amount} onChange={(e) => setAdjustForm({ ...adjustForm, amount: e.target.value })} required />

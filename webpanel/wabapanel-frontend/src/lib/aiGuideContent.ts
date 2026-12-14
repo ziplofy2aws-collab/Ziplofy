@@ -51,7 +51,7 @@ const RAW: GSection[] = [
       { q: 'How do I log in?', a: [
         'Open your {app} URL and sign in with your email and password. Use “Forgot password” to reset, or ask your admin. New businesses can self-register via “Get Started Free” if enabled.' ] },
       { q: 'How is the screen organised?', a: [
-        'Left sidebar = all sections (Inbox, Contacts, Campaigns, Automation, Commerce, Support, User Guide, etc.); click a heading to expand it. Top bar = global search, wallet balance, language, theme and your profile. Main area = the selected page, most with their own search/filters.' ] },
+        'Left sidebar = all sections (Inbox, Contacts, Campaigns, Automation, Commerce, Support, User Guide, etc.); click a heading to expand it. Top bar = global search, language, theme and your profile. Main area = the selected page, most with their own search/filters.' ] },
       { q: 'How do I change the interface language?', a: [
         'Use the Language selector in the top bar. Your choice is saved on your device. Admins enable which languages are available.' ] },
       { q: 'How do I switch theme / colors?', a: [
@@ -333,8 +333,8 @@ const RAW: GSection[] = [
     id: 'billing',
     title: '24. Account, Billing, Wallet & Subscriptions',
     items: [
-      { q: 'What is the wallet balance?', a: [
-        'The wallet funds usage-based charges (certain messages/AI, depending on plan). Top it up from billing; low-balance reminders keep you informed.' ] },
+      { q: 'How do I top up credits?', a: [
+        'Prepaid credits fund usage-based charges (certain messages/AI, depending on plan). Top up from billing; transactions are listed there.' ] },
       { q: 'Where do I see my plan and invoices?', a: [
         'Your subscription, plan limits and billing history are in the billing/account area. Upgrade there if a feature is locked.' ] },
       { q: 'How do I upgrade or renew?', a: [

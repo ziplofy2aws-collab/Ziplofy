@@ -101,7 +101,7 @@ export default function OnlineStorePage() {
         <div className="rounded-xl border border-dashed border-admin-border bg-white px-6 py-10 text-center">
           <p className="text-sm font-medium text-admin-text">No store yet</p>
           <p className="mt-1 text-[13px] text-admin-text-secondary">
-            Create a store from the account menu (under Wallet → Create new store).
+            Create a store from the account menu (Create new store).
           </p>
         </div>
       ) : (
