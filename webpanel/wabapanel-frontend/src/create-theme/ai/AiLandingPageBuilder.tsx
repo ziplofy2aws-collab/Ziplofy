@@ -10,6 +10,7 @@ import {
   ArrowUturnLeftIcon,
   ArrowUturnRightIcon,
   ArrowUpIcon,
+  Bars3Icon,
   ChatBubbleLeftRightIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -169,6 +170,10 @@ const responsivePatchHtml = (html: string): string => {
 /** Elements inside a section's html that can be clicked + edited individually. */
 const AI_EL_SELECTOR =
   'h1,h2,h3,h4,h5,h6,p,li,a,button,span,strong,em,b,i,u,label,blockquote,dt,dd,figcaption,small,img,div,section,article,ul,ol,figure,header,footer,nav,aside,main';
+
+/** Text-block ancestors — double-click/tap edits the whole block (Wix), not a
+    nested inline node like a styled <span>/<strong> inside it. */
+const AI_TEXT_BLOCK_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,li,a,button,blockquote,dt,dd,figcaption,label';
 
 /** Box-like elements — resized via width/height, styled via background (not font-size). */
 const CONTAINER_TAGS = new Set([
@@ -692,6 +697,10 @@ function GeneratedLandingPage({
   onSectionResize,
   onElementSelect,
   onPickLeadForm,
+  onSectionDragStart,
+  secDropIdx,
+  dragSecIdx,
+  dropSecIdx,
 }: {
   blueprint: AiThemeBlueprint;
   selected: number | null;
@@ -701,6 +710,13 @@ function GeneratedLandingPage({
   onSectionResize?: (i: number, minH: number) => void;
   onElementSelect?: (sec: number, tag: string, ord: number) => void;
   onPickLeadForm?: (secIdx: number) => void;
+  onSectionDragStart?: (i: number, e: React.PointerEvent) => void;
+  /** Insertion-boundary index for the section-reorder drop indicator. */
+  secDropIdx?: number | null;
+  /** Section currently being reorder-dragged (rendered dimmed). */
+  dragSecIdx?: number | null;
+  /** Section highlighted as the cross-section drop target while element-dragging. */
+  dropSecIdx?: number | null;
 }) {
   const palette = paletteOf(blueprint);
   const fonts = {
@@ -754,6 +770,7 @@ function GeneratedLandingPage({
 
   return (
     <div
+      id="ai-canvas"
       className="mx-auto w-full overflow-hidden"
       style={{ fontFamily: fonts.body, backgroundColor: palette.bg }}
       onClick={(e) => {
@@ -781,21 +798,31 @@ function GeneratedLandingPage({
               onSelect(i, e);
             }}
             className={`ai-el-hover-on relative cursor-pointer transition ${
+              dragSecIdx === i ? 'opacity-40' : ''
+            } ${
+              dropSecIdx === i ? 'ring-2 ring-inset ring-[#00896F]' : ''
+            } ${
               selected === i
                 ? 'ring-2 ring-inset ring-[#00896F]'
                 : 'hover:ring-1 hover:ring-inset hover:ring-[#00896F]/50'
             }`}
           >
+            {/* section-reorder drop indicator — bright line where the section will land */}
+            {secDropIdx === i ? (
+              <div className="pointer-events-none absolute -top-1 left-0 right-0 z-40 h-1 rounded-full bg-[#00896F] shadow-[0_0_0_2px_rgba(255,255,255,.85)]" />
+            ) : null}
             {selected === i ? (
               <>
-                {/* Wix-style section tab on the left edge */}
+                {/* Wix-style section tab on the left edge — doubles as the reorder drag handle */}
                 <button
                   type="button"
+                  title="Drag to reorder section · click to deselect"
+                  onPointerDown={(e) => onSectionDragStart?.(i, e)}
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelect(null);
                   }}
-                  className="absolute left-2 top-4 z-30 inline-flex items-center gap-1 rounded-md bg-[#00896F] px-2.5 py-1 text-[12px] font-semibold text-white shadow-md"
+                  className="absolute left-2 top-4 z-30 inline-flex cursor-grab touch-none select-none items-center gap-1 rounded-md bg-[#00896F] px-2.5 py-1 text-[12px] font-semibold text-white shadow-md active:cursor-grabbing"
                 >
                   <ChevronDownIcon className="h-3 w-3 rotate-90" />
                   {sectionLabel(section)}
@@ -806,6 +833,14 @@ function GeneratedLandingPage({
                     className="absolute right-3 top-4 z-30 inline-flex items-center gap-0.5 rounded-lg bg-[#1e1e1e] p-1 shadow-lg"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    <button
+                      type="button"
+                      title="Drag to reorder"
+                      onPointerDown={(e) => onSectionDragStart?.(i, e)}
+                      className="cursor-grab touch-none select-none rounded p-1.5 text-white/80 hover:bg-white/15 active:cursor-grabbing"
+                    >
+                      <Bars3Icon className="h-4 w-4" />
+                    </button>
                     <button type="button" title="Move up" onClick={() => onSectionOp(i, 'up')} className="rounded p-1.5 text-white/80 hover:bg-white/15">
                       <ArrowUpIcon className="h-4 w-4" />
                     </button>
@@ -864,8 +899,11 @@ function GeneratedLandingPage({
               clone portal below (canvas transform traps position:fixed inside it). */}
         </React.Fragment>
       ))}
-      {/* trailing add-section */}
-      <div className="flex justify-center py-4" style={{ backgroundColor: palette.bg }}>
+      {/* trailing add-section — also hosts the drop indicator when dragging past the end */}
+      <div className="relative flex justify-center py-4" style={{ backgroundColor: palette.bg }}>
+        {secDropIdx === blueprint.sections.length ? (
+          <div className="pointer-events-none absolute -top-1 left-0 right-0 z-40 h-1 rounded-full bg-[#00896F] shadow-[0_0_0_2px_rgba(255,255,255,.85)]" />
+        ) : null}
         <button
           type="button"
           onClick={() => onAddSectionAt(blueprint.sections.length)}
@@ -947,6 +985,10 @@ export function AiLandingPageBuilder() {
   const [elEditing, setElEditing] = useState(false);
   const [elEditDraft, setElEditDraft] = useState('');
   const [elEditStyle, setElEditStyle] = useState<React.CSSProperties | null>(null);
+  /** Live draft mirror for the edit-cleanup commit (state isn't readable there). */
+  const elEditDraftRef = useRef('');
+  /** Blur already committed — prevents the cleanup from committing twice. */
+  const elEditCommitted = useRef(true);
   /** Live bounding rect of the selected element — drives the floating toolbar + handles. */
   const [elRect, setElRect] = useState<DOMRect | null>(null);
   /** Alignment guide lines (viewport coords) shown while dragging the selected element. */
@@ -965,6 +1007,27 @@ export function AiLandingPageBuilder() {
   const [guideAlways, setGuideAlways] = useState(false);
   const [guidesPanelOpen, setGuidesPanelOpen] = useState(false);
   const [draggingEl, setDraggingEl] = useState(false);
+  /** Section-reorder drag state — insertion boundary index + the dragged section. */
+  const [secDropIdx, setSecDropIdx] = useState<number | null>(null);
+  const [dragSecIdx, setDragSecIdx] = useState<number | null>(null);
+  /** Section highlighted while an element is dragged over it (cross-section drop). */
+  const [dropSecIdx, setDropSecIdx] = useState<number | null>(null);
+  /** Timestamp of the last completed drag — suppresses the trailing click event
+      so dropping an element doesn't re-pick it into edit mode. */
+  const lastDragAt = useRef(0);
+  /** Mirror of elSel for the delegated drag effect (can't be a dep — re-binding
+      mid-drag would kill the in-flight gesture). */
+  const elSelRef = useRef<AiElSelection | null>(null);
+  useEffect(() => {
+    elSelRef.current = elSel;
+  }, [elSel]);
+  /** Last element pick + time — manual double-click detection (e.detail is
+      unreliable across React versions and transformed canvases). */
+  const lastElPickAt = useRef<{ sec: number; tag: string; ord: number; at: number } | null>(null);
+  /** Tap tracking for the pointer-level pick path — written ONLY by pointerup
+      taps, never by clicks, so the two paths can't corrupt each other's
+      double-tap detection. */
+  const tapPickRef = useRef<{ sec: number; tag: string; ord: number; at: number } | null>(null);
   const [ariaOpen, setAriaOpen] = useState(true);
   const [addSectionAt, setAddSectionAt] = useState<number | null>(null);
   const [waEditor, setWaEditor] = useState<
@@ -1245,24 +1308,41 @@ export function AiLandingPageBuilder() {
 
   /** Commit draft text while preserving styled children (gradient spans, links). */
   const applyTextDraft = useCallback((el: Element, d: string) => {
-    if (!el.children.length) {
+    // An emptied draft means delete ALL text — including text inside styled
+    // child spans (otherwise their text survives and "comes back" on blur).
+    if (!el.children.length || !d.trim()) {
       el.textContent = d;
       return;
     }
-    // Element has child elements — keep them, only rewrite the plain text nodes.
-    let rest = d;
+    const norm = (s: string) => s.replace(/\s+/g, ' ');
+    // Keep children whose text survived in the draft (styled spans/links).
+    // A child whose text is GONE was deliberately edited out — remove it so
+    // its old text can't reappear after blur. Textless children (icons,
+    // decorative marks) are always kept.
+    let rest = norm(d);
     Array.from(el.children).forEach((c) => {
-      const ct = c.textContent || '';
-      if (ct) rest = rest.replace(ct, '');
-    });
-    const segs = rest.split('');
-    let i = 0;
-    Array.from(el.childNodes).forEach((nd) => {
-      if (nd.nodeType === Node.TEXT_NODE) {
-        nd.textContent = segs[i] || '';
-        if (segs[i]) i++;
+      const ct = norm(c.textContent || '');
+      if (ct && rest.includes(ct)) {
+        rest = rest.replace(ct, '');
+      } else if (ct) {
+        c.remove();
       }
     });
+    const segs = rest.split('');
+    const textNodes = Array.from(el.childNodes).filter(
+      (nd) => nd.nodeType === Node.TEXT_NODE
+    );
+    textNodes.forEach((nd, idx) => {
+      nd.textContent = segs[idx] || '';
+    });
+    // Leftover segments (adjacent children collapsed the budget) — append to
+    // the last text node so user text is never silently dropped.
+    if (segs.length > textNodes.length) {
+      const tail = segs.slice(textNodes.length).join('');
+      const last = textNodes[textNodes.length - 1];
+      if (last) last.textContent = (last.textContent || '') + tail;
+      else el.appendChild(el.ownerDocument.createTextNode(tail));
+    }
   }, []);
 
   const setElementText = useCallback(
@@ -1346,9 +1426,11 @@ export function AiLandingPageBuilder() {
     if (!node) return;
     node.style.outline = '2px solid #00896F';
     node.style.outlineOffset = '2px';
+    if (!elEditing) node.style.cursor = 'grab';
     return () => {
       node.style.outline = '';
       node.style.outlineOffset = '';
+      node.style.cursor = '';
     };
   }, [elSel, generated, liveElNode]);
 
@@ -1396,6 +1478,12 @@ export function AiLandingPageBuilder() {
     };
   }, [elSel, generated, liveElNode]);
 
+  /** Safety: if the element being edited vanishes after a commit (delete/move/
+      rerender), elEditing must not stay stuck on — it swallows every click. */
+  useEffect(() => {
+    if (elEditing && !liveElNode()) setElEditing(false);
+  }, [generated, elEditing, liveElNode]);
+
   /** Inline text editing — the element becomes contentEditable like Wix's text mode. */
   useEffect(() => {
     if (!elEditing) return;
@@ -1406,7 +1494,11 @@ export function AiLandingPageBuilder() {
     }
     // Wix-style edit surface: the element's text is edited in a real <textarea>
     // overlaid on it — immune to contentEditable/focus quirks of injected html.
-    setElEditDraft(node.innerText || '');
+    const sel = elSel;
+    const orig = node.innerText || '';
+    elEditCommitted.current = false;
+    elEditDraftRef.current = orig;
+    setElEditDraft(orig);
     const cs = getComputedStyle(node);
     // Effective background — walk ancestors to the first painted layer so the
     // edit surface is opaque and covers the original text completely.
@@ -1441,53 +1533,189 @@ export function AiLandingPageBuilder() {
     hideTarget.style.visibility = 'hidden';
     return () => {
       hideTarget.style.visibility = '';
+      // Commit on EVERY exit path — Done/deselect/unmount remove the focused
+      // textarea without reliably firing React's onBlur, which used to leave
+      // the mutation un-applied and the original text "coming back".
+      if (!elEditCommitted.current && sel && liveElNode() === node) {
+        elEditCommitted.current = true;
+        const d = elEditDraftRef.current;
+        if (d !== orig) {
+          mutateElement(
+            sel,
+            (el) => applyTextDraft(el, d),
+            `el-${sel.sec}-${sel.tag}-${sel.ord}-text`
+          );
+        }
+      }
+      elEditDraftRef.current = '';
       setElEditDraft('');
       setElEditStyle(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elEditing]);
 
-  /** Drag the selected element with Wix-style guides + center snapping (commits transform). */
+  /** Move an element from one section into another — drops it absolutely-positioned
+      at the drop point, carrying the source section's <style> scope so it keeps its look. */
+  const relocateElement = useCallback(
+    (sel: AiElSelection, toSec: number, left: number, top: number, width: number) => {
+      let newSel: AiElSelection | null = null;
+      commitBlueprint((bp) => {
+        const src = bp.sections[sel.sec];
+        const dst = bp.sections[toSec];
+        if (!src?.html || !dst?.html) return;
+        const { root: sroot, el: selEl } = findAiEl(src, sel.tag, sel.ord);
+        if (!sroot || !selEl) return;
+        // The .ai-<id> scope class + the source <style> block — copied with the
+        // element so scoped rules keep matching inside the destination section.
+        const sRootEl = Array.from(sroot.children).find((ch) => ch.tagName !== 'STYLE') as HTMLElement | undefined;
+        const scopeCls = sRootEl?.getAttribute('class') || '';
+        const cssText = sroot.querySelector('style')?.textContent || '';
+        selEl.remove();
+        src.html = sroot.innerHTML;
+
+        const ddoc = new DOMParser().parseFromString(`<div>${sanitizeHtml(dst.html)}</div>`, 'text/html');
+        const droot = ddoc.body.firstElementChild;
+        if (!droot) return;
+        const dRootEl = Array.from(droot.children).find((ch) => ch.tagName !== 'STYLE') as HTMLElement | undefined;
+        if (!dRootEl) return;
+        const wrap = ddoc.createElement('div');
+        if (scopeCls) wrap.setAttribute('class', scopeCls);
+        wrap.setAttribute('style', `position:absolute;left:${left}px;top:${top}px;width:${width}px;max-width:none;z-index:60`);
+        if (cssText) {
+          const st = ddoc.createElement('style');
+          st.textContent = cssText;
+          wrap.appendChild(st);
+        }
+        const clone = ddoc.importNode(selEl, true) as HTMLElement;
+        clone.style.transform = '';
+        wrap.appendChild(clone);
+        if (!/position\s*:/.test(dRootEl.getAttribute('style') || '')) dRootEl.style.position = 'relative';
+        dRootEl.appendChild(wrap);
+        dst.html = droot.innerHTML;
+        const ord2 = droot.querySelectorAll('div').length - 1;
+        newSel = { sec: toSec, tag: 'div', ord: Math.max(0, ord2) };
+      });
+      if (newSel) {
+        setSelected(toSec);
+        setElSel(newSel);
+      }
+    },
+    [commitBlueprint]
+  );
+
+  /** Wix free-drag — press ANY element inside a section and move it immediately
+      (no pre-select needed). Same-section drop commits a translate transform;
+      dropping onto a different section relocates the element there (absolute).
+      A <5px press is just a click — the normal select/edit flow runs. */
   useEffect(() => {
-    if (!elSel || elEditing) return;
-    const node = liveElNode();
-    if (!node) return;
-    let active = false;
+    if (!generated || elEditing) return;
+    const canvas = document.getElementById('ai-canvas');
+    if (!canvas) return;
+
+    type Cand = {
+      node: HTMLElement;
+      sel: AiElSelection;
+      startX: number;
+      startY: number;
+      r0: DOMRect;
+      baseTransform: string;
+      grabDX: number;
+      grabDY: number;
+      /** Element was already selected when pressed — a suppressed micro-drag
+          should still let the click toggle edit mode. */
+      selAlready: boolean;
+    };
+    let cand: Cand | null = null;
     let dragging = false;
-    let startX = 0;
-    let startY = 0;
-    let r0: DOMRect | null = null;
-    let baseTransform = '';
     let finalTransform = '';
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      active = true;
-      dragging = false;
-      startX = e.clientX;
-      startY = e.clientY;
-      r0 = node.getBoundingClientRect();
-      const t = getComputedStyle(node).transform;
-      baseTransform = t && t !== 'none' ? `${t} ` : '';
-      node.setPointerCapture?.(e.pointerId);
+      if (e.button !== 0 || !(e.target instanceof HTMLElement)) return;
+      const t = e.target;
+      const host = t.closest('.ai-section-html') as HTMLElement | null;
+      if (!host) return; // editor chrome / structured blocks — React handles those
+      const node = t.closest(AI_EL_SELECTOR) as HTMLElement | null;
+      if (!node || !host.contains(node)) return;
+      // The section's own root wrapper isn't a draggable element.
+      const secRoot = Array.from(host.children).find((c) => c.tagName !== 'STYLE');
+      if (node === secRoot) return;
+      const ownerSec = node.closest('[id^="ai-sec-"]') as HTMLElement | null;
+      const sec = ownerSec ? Number(ownerSec.id.replace('ai-sec-', '')) : NaN;
+      if (!Number.isFinite(sec)) return;
+      const tag = node.tagName.toLowerCase();
+      const ord = Array.from(host.querySelectorAll(tag)).indexOf(node);
+      if (ord < 0) return;
+      const r0 = node.getBoundingClientRect();
+      const cs = getComputedStyle(node);
+      const prev = elSelRef.current;
+      cand = {
+        node,
+        sel: { sec, tag, ord },
+        startX: e.clientX,
+        startY: e.clientY,
+        r0,
+        baseTransform: cs.transform && cs.transform !== 'none' ? `${cs.transform} ` : '',
+        grabDX: e.clientX - r0.left,
+        grabDY: e.clientY - r0.top,
+        selAlready: !!prev && prev.sec === sec && prev.tag === tag && prev.ord === ord,
+      };
     };
-    const onMove = (e: PointerEvent) => {
-      if (!active || !r0) return;
-      if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) < 5) return;
-      dragging = true;
-      setDraggingEl(true);
-      e.preventDefault();
-      let dxV = e.clientX - startX;
-      let dyV = e.clientY - startY;
-      const cont = document.getElementById(`ai-sec-${elSel.sec}`)?.getBoundingClientRect();
+
+    /** Perf state for the gesture — section rects cached at arm (avoid a forced
+        reflow per move) and last-pushed overlay values so setState only fires
+        when something actually changed (a fresh {v,h} object each pointermove
+        was re-rendering the whole editor at pointer rate → jank). */
+    let raf = 0;
+    let pendingMove: PointerEvent | null = null;
+    let secRects: Map<number, DOMRect> | null = null;
+    let lastV: number | null = null;
+    let lastH: number | null = null;
+    let lastDrop: number | null = null;
+
+    const applyMove = (e: PointerEvent) => {
+      const c = cand;
+      if (!c) return;
+      if (!dragging) {
+        dragging = true;
+        setSelected(c.sel.sec);
+        setElSel(c.sel);
+        setElEditing(false);
+        setDraggingEl(true);
+        c.node.style.pointerEvents = 'none'; // elementFromPoint must see past it
+        c.node.style.cursor = 'grabbing';
+        secRects = new Map();
+        document.querySelectorAll('[id^="ai-sec-"]').forEach((el) => {
+          const idx = Number(el.id.replace('ai-sec-', ''));
+          if (Number.isFinite(idx)) secRects!.set(idx, el.getBoundingClientRect());
+        });
+        lastV = null;
+        lastH = null;
+        lastDrop = null;
+      }
+      const z = zoom || 1;
+      let dxV = e.clientX - c.startX;
+      let dyV = e.clientY - c.startY;
+      // Snap to the section under the pointer (origin or hovered target).
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const hov = under?.closest?.('[id^="ai-sec-"]') as HTMLElement | null;
+      const hovIdx = hov ? Number(hov.id.replace('ai-sec-', '')) : null;
+      const drop = hovIdx !== null && hovIdx !== c.sel.sec && Number.isFinite(hovIdx) ? hovIdx : null;
+      if (drop !== lastDrop) {
+        lastDrop = drop;
+        setDropSecIdx(drop);
+      }
+      const cont =
+        (hovIdx !== null ? secRects?.get(hovIdx) : null) ||
+        hov?.getBoundingClientRect() ||
+        null;
       let vLine: number | null = null;
       let hLine: number | null = null;
       if (cont) {
         const SNAP = 8;
         const xCand: [number, number][] = [
-          [r0.left + dxV, cont.left],
-          [r0.left + r0.width / 2 + dxV, cont.left + cont.width / 2],
-          [r0.right + dxV, cont.right],
+          [c.r0.left + dxV, cont.left],
+          [c.r0.left + c.r0.width / 2 + dxV, cont.left + cont.width / 2],
+          [c.r0.right + dxV, cont.right],
         ];
         for (const [ex, gx] of xCand) {
           if (Math.abs(ex - gx) < SNAP) {
@@ -1497,9 +1725,9 @@ export function AiLandingPageBuilder() {
           }
         }
         const yCand: [number, number][] = [
-          [r0.top + dyV, cont.top],
-          [r0.top + r0.height / 2 + dyV, cont.top + cont.height / 2],
-          [r0.bottom + dyV, cont.bottom],
+          [c.r0.top + dyV, cont.top],
+          [c.r0.top + c.r0.height / 2 + dyV, cont.top + cont.height / 2],
+          [c.r0.bottom + dyV, cont.bottom],
         ];
         for (const [ey, gy] of yCand) {
           if (Math.abs(ey - gy) < SNAP) {
@@ -1509,80 +1737,289 @@ export function AiLandingPageBuilder() {
           }
         }
       }
-      const z = zoom || 1;
-      finalTransform = `${baseTransform}translate(${dxV / z}px, ${dyV / z}px)`;
-      node.style.transform = finalTransform;
-      node.style.cursor = 'grabbing';
-      setGuides({ v: vLine, h: hLine });
+      finalTransform = `${c.baseTransform}translate(${dxV / z}px, ${dyV / z}px)`;
+      c.node.style.transform = finalTransform;
+      if (vLine !== lastV || hLine !== lastH) {
+        lastV = vLine;
+        lastH = hLine;
+        setGuides({ v: vLine, h: hLine });
+      }
     };
-    const onUp = () => {
-      if (!active) return;
-      active = false;
-      node.style.cursor = '';
-      setDraggingEl(false);
+
+    /** rAF-coalesced entry — pointermove can fire far faster than the display
+        rate; only the latest event per frame does real work. */
+    const onMove = (e: PointerEvent) => {
+      const c = cand;
+      if (!c) return;
+      if (!dragging && Math.hypot(e.clientX - c.startX, e.clientY - c.startY) < 5) return;
+      e.preventDefault();
+      pendingMove = e;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const ev = pendingMove;
+        pendingMove = null;
+        if (ev) applyMove(ev);
+      });
+    };
+
+    /** The text block that owns a node — double-tap edits the WHOLE block
+        (Wix), not the inner styled <span>/<strong> that was tapped. */
+    const blockSelFor = (node: HTMLElement, sel: AiElSelection): AiElSelection => {
+      if (sel.tag === 'img' || isContainerTag(sel.tag)) return sel;
+      const host = node.closest('.ai-section-html');
+      if (!host) return sel;
+      const block = node.closest(AI_TEXT_BLOCK_SELECTOR) as HTMLElement | null;
+      if (!block || block === node || !host.contains(block)) return sel;
+      const tag = block.tagName.toLowerCase();
+      const ord = Array.from(host.querySelectorAll(tag)).indexOf(block);
+      return ord >= 0 ? { sec: sel.sec, tag, ord } : sel;
+    };
+
+    /** Tap release on an element — select it right here at the pointer level.
+        React's synthetic click stays as a fallback, but this makes tap-select
+        work even when that click never reaches the section wrapper. A second
+        tap on the same TEXT BLOCK within 450ms = double-tap → inline edit of
+        the whole block (spans resolve up to their owning h1/p/button/etc.). */
+    const pickTap = (sel: AiElSelection, node: HTMLElement) => {
+      const now = Date.now();
+      const block = blockSelFor(node, sel);
+      const p = tapPickRef.current;
+      const dbl =
+        !!p && p.sec === block.sec && p.tag === block.tag && p.ord === block.ord &&
+        now - p.at < 450;
+      tapPickRef.current = { ...block, at: now };
+      setSelected(sel.sec);
+      if (dbl && block.tag !== 'img' && !isContainerTag(block.tag)) {
+        setElSel(block);
+        setElEditing(true);
+        return;
+      }
+      setElSel(sel);
+      setElEditing(false);
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      pendingMove = null;
+      secRects = null;
+      const c = cand;
+      cand = null;
       setGuides({ v: null, h: null });
-      if (dragging) {
-        const t = finalTransform;
-        mutateElement(elSel, (el) => {
-          (el as HTMLElement).style.transform = t;
-        });
+      setDropSecIdx(null);
+      if (!c) {
+        // No element was armed — a tap on section padding / the section root.
+        // Select the SECTION here too (don't rely on the wrapper's onClick).
+        const t = e.target instanceof HTMLElement ? e.target : null;
+        if (t && !t.closest('button,[role="button"],input,textarea,select')) {
+          const secEl = t.closest('[id^="ai-sec-"]') as HTMLElement | null;
+          const si = secEl ? Number(secEl.id.replace('ai-sec-', '')) : NaN;
+          if (Number.isFinite(si)) {
+            tapPickRef.current = null;
+            setSelected(si);
+            setElSel(null);
+            setElEditing(false);
+          }
+        }
+        return;
+      }
+      c.node.style.pointerEvents = '';
+      c.node.style.cursor = '';
+      if (e.type === 'pointercancel') {
+        // Gesture aborted mid-flight — always spring back, never commit.
+        dragging = false;
+        setDraggingEl(false);
+        c.node.style.transform = c.baseTransform.trim();
+        return;
+      }
+      if (!dragging) {
+        // Pure tap — never crossed the drag threshold. Select (or double-tap edit).
+        pickTap(c.sel, c.node);
+        return;
       }
       dragging = false;
+      setDraggingEl(false);
+      // Jitter guard — a sub-14px "drag" is really a tap: snap back and select.
+      const moved = Math.hypot(e.clientX - c.startX, e.clientY - c.startY);
+      if (moved < 14) {
+        c.node.style.transform = c.baseTransform.trim();
+        pickTap(c.sel, c.node);
+        return;
+      }
+      lastDragAt.current = Date.now(); // swallow the click that follows a drag
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const hov = under?.closest?.('[id^="ai-sec-"]') as HTMLElement | null;
+      const tIdx = hov ? Number(hov.id.replace('ai-sec-', '')) : NaN;
+      const z = zoom || 1;
+      if (Number.isFinite(tIdx) && tIdx !== c.sel.sec && hov) {
+        // Cross-section drop — relocate into the target section, absolutely
+        // positioned where it was dropped (grab-offset preserved).
+        const dstHost = hov.querySelector('.ai-section-html > *:not(style)') as HTMLElement | null;
+        if (dstHost) {
+          const dr = dstHost.getBoundingClientRect();
+          const left = Math.round((e.clientX - c.grabDX - dr.left) / z);
+          const top = Math.round((e.clientY - c.grabDY - dr.top) / z);
+          const width = Math.round(c.r0.width / z);
+          relocateElement(c.sel, tIdx, left, top, width);
+          return;
+        }
+      }
+      if (!hov) {
+        // Released outside the canvas — cancel, spring back to original spot.
+        c.node.style.transform = c.baseTransform.trim();
+        return;
+      }
+      // Same-section free position — commit the translate transform.
+      const t = finalTransform;
+      mutateElement(c.sel, (el) => {
+        (el as HTMLElement).style.transform = t;
+      });
     };
-    node.addEventListener('pointerdown', onDown);
-    node.addEventListener('pointermove', onMove);
-    node.addEventListener('pointerup', onUp);
-    node.addEventListener('pointercancel', onUp);
+
+    const killNativeDrag = (e: DragEvent) => e.preventDefault(); // img/link HTML5 drag
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('dragstart', killNativeDrag);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      node.removeEventListener('pointerdown', onDown);
-      node.removeEventListener('pointermove', onMove);
-      node.removeEventListener('pointerup', onUp);
-      node.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('dragstart', killNativeDrag);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (raf) cancelAnimationFrame(raf);
       setGuides({ v: null, h: null });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elSel, elEditing, generated, zoom]);
+  }, [generated, elEditing, zoom]);
 
-  /** Section wrapper click — second click inside a selected section picks the element. */
+  /** Reorder sections by dragging — arms on the section tab / grip handle. */
+  const startSectionDrag = useCallback(
+    (i: number, e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      const startY = e.clientY;
+      let armed = false;
+      let boundary = i;
+      let lastBoundary = -1;
+      const onMove = (ev: PointerEvent) => {
+        if (!armed && Math.abs(ev.clientY - startY) < 5) return;
+        if (!armed) {
+          armed = true;
+          setDragSecIdx(i);
+          setDraggingEl(true);
+        }
+        ev.preventDefault();
+        const n = document.querySelectorAll('[id^="ai-sec-"]').length;
+        boundary = n;
+        for (let j = 0; j < n; j++) {
+          const r = document.getElementById(`ai-sec-${j}`)?.getBoundingClientRect();
+          if (r && ev.clientY < r.top + r.height / 2) {
+            boundary = j;
+            break;
+          }
+        }
+        if (boundary !== lastBoundary) {
+          lastBoundary = boundary;
+          setSecDropIdx(boundary);
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        setSecDropIdx(null);
+        setDragSecIdx(null);
+        setDraggingEl(false);
+        if (!armed) return;
+        lastDragAt.current = Date.now();
+        const from = i;
+        const to = boundary > from ? boundary - 1 : boundary;
+        if (to === from) return;
+        clearElSel();
+        commitBlueprint((bp) => {
+          if (to < 0 || to >= bp.sections.length) return;
+          const [sec] = bp.sections.splice(from, 1);
+          bp.sections.splice(to, 0, sec);
+        });
+        setSelected(to);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    },
+    [commitBlueprint, clearElSel]
+  );
+
+  /** Section wrapper click — ONE tap picks the element under the cursor (Wix);
+      clicking the already-selected element enters inline text editing. */
   const handleSectionSelect = useCallback(
     (i: number | null, ev?: React.MouseEvent) => {
       if (elEditing) return; // edit textarea owns input; its blur commits
+      if (Date.now() - lastDragAt.current < 200) return; // click that ended a drag
       if (i === null) {
         setSelected(null);
         clearElSel();
         setElEditing(false);
         return;
       }
-      if (selected === i) {
-        if (ev) {
-          const node = (ev.target as HTMLElement).closest?.(AI_EL_SELECTOR) as HTMLElement | null;
-          // Resolve the section that actually OWNS the node — overlapping bands and
-          // overflowing floating cards mean the click's section may not contain it.
-          const ownerSec = node?.closest?.('[id^="ai-sec-"]') as HTMLElement | null;
-          const host =
-            (ownerSec?.querySelector('.ai-section-html') as HTMLElement | null) ||
-            ((ev.currentTarget as HTMLElement).querySelector('.ai-section-html') as HTMLElement | null);
-          const secIdx = ownerSec?.id ? Number(ownerSec.id.replace('ai-sec-', '')) : i;
-          if (host && node && host.contains(node) && Number.isFinite(secIdx)) {
-            const tag = node.tagName.toLowerCase();
-            const ord = Array.from(host.querySelectorAll(tag)).indexOf(node);
-            if (ord >= 0) {
-              const next = { sec: secIdx, tag, ord };
-              // Clicking the already-selected element enters inline text editing (Wix behavior).
-              if (elSel && elSel.tag === tag && elSel.ord === ord && elSel.sec === secIdx && tag !== 'img' && !isContainerTag(tag)) {
-                setElEditing(true);
-              } else {
-                setElEditing(false);
+      if (ev) {
+        const node = (ev.target as HTMLElement).closest?.(AI_EL_SELECTOR) as HTMLElement | null;
+        // Resolve the section that actually OWNS the node — overlapping bands and
+        // overflowing floating cards mean the click's section may not contain it.
+        const ownerSec = node?.closest?.('[id^="ai-sec-"]') as HTMLElement | null;
+        const host =
+          (ownerSec?.querySelector('.ai-section-html') as HTMLElement | null) ||
+          ((ev.currentTarget as HTMLElement).querySelector('.ai-section-html') as HTMLElement | null);
+        const secIdx = ownerSec?.id ? Number(ownerSec.id.replace('ai-sec-', '')) : i;
+        if (host && node && host.contains(node) && Number.isFinite(secIdx)) {
+          // The section's own root wrapper isn't an element — treat as section select.
+          const secRoot = Array.from(host.children).find((c) => c.tagName !== 'STYLE');
+          if (node === secRoot) {
+            setSelected(secIdx);
+            clearElSel();
+            setElEditing(false);
+            return;
+          }
+          const tag = node.tagName.toLowerCase();
+          const ord = Array.from(host.querySelectorAll(tag)).indexOf(node);
+          if (ord >= 0) {
+            let next = { sec: secIdx, tag, ord };
+            const sameEl =
+              !!elSel && elSel.tag === tag && elSel.ord === ord && elSel.sec === secIdx;
+            // DOUBLE-click on the selected element enters inline text editing
+            // (Wix). Manual detection: same element re-picked within 450ms —
+            // e.detail is unreliable on transformed canvases in some setups.
+            const prev = lastElPickAt.current;
+            const quickRetap =
+              !!prev && prev.sec === secIdx && prev.tag === tag && prev.ord === ord &&
+              Date.now() - prev.at < 450;
+            lastElPickAt.current = { sec: secIdx, tag, ord, at: Date.now() };
+            if (
+              sameEl &&
+              tag !== 'img' &&
+              !isContainerTag(tag) &&
+              (ev.detail >= 2 || quickRetap)
+            ) {
+              // Edit the whole text block — climb from a nested inline node
+              // (styled span etc.) to its owning h1/p/button.
+              const block = node.closest(AI_TEXT_BLOCK_SELECTOR) as HTMLElement | null;
+              if (block && block !== node && host.contains(block)) {
+                const bTag = block.tagName.toLowerCase();
+                const bOrd = Array.from(host.querySelectorAll(bTag)).indexOf(block);
+                if (bOrd >= 0) next = { sec: secIdx, tag: bTag, ord: bOrd };
               }
-              if (secIdx !== i) setSelected(secIdx);
-              setElSel(next);
-              return;
+              setElEditing(true);
+            } else {
+              setElEditing(false);
             }
+            if (secIdx !== i) setSelected(secIdx);
+            else if (selected !== secIdx) setSelected(secIdx);
+            setElSel(next);
+            return;
           }
         }
-        clearElSel();
-        setElEditing(false);
-        return;
       }
       setSelected(i);
       clearElSel();
@@ -1927,7 +2364,10 @@ export function AiLandingPageBuilder() {
           <textarea
             autoFocus
             value={elEditDraft}
-            onChange={(e) => setElEditDraft(e.target.value)}
+            onChange={(e) => {
+              elEditDraftRef.current = e.target.value;
+              setElEditDraft(e.target.value);
+            }}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === 'Escape' || e.key === 'Enter') {
@@ -1946,6 +2386,7 @@ export function AiLandingPageBuilder() {
                   `el-${elSel.sec}-${elSel.tag}-${elSel.ord}-text`
                 );
               }
+              elEditCommitted.current = true;
               setElEditing(false);
             }}
             className="fixed z-[9999] resize-none overflow-hidden rounded-sm border border-dashed border-[#00896F] bg-transparent p-0 outline-none"
@@ -2735,6 +3176,10 @@ export function AiLandingPageBuilder() {
                         setTimeout(() => ariaInputRef.current?.focus(), 60);
                       }
                     }}
+                    onSectionDragStart={startSectionDrag}
+                    secDropIdx={secDropIdx}
+                    dragSecIdx={dragSecIdx}
+                    dropSecIdx={dropSecIdx}
                     onSectionResize={(i, minH) => {
                       commitBlueprint((bp) => {
                         const sec = bp.sections[i];

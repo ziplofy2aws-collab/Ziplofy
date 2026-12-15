@@ -30,15 +30,22 @@ function normalizeFields(body) {
   return { fields, extra };
 }
 
-/** Find-or-create the per-store lead bucket that powers /client/forms + CRM. */
-async function resolveLeadForm(store) {
-  const name = `Website leads — ${store.storeName || 'Store'}`;
+/** Find-or-create the lead bucket that powers /client/forms + CRM.
+    Buckets are per-THEME (falling back to the store name) so the forms list
+    shows which generated theme is pulling in the leads. */
+async function resolveLeadForm(store, themeName) {
+  const theme = String(themeName || '').trim().slice(0, 80);
+  const name = theme
+    ? `Website leads — ${theme}`
+    : `Website leads — ${store.storeName || 'Store'}`;
   let form = await Form.findOne({ workspace: store.workspace, name });
   if (!form) {
     form = await Form.create({
       workspace: store.workspace,
       name,
-      description: 'Auto-created — captures forms on your AI-generated site',
+      description: theme
+        ? `Auto-created — captures forms on the "${theme}" AI theme`
+        : 'Auto-created — captures forms on your AI-generated site',
       fields: [
         { id: 'name', type: 'text', label: 'Name', order: 0 },
         { id: 'email', type: 'email', label: 'Email', order: 1 },
@@ -146,10 +153,10 @@ const createAiFormSubmission = async (req, res) => {
       }
     }
 
-    /* --- Form bucket → /client/forms "Website leads — <store>" --- */
+    /* --- Form bucket → /client/forms "Website leads — <theme>" --- */
     let leadForm = null;
     if (workspaceId) {
-      leadForm = await resolveLeadForm({ ...store, workspace: workspaceId });
+      leadForm = await resolveLeadForm({ ...store, workspace: workspaceId }, meta.theme);
       leadForm.submissions.push({
         data: { ...fields, ...extra, _meta: { store: storeId, ...meta } },
         contact: contactId || undefined,
