@@ -19,6 +19,7 @@ import Link from 'next/link';
 import api from '@/lib/api';
 import { useCall } from '@/contexts/CallProvider';
 import { getSocket, joinConversation, leaveConversation, emitTyping } from '@/lib/socket';
+import { chatCacheGet, chatCacheSet, pruneMessageCache, trimMessagesForCache, CachedMessages } from '@/lib/chatCache';
 import type { Conversation, Message } from '@/types';
 import Badge from '@/components/ui/Badge';
 import ImageUploadInput from '@/components/ui/ImageUploadInput';
@@ -690,7 +691,7 @@ function ChatPageInner() {
     const rect = btn.getBoundingClientRect();
     const menuW = 208;
     const estH = 280;
-    let left = Math.min(Math.max(8, rect.left), window.innerWidth - menuW - 8);
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuW - 8);
     let top = rect.bottom + 6;
     if (top + estH > window.innerHeight - 8) {
       top = Math.max(8, window.innerHeight - estH - 8);
@@ -791,20 +792,43 @@ function ChatPageInner() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const prefetchMsgsRef = useRef<((convs: Conversation[]) => void) | null>(null);
+
   useEffect(() => {
+    const wsId = currentWorkspace?._id || 'x';
+    const cacheKey = `convlist:${wsId}:${channelFilter}`;
+    const isDefaultView = filter === 'all' && leadFilter === 'all';
+    let cancelled = false;
     const fetchConversations = async () => {
+      // Instant first paint from the persistent cache, WhatsApp-style, while the
+      // fresh list loads silently in the background.
+      if (isDefaultView) {
+        const cached = await chatCacheGet<{ conversations: Conversation[]; total: number }>(cacheKey);
+        if (!cancelled && cached?.conversations?.length) {
+          setConversations(cached.conversations);
+          setConvTotal(cached.total || cached.conversations.length);
+          setLoadingConvs(false);
+        }
+      }
       try {
         const res = await conversationApi.list({ status: filter === 'resolved' ? 'closed' : filter === 'active' ? 'active' : undefined, filter: ['unread', 'assigned', 'unassigned'].includes(filter) ? filter : undefined, lead: leadFilter !== 'all' ? leadFilter : undefined, channel: channelFilter !== 'all' ? channelFilter : undefined } as Record<string, string | undefined>);
-        setConversations(res.data.data || []);
+        if (cancelled) return;
+        const list: Conversation[] = res.data.data || [];
+        setConversations(list);
         convPageRef.current = 1;
         convTotalPagesRef.current = res.data.pagination?.pages || 1;
-        setConvTotal(res.data.pagination?.total || (res.data.data || []).length);
+        setConvTotal(res.data.pagination?.total || list.length);
         setHasMoreConvs((res.data.pagination?.pages || 1) > 1);
+        if (isDefaultView) {
+          chatCacheSet(cacheKey, { conversations: list, total: res.data.pagination?.total || list.length });
+          prefetchMsgsRef.current?.(list);
+        }
       } catch { /* empty */ }
-      setLoadingConvs(false);
+      if (!cancelled) setLoadingConvs(false);
     };
     fetchConversations();
-  }, [filter, leadFilter, channelFilter]);
+    return () => { cancelled = true; };
+  }, [filter, leadFilter, channelFilter, currentWorkspace?._id]);
 
   const loadMoreConversations = async () => {
     if (convsLoadingMore) return;
@@ -1014,7 +1038,17 @@ function ChatPageInner() {
       const oldestKey = cache.keys().next().value;
       if (oldestKey) cache.delete(oldestKey);
     }
+    // Write-through to the persistent cache so the next visit paints instantly.
+    chatCacheSet(`msgs:${convId}`, {
+      messages: trimMessagesForCache(list),
+      totalPages,
+      hasOlder: older,
+      at: Date.now(),
+    });
   }, []);
+
+  // Bound the persistent cache once per session.
+  useEffect(() => { pruneMessageCache(); }, []);
 
   const loadMessages = useCallback(async (conv: Conversation) => {
     const prevId = selectedConvIdRef.current;
@@ -1029,7 +1063,17 @@ function ChatPageInner() {
     }
 
     const reqId = ++msgReqIdRef.current;
-    const cached = msgCacheRef.current.get(conv._id);
+    // Memory cache first, then the persistent IndexedDB cache — either way the
+    // thread paints instantly and the network response only refreshes it.
+    let cached = msgCacheRef.current.get(conv._id);
+    if (!cached) {
+      const persisted = await chatCacheGet<CachedMessages<Message>>(`msgs:${conv._id}`);
+      if (persisted?.messages?.length) {
+        cached = { messages: persisted.messages, totalPages: persisted.totalPages, hasOlder: persisted.hasOlder };
+        msgCacheRef.current.set(conv._id, cached);
+      }
+    }
+    if (msgReqIdRef.current !== reqId) return;
     if (cached) {
       setMessages(cached.messages);
       msgPageRef.current = 1;
@@ -1054,6 +1098,31 @@ function ChatPageInner() {
       setHasOlder(older);
     } catch { /* empty */ }
     if (msgReqIdRef.current === reqId) setLoadingMsgs(false);
+  }, [cacheMessages]);
+
+  // Predictive prefetch: warm the message cache for the chats visible at the top
+  // of the list so opening any of them is instant even on the very first click.
+  useEffect(() => {
+    prefetchMsgsRef.current = (convs: Conversation[]) => {
+      const top = convs.slice(0, 8);
+      let idx = 0;
+      const runBatch = () => {
+        const batch = top.slice(idx, idx + 3);
+        idx += 3;
+        if (!batch.length) return;
+        Promise.all(batch.map((c) => {
+          if (msgCacheRef.current.has(c._id)) return Promise.resolve();
+          return conversationApi.getMessages(c._id).then((res) => {
+            const list: Message[] = res.data.data || [];
+            const pages = res.data.pagination?.pages || 1;
+            if (list.length) cacheMessages(c._id, list, pages, pages > 1);
+          }).catch(() => {});
+        })).finally(() => {
+          if (idx < top.length) setTimeout(runBatch, 400);
+        });
+      };
+      setTimeout(runBatch, 600);
+    };
   }, [cacheMessages]);
 
   const loadOlderMessages = async () => {
