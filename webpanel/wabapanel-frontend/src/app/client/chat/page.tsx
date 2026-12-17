@@ -144,19 +144,32 @@ function ChatPageInner() {
   }, []);
   useEffect(() => {
     if (!currentWorkspace) return;
+    const w = currentWorkspace as unknown as {
+      whatsapp?: { isConnected?: boolean };
+      waQr?: { enabled?: boolean };
+      metaChat?: { fbEnabled?: boolean; pageAccessToken?: string; igEnabled?: boolean; igAccountId?: string };
+      telegram?: { enabled?: boolean; botToken?: string };
+      tgPersonal?: { enabled?: boolean };
+      emailChannel?: { enabled?: boolean; user?: string };
+    };
+    const applyConn = (src: typeof w) => setChannelConn({
+      whatsapp: !!src?.whatsapp?.isConnected,
+      whatsapp_qr: !!src?.waQr?.enabled,
+      facebook: !!src?.metaChat?.fbEnabled && !!src?.metaChat?.pageAccessToken,
+      instagram: !!src?.metaChat?.igEnabled && !!src?.metaChat?.igAccountId,
+      telegram: !!src?.telegram?.enabled && !!src?.telegram?.botToken,
+      telegram_personal: !!src?.tgPersonal?.enabled,
+      email: !!src?.emailChannel?.enabled && !!src?.emailChannel?.user,
+    });
+    if (w.whatsapp || w.waQr || w.metaChat || w.telegram || w.emailChannel) {
+      applyConn(w);
+      return;
+    }
+    if (channelFilter === 'all') return;
     workspaceApi.get(currentWorkspace._id).then(res => {
-      const w = res.data.data || {};
-      setChannelConn({
-        whatsapp: !!w?.whatsapp?.isConnected,
-        whatsapp_qr: !!w?.waQr?.enabled,
-        facebook: !!w?.metaChat?.fbEnabled && !!w?.metaChat?.pageAccessToken,
-        instagram: !!w?.metaChat?.igEnabled && !!w?.metaChat?.igAccountId,
-        telegram: !!w?.telegram?.enabled && !!w?.telegram?.botToken,
-        telegram_personal: !!w?.tgPersonal?.enabled,
-        email: !!w?.emailChannel?.enabled && !!w?.emailChannel?.user,
-      });
+      applyConn(res.data.data || {});
     }).catch(() => {});
-  }, [currentWorkspace]);
+  }, [currentWorkspace, channelFilter]);
   const CHANNEL_META: Record<string, { label: string; href: string }> = {
     whatsapp: { label: 'WhatsApp Business API', href: '/client/whatsapp' },
     whatsapp_qr: { label: 'WhatsApp by QR', href: '/client/channels' },
@@ -704,12 +717,15 @@ function ChatPageInner() {
     closeChatAiMenu();
   }, [selectedConv?._id, closeChatAiMenu]);
 
+  const lazyLoadedRef = useRef<Record<string, boolean>>({});
   useEffect(() => {
+    if (!showChatAiMenu || lazyLoadedRef.current.chatAi) return;
+    lazyLoadedRef.current.chatAi = true;
     teamApi.listAgents().then(res => {
       setAgents(res.data?.data || []);
-    }).catch(() => {});
+    }).catch(() => { lazyLoadedRef.current.chatAi = false; });
     pipelineApi.list().then(r => setPipelines(r.data?.data || [])).catch(() => {});
-  }, []);
+  }, [showChatAiMenu]);
 
   const handleAddToPipeline = async (pipelineId: string, stage: string) => {
     if (!selectedConv) return;
@@ -810,15 +826,39 @@ function ChatPageInner() {
     setConvsLoadingMore(false);
   };
 
-  // Fetch quick replies
+  // Lazy-load secondary modal/picker data on demand instead of firing 6+ extra
+  // API calls on initial /client/chat mount (which saturates the connection pool
+  // and delays loading conversations & messages).
   useEffect(() => {
-    api.get('/quick-replies-client').then(r => setQuickReplies(r.data.data || [])).catch(() => {});
-    api.get('/preset-messages').then(r => setPresets(r.data.data || [])).catch(() => {});
+    if (!showQuickReplies || lazyLoadedRef.current.quickReplies) return;
+    lazyLoadedRef.current.quickReplies = true;
+    api.get('/quick-replies-client').then(r => setQuickReplies(r.data.data || [])).catch(() => { lazyLoadedRef.current.quickReplies = false; });
+  }, [showQuickReplies]);
+
+  useEffect(() => {
+    if (!showPresetModal || lazyLoadedRef.current.presets) return;
+    lazyLoadedRef.current.presets = true;
+    api.get('/preset-messages').then(r => setPresets(r.data.data || [])).catch(() => { lazyLoadedRef.current.presets = false; });
     api.get('/response-resources').then(r => setRespResources((r.data.data || []).filter((x: {isActive: boolean}) => x.isActive !== false))).catch(() => {});
-    api.get('/templates').then(r => setTemplates((r.data.data || []).filter((t: {status: string}) => t.status === 'approved' || t.status === 'APPROVED'))).catch(() => {});
-    api.get('/forms').then(r => setForms(r.data.data || [])).catch(() => {});
-    catalogApi.getProducts().then((r: { data: { data?: Array<{_id: string; name: string; price: number; image?: string; description?: string}> } }) => setCatalogProducts(r.data.data || [])).catch(() => {});
-  }, []);
+  }, [showPresetModal]);
+
+  useEffect(() => {
+    if (!(showTemplateModal || showNewMsg) || lazyLoadedRef.current.templates) return;
+    lazyLoadedRef.current.templates = true;
+    api.get('/templates').then(r => setTemplates((r.data.data || []).filter((t: {status: string}) => t.status === 'approved' || t.status === 'APPROVED'))).catch(() => { lazyLoadedRef.current.templates = false; });
+  }, [showTemplateModal, showNewMsg]);
+
+  useEffect(() => {
+    if (!showFormPicker || lazyLoadedRef.current.forms) return;
+    lazyLoadedRef.current.forms = true;
+    api.get('/forms').then(r => setForms(r.data.data || [])).catch(() => { lazyLoadedRef.current.forms = false; });
+  }, [showFormPicker]);
+
+  useEffect(() => {
+    if (!showCatalog || lazyLoadedRef.current.catalog) return;
+    lazyLoadedRef.current.catalog = true;
+    catalogApi.getProducts().then((r: { data: { data?: Array<{_id: string; name: string; price: number; image?: string; description?: string}> } }) => setCatalogProducts(r.data.data || [])).catch(() => { lazyLoadedRef.current.catalog = false; });
+  }, [showCatalog]);
 
   const downloadBlob = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -962,26 +1002,59 @@ function ChatPageInner() {
     } catch { toast.error('Export failed'); }
   };
 
+  const msgCacheRef = useRef<Map<string, { messages: Message[]; totalPages: number; hasOlder: boolean }>>(new Map());
+  const msgReqIdRef = useRef(0);
+  const selectedConvIdRef = useRef<string | null>(null);
+
+  const cacheMessages = useCallback((convId: string, list: Message[], totalPages: number, older: boolean) => {
+    const cache = msgCacheRef.current;
+    cache.delete(convId);
+    cache.set(convId, { messages: list, totalPages, hasOlder: older });
+    if (cache.size > 30) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey) cache.delete(oldestKey);
+    }
+  }, []);
+
   const loadMessages = useCallback(async (conv: Conversation) => {
-    if (selectedConv?._id) leaveConversation(selectedConv._id);
+    const prevId = selectedConvIdRef.current;
+    if (prevId && prevId !== conv._id) leaveConversation(prevId);
+    selectedConvIdRef.current = conv._id;
     setSelectedConv(conv);
     setInChatSearch(false); setInChatQuery(''); setMatchIdx(0);
-    setLoadingMsgs(true);
     joinConversation(conv._id);
     if (conv.unreadCount > 0) {
       setConversations(prev => prev.map(c => c._id === conv._id ? { ...c, unreadCount: 0 } : c));
       api.put(`/conversations/${conv._id}/read`).catch(() => {});
     }
-    loadDueRef.current?.();
+
+    const reqId = ++msgReqIdRef.current;
+    const cached = msgCacheRef.current.get(conv._id);
+    if (cached) {
+      setMessages(cached.messages);
+      msgPageRef.current = 1;
+      msgTotalPagesRef.current = cached.totalPages;
+      setHasOlder(cached.hasOlder);
+      setLoadingMsgs(false);
+    } else {
+      setMessages([]);
+      setLoadingMsgs(true);
+    }
+
     try {
       const res = await conversationApi.getMessages(conv._id);
-      setMessages(res.data.data || []);
+      const list: Message[] = res.data.data || [];
+      const pages = res.data.pagination?.pages || 1;
+      const older = pages > 1;
+      cacheMessages(conv._id, list, pages, older);
+      if (msgReqIdRef.current !== reqId) return;
+      setMessages(list);
       msgPageRef.current = 1;
-      msgTotalPagesRef.current = res.data.pagination?.pages || 1;
-      setHasOlder((res.data.pagination?.pages || 1) > 1);
+      msgTotalPagesRef.current = pages;
+      setHasOlder(older);
     } catch { /* empty */ }
-    setLoadingMsgs(false);
-  }, [selectedConv]);
+    if (msgReqIdRef.current === reqId) setLoadingMsgs(false);
+  }, [cacheMessages]);
 
   const loadOlderMessages = async () => {
     if (!selectedConv || olderLoading) return;
@@ -1055,8 +1128,15 @@ function ChatPageInner() {
       if (convId === selectedConv?._id) {
         setMessages((prev) => {
           if (prev.some(m => m._id === msg._id)) return prev;
-          return [...prev, msg];
+          const next = [...prev, msg];
+          cacheMessages(convId, next, msgTotalPagesRef.current, msgTotalPagesRef.current > msgPageRef.current);
+          return next;
         });
+      } else {
+        const cached = msgCacheRef.current.get(convId);
+        if (cached && !cached.messages.some(m => m._id === msg._id)) {
+          cacheMessages(convId, [...cached.messages, msg], cached.totalPages, cached.hasOlder);
+        }
       }
       let known = true;
       setConversations((prev) => {
@@ -1152,7 +1232,9 @@ function ChatPageInner() {
       setReplyTo(null);
       setMessages((prev) => {
         if (prev.some(m => m._id === res.data.data._id)) return prev;
-        return [...prev, res.data.data];
+        const next = [...prev, res.data.data];
+        cacheMessages(selectedConv._id, next, msgTotalPagesRef.current, hasOlder);
+        return next;
       });
       setConversations(prev => prev.map(c => c._id === selectedConv._id ? { ...c, lastMessage: { ...(c.lastMessage || {}), text: res.data.data.text || '', type: res.data.data.type || 'text', direction: 'outbound', timestamp: new Date().toISOString() } as unknown as Message, updatedAt: new Date().toISOString() } : c));
       setMessageText('');

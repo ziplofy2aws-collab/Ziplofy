@@ -25,12 +25,12 @@ const getConversations = async (req, res) => {
     if (filter === 'unassigned') query.assignedAgent = null;
     if (filter === 'reminder') {
       const ContactNote = require('../models/ContactNote');
-      const notes = await ContactNote.find({ workspace: req.workspace._id, remindAt: { $ne: null }, contacted: { $ne: true } }).select('contact');
+      const notes = await ContactNote.find({ workspace: req.workspace._id, remindAt: { $ne: null }, contacted: { $ne: true } }).select('contact').lean();
       query.contact = { $in: notes.map(n => n.contact).filter(Boolean) };
     }
 
     if (['hot', 'warm', 'cold'].includes(req.query.lead)) {
-      const leadContacts = await Contact.find({ workspace: req.workspace._id, leadScore: req.query.lead }).select('_id');
+      const leadContacts = await Contact.find({ workspace: req.workspace._id, leadScore: req.query.lead }).select('_id').lean();
       const leadIds = leadContacts.map(c => c._id);
       if (query.contact && query.contact.$in) {
         const set = new Set(query.contact.$in.map(String));
@@ -47,7 +47,7 @@ const getConversations = async (req, res) => {
           { name: { $regex: search, $options: 'i' } },
           { phone: { $regex: search, $options: 'i' } },
         ],
-      }).select('_id');
+      }).select('_id').lean();
       const searchIds = contacts.map(c => c._id);
       if (query.contact && query.contact.$in) {
         const set = new Set(query.contact.$in.map(String));
@@ -57,15 +57,20 @@ const getConversations = async (req, res) => {
       }
     }
 
-    const total = await Conversation.countDocuments(query);
-    const conversations = await Conversation.find(query)
-      .populate({ path: 'contact', select: 'name phone avatar profileName leadScore tags badges stage stages', populate: [{ path: 'tags', select: 'name color' }, { path: 'badges', select: 'name color icon' }, { path: 'stage', select: 'name color' }, { path: 'stages', select: 'name color' }] })
-      .populate('assignedAgent', 'name avatar')
-      .sort({ pinnedAt: -1, updatedAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(parseInt(limit));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(limit, 10) || 20);
+    const [total, conversations] = await Promise.all([
+      Conversation.countDocuments(query),
+      Conversation.find(query)
+        .populate({ path: 'contact', select: 'name phone avatar profileName leadScore tags badges stage stages', populate: [{ path: 'tags', select: 'name color' }, { path: 'badges', select: 'name color icon' }, { path: 'stage', select: 'name color' }, { path: 'stages', select: 'name color' }] })
+        .populate('assignedAgent', 'name avatar')
+        .sort({ pinnedAt: -1, updatedAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean(),
+    ]);
 
-    sendPaginated(res, conversations, total, page, limit);
+    sendPaginated(res, conversations, total, pageNum, limitNum);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -115,15 +120,20 @@ const getConversation = async (req, res) => {
 // @GET /api/conversations/:id/messages
 const getMessages = async (req, res) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
-    const total = await Message.countDocuments({ conversation: req.params.id });
-    const messages = await Message.find({ conversation: req.params.id })
-      .populate('sentBy', 'name avatar')
-      .sort('-createdAt')
-      .skip((page - 1) * limit)
-      .limit(parseInt(limit));
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(req.query.limit, 10) || 50);
+    const msgQuery = { conversation: req.params.id };
+    const [total, messages] = await Promise.all([
+      Message.countDocuments(msgQuery),
+      Message.find(msgQuery)
+        .populate('sentBy', 'name avatar')
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum)
+        .lean(),
+    ]);
 
-    sendPaginated(res, messages.reverse(), total, page, limit);
+    sendPaginated(res, messages.reverse(), total, pageNum, limitNum);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -436,12 +446,18 @@ const reactMessage = async (req, res) => {
 // @POST /api/conversations/:id/presence  — subscribe to QR presence (online/last-seen). QR only.
 const subscribePresence = async (req, res) => {
   try {
-    const conversation = await Conversation.findOne({ _id: req.params.id, workspace: req.workspace._id }).populate('contact');
+    const conversation = await Conversation.findOne({ _id: req.params.id, workspace: req.workspace._id })
+      .select('channel contact')
+      .populate('contact', 'phone')
+      .lean();
     if (!conversation) return res.status(404).json({ success: false, message: 'Conversation not found' });
-    if (conversation.channel !== 'whatsapp_qr') return res.json({ success: true, data: { supported: false } });
+    if (conversation.channel !== 'whatsapp_qr' || !conversation.contact?.phone) {
+      return res.json({ success: true, data: { supported: false } });
+    }
     const waQr = require('../services/waQrService');
-    const ok = await waQr.subscribePresence(req.workspace._id, conversation.contact.phone);
-    res.json({ success: true, data: { supported: ok, phone: conversation.contact.phone } });
+    // Fire-and-forget so Baileys socket round-trip never stalls HTTP connections
+    waQr.subscribePresence(req.workspace._id, conversation.contact.phone).catch(() => {});
+    res.json({ success: true, data: { supported: true, phone: conversation.contact.phone } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

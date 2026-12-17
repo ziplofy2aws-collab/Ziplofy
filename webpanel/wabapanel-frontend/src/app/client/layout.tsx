@@ -72,9 +72,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   // Depend on user id/role only — service toggles update featureOverrides and must not re-gate.
   const userId = user?._id;
   const userRole = (user as unknown as { role?: string } | null)?.role;
+  const onboardingVerifiedUserRef = React.useRef<string | null>(null);
   useEffect(() => {
     if (isLoading || !isAuthenticated || !userId) return;
     if (userRole !== 'vendor') {
+      setOnboardingReady(true);
+      return;
+    }
+    const onManage = pathname?.startsWith('/client/manage-profile');
+    const onWorkspace = pathname?.startsWith('/client/workspace');
+    if (onboardingVerifiedUserRef.current === userId && !onManage && !onWorkspace) {
       setOnboardingReady(true);
       return;
     }
@@ -85,8 +92,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (cancelled) return;
         const data = res.data.data;
         const next = data.nextPath || '/client/dashboard';
-        const onManage = pathname?.startsWith('/client/manage-profile');
-        const onWorkspace = pathname?.startsWith('/client/workspace');
         if (!data.profileComplete && !onManage) {
           router.replace('/client/manage-profile');
           return;
@@ -94,6 +99,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (data.profileComplete && data.workspaceCount === 0 && !onWorkspace && !onManage) {
           router.replace('/client/workspace');
           return;
+        }
+        if (data.profileComplete && data.workspaceCount > 0) {
+          onboardingVerifiedUserRef.current = userId;
         }
         // Let workspace page finish confetti → loader → dashboard without a mid-celebration yank.
         let celebrating = false;

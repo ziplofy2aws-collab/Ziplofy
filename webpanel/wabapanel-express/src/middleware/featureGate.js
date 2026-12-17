@@ -80,7 +80,11 @@ const OPT_IN_KEYS = new Set(FEATURE_CATALOG.filter((f) => f.optIn).map((f) => f.
 const DEFAULT_PANEL_ADDONS = { smartBroadcast: true };
 
 // Panel-level add-on flags from SystemSettings.addons (local only — no external license server).
+let panelAddonsCache = { at: 0, value: null };
 const getPanelAddons = async () => {
+  if (panelAddonsCache.value && Date.now() - panelAddonsCache.at < 30000) {
+    return panelAddonsCache.value;
+  }
   const out = {};
   for (const key of ADDON_KEYS) out[key] = DEFAULT_PANEL_ADDONS[key] === true;
   if (!ADDON_KEYS.size) return out;
@@ -93,6 +97,7 @@ const getPanelAddons = async () => {
       else if (DEFAULT_PANEL_ADDONS[key] === true) out[key] = true;
       else out[key] = false;
     }
+    panelAddonsCache = { at: Date.now(), value: out };
     return out;
   } catch {
     return out;
@@ -134,7 +139,9 @@ const requireFeature = (key) => async (req, res, next) => {
     if (req.user && (req.user.role === 'super_admin' || req.user.role === 'admin')) return next();
     const ownerId = req.workspace?.owner || req.user?._id;
     if (!ownerId) return next();
-    const owner = await User.findById(ownerId).select('featureOverrides').lean();
+    const owner = (req.user && String(req.user._id) === String(ownerId))
+      ? req.user
+      : await User.findById(ownerId).select('featureOverrides').lean();
     if (ADDON_KEYS.has(key)) {
       const panelAddons = await getPanelAddons();
       const licensed = panelAddons[key] === true;

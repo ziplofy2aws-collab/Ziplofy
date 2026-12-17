@@ -11,7 +11,7 @@ router.get('/', async (req, res) => {
     const q = { workspace: req.workspace._id };
     if (req.query.contact) q.contact = req.query.contact;
     if (req.query.due) { q.remindAt = { $ne: null }; q.contacted = { $ne: true }; }
-    const notes = await ContactNote.find(q).sort('-createdAt').limit(200).populate('contact', 'name phone');
+    const notes = await ContactNote.find(q).sort('-createdAt').limit(200).populate('contact', 'name phone').lean();
     res.json({ success: true, data: notes });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

@@ -89,8 +89,14 @@ const workspaceAccess = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Workspace ID required' });
     }
 
-    const Workspace = require('../models/Workspace');
-    const workspace = await Workspace.findById(workspaceId);
+    const populated = req.user.currentWorkspace;
+    let workspace;
+    if (populated && typeof populated === 'object' && populated.owner && String(populated._id) === String(workspaceId)) {
+      workspace = populated;
+    } else {
+      const Workspace = require('../models/Workspace');
+      workspace = await Workspace.findById(workspaceId);
+    }
 
     if (!workspace) {
       return res.status(404).json({ success: false, message: 'Workspace not found' });

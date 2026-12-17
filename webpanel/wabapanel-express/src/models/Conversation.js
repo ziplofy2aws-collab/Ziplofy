@@ -52,6 +52,9 @@ conversationSchema.index({ 'botFlowResume.runAt': 1 });
 conversationSchema.index({ 'botFlowWait.expiresAt': 1 });
 
 conversationSchema.index({ workspace: 1, contact: 1, channel: 1 }, { unique: true });
+conversationSchema.index({ workspace: 1, pinnedAt: -1, updatedAt: -1 });
+conversationSchema.index({ workspace: 1, channel: 1, pinnedAt: -1, updatedAt: -1 });
+conversationSchema.index({ workspace: 1, unreadCount: 1 });
 conversationSchema.index({ workspace: 1, status: 1 });
 conversationSchema.index({ workspace: 1, assignedAgent: 1 });
 
