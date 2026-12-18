@@ -118,9 +118,11 @@ const sectorKeysForIndustry = (industry) => {
 };
 
 // ---- Plan-based access ---------------------------------------------------
-// A user may use the panel only with an active PAID plan (free plan / no plan /
-// expired = locked). The plan's featureKeys decide which catalog features are
-// available; admin featureOverrides can still disable individual keys on top.
+// An assigned, non-expired, active plan unlocks the panel — any price,
+// including the seeded ₹0 "Free" plan. Users without a usable plan fall back
+// to Free so accounts are never hard-locked. The plan's featureKeys decide
+// which catalog features are on; admin featureOverrides can still disable
+// individual keys on top.
 
 const planDocCache = new Map(); // planId -> { at, doc }
 const getPlanDoc = async (planId) => {
@@ -133,16 +135,26 @@ const getPlanDoc = async (planId) => {
   return doc;
 };
 
+let freePlanCache = { at: 0, doc: null };
+const getFreePlanDoc = async () => {
+  if (Date.now() - freePlanCache.at < 60000) return freePlanCache.doc;
+  const Plan = require('../models/Plan');
+  const doc = await Plan.findOne({ name: 'Free', status: 'active' }).lean();
+  freePlanCache = { at: Date.now(), doc };
+  return doc;
+};
+
 // owner: user doc/lean with plan + planExpiry. Returns { active, plan, reason }.
 const resolvePlanState = async (owner) => {
-  if (!owner || !owner.plan) return { active: false, plan: null, reason: 'no_plan' };
-  if (owner.planExpiry && new Date(owner.planExpiry).getTime() <= Date.now()) {
-    return { active: false, plan: null, reason: 'expired' };
+  const expired = owner?.planExpiry && new Date(owner.planExpiry).getTime() <= Date.now();
+  if (owner?.plan && !expired) {
+    const plan = await getPlanDoc(owner.plan);
+    if (plan && plan.status === 'active') return { active: true, plan, reason: 'active' };
   }
-  const plan = await getPlanDoc(owner.plan);
-  if (!plan || plan.status !== 'active') return { active: false, plan: null, reason: 'no_plan' };
-  if (!(Number(plan.price) > 0)) return { active: false, plan: null, reason: 'free_plan' };
-  return { active: true, plan, reason: 'active' };
+  const free = await getFreePlanDoc();
+  if (free) return { active: true, plan: free, reason: 'active' };
+  if (!owner?.plan) return { active: false, plan: null, reason: 'no_plan' };
+  return { active: false, plan: null, reason: expired ? 'expired' : 'no_plan' };
 };
 
 // Small per-owner cache so a burst of API calls doesn't re-resolve the plan.

@@ -23,11 +23,36 @@ const UNLIMITED = {
 
 const seedSubscriptionPlans = async () => {
   const SystemSettings = require('../models/SystemSettings');
-  const settings = await SystemSettings.findOne();
-  if (settings?.migrations?.planSeedV1) return;
-
   const Plan = require('../models/Plan');
   const { FEATURE_KEYS } = require('../middleware/featureGate');
+
+  // Free plan — the "dummy" ₹0 plan that unlocks everything. Ensured on every
+  // boot: created if missing, repaired if it exists but unlocks nothing
+  // (empty featureKeys — e.g. an older dev seed). Admin-set keys are kept.
+  const FREE_SPEC = {
+    description: 'Free plan — every feature unlocked',
+    price: 0,
+    yearlyPrice: 0,
+    quarterlyPrice: 0,
+    currency: 'INR',
+    interval: 'lifetime',
+    isPopular: false,
+    featureKeys: [...FEATURE_KEYS],
+    limits: { ...UNLIMITED },
+    featureList: ['Everything unlocked — all features included'],
+    status: 'active',
+  };
+  const freePlan = await Plan.findOne({ name: 'Free' });
+  if (!freePlan) {
+    await Plan.create({ name: 'Free', ...FREE_SPEC });
+    console.log(`[PlanSeed] Created "Free" plan (${FEATURE_KEYS.length} features)`);
+  } else if (!Array.isArray(freePlan.featureKeys) || freePlan.featureKeys.length === 0) {
+    await Plan.updateOne({ _id: freePlan._id }, { $set: FREE_SPEC });
+    console.log(`[PlanSeed] Upgraded "Free" plan to unlock all ${FEATURE_KEYS.length} features`);
+  }
+
+  const settings = await SystemSettings.findOne();
+  if (settings?.migrations?.planSeedV1) return;
 
   const specs = [
     {
