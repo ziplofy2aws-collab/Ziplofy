@@ -117,15 +117,60 @@ const sectorKeysForIndustry = (industry) => {
   }
 };
 
+// ---- Plan-based access ---------------------------------------------------
+// A user may use the panel only with an active PAID plan (free plan / no plan /
+// expired = locked). The plan's featureKeys decide which catalog features are
+// available; admin featureOverrides can still disable individual keys on top.
+
+const planDocCache = new Map(); // planId -> { at, doc }
+const getPlanDoc = async (planId) => {
+  const key = String(planId);
+  const hit = planDocCache.get(key);
+  if (hit && Date.now() - hit.at < 60000) return hit.doc;
+  const Plan = require('../models/Plan');
+  const doc = await Plan.findById(planId).lean();
+  planDocCache.set(key, { at: Date.now(), doc });
+  return doc;
+};
+
+// owner: user doc/lean with plan + planExpiry. Returns { active, plan, reason }.
+const resolvePlanState = async (owner) => {
+  if (!owner || !owner.plan) return { active: false, plan: null, reason: 'no_plan' };
+  if (owner.planExpiry && new Date(owner.planExpiry).getTime() <= Date.now()) {
+    return { active: false, plan: null, reason: 'expired' };
+  }
+  const plan = await getPlanDoc(owner.plan);
+  if (!plan || plan.status !== 'active') return { active: false, plan: null, reason: 'no_plan' };
+  if (!(Number(plan.price) > 0)) return { active: false, plan: null, reason: 'free_plan' };
+  return { active: true, plan, reason: 'active' };
+};
+
+// Small per-owner cache so a burst of API calls doesn't re-resolve the plan.
+const ownerStateCache = new Map(); // ownerId -> { at, state }
+const getOwnerPlanState = async (ownerId) => {
+  const key = String(ownerId);
+  const hit = ownerStateCache.get(key);
+  if (hit && Date.now() - hit.at < 30000) return hit.state;
+  const owner = await User.findById(ownerId).select('plan planExpiry').lean();
+  const state = await resolvePlanState(owner);
+  ownerStateCache.set(key, { at: Date.now(), state });
+  return state;
+};
+
 // Resolves the effective feature map for a workspace owner.
-// Normal features: missing key = enabled. Add-ons: enabled only when panel + client both allow.
+// Plan gates first: no active paid plan or key not in the plan = locked.
+// Then the existing rules: add-ons need panel + client flags, opt-in modules
+// need explicit/industry enablement, admin overrides can disable any key.
 const getOwnerFeatures = async (ownerId) => {
-  const owner = await User.findById(ownerId).select('featureOverrides').lean();
+  const owner = await User.findById(ownerId).select('featureOverrides plan planExpiry').lean();
   const overrides = (owner && owner.featureOverrides) || {};
   const panelAddons = await getPanelAddons();
   const sectorKeys = sectorKeysForIndustry(overrides.industry);
+  const planState = await resolvePlanState(owner);
+  const planKeys = planState.active ? new Set(planState.plan.featureKeys || []) : null;
   const map = {};
   for (const key of FEATURE_KEYS) {
+    if (!planKeys || !planKeys.has(key)) { map[key] = false; continue; }
     if (ADDON_KEYS.has(key)) map[key] = panelAddons[key] === true && overrides[key] === true;
     else if (OPT_IN_KEYS.has(key)) map[key] = overrides[key] === true || sectorKeys.has(key);
     else map[key] = overrides[key] !== false;
@@ -139,6 +184,22 @@ const requireFeature = (key) => async (req, res, next) => {
     if (req.user && (req.user.role === 'super_admin' || req.user.role === 'admin')) return next();
     const ownerId = req.workspace?.owner || req.user?._id;
     if (!ownerId) return next();
+    // Plan gate: no active paid subscription = locked out of every feature.
+    const planState = await getOwnerPlanState(ownerId);
+    if (!planState.active) {
+      return res.status(402).json({
+        success: false,
+        code: 'SUBSCRIPTION_REQUIRED',
+        message: 'Your subscription is inactive or expired. Choose a plan to continue using the panel.',
+      });
+    }
+    if (!(planState.plan.featureKeys || []).includes(key)) {
+      return res.status(403).json({
+        success: false,
+        code: 'PLAN_UPGRADE_REQUIRED',
+        message: `This feature is not included in your ${planState.plan.name} plan. Upgrade to unlock it.`,
+      });
+    }
     const owner = (req.user && String(req.user._id) === String(ownerId))
       ? req.user
       : await User.findById(ownerId).select('featureOverrides').lean();
@@ -188,4 +249,13 @@ const grandfatherSmartBroadcast = async () => {
   console.log('[FeatureGate] Smart Broadcast grandfathered for existing accounts:', r.modifiedCount);
 };
 
-module.exports = { FEATURE_CATALOG, FEATURE_KEYS, ADDON_KEYS, OPT_IN_KEYS, getOwnerFeatures, getPanelAddons, requireFeature, grandfatherSmartBroadcast };
+// Numeric plan limits (contacts, botFlows, ...). Returns -1 for unlimited,
+// 0 when the user has no active plan (everything blocked anyway).
+const getOwnerPlanLimit = async (ownerId, limitKey) => {
+  const state = await getOwnerPlanState(ownerId);
+  if (!state.active) return 0;
+  const v = Number(state.plan.limits?.[limitKey]);
+  return Number.isFinite(v) ? v : -1;
+};
+
+module.exports = { FEATURE_CATALOG, FEATURE_KEYS, ADDON_KEYS, OPT_IN_KEYS, getOwnerFeatures, getOwnerPlanState, getOwnerPlanLimit, getPanelAddons, requireFeature, grandfatherSmartBroadcast };

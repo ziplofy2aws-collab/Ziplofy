@@ -72,6 +72,13 @@ const systemSettingsSchema = new mongoose.Schema({
   // Per-panel add-on flags (local). Missing uses featureGate defaults; false = disabled.
   addons: { type: mongoose.Schema.Types.Mixed, default: {} },
 
+  // Early-bird launch offer: automatic percentage discount on every plan
+  // subscription while active. No coupon code needed — applied at checkout.
+  earlyBird: {
+    active: { type: Boolean, default: true },
+    percent: { type: Number, default: 10 },
+  },
+
   // Email SMTP
   smtp: {
     host: { type: String, default: '' },

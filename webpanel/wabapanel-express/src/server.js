@@ -69,6 +69,9 @@ require('mongoose').connection.once('open', async () => {
   try {
     await require('./middleware/featureGate').grandfatherSmartBroadcast();
   } catch (e) { console.error('[Fixup] smart broadcast grandfather failed:', e.message); }
+  try {
+    await require('./services/planSeed').seedSubscriptionPlans();
+  } catch (e) { console.error('[Fixup] plan seed failed:', e.message); }
   // Instagram Auto DM logs are now deduped on dedupeKey; drop the older media-only unique index.
   try {
     const coll = require('mongoose').connection.collection('igautodmlogs');

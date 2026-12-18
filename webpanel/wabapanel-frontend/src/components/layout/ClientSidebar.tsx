@@ -640,13 +640,12 @@ export default function ClientSidebar() {
     return m ? unreadCounts[m[1]] || 0 : 0;
   };
 
-  // Filter nav items based on admin per-client feature controls
+  // Filter nav items based on the effective feature map. The backend resolves
+  // plan restrictions, admin toggles and module opt-ins into this map, so a
+  // false here means the feature is locked for this account — hide it.
   const itemVisible = (href: string) => {
     const adminKey = ADMIN_FEATURE_MAP[href];
-    // All options are visible by default; only an explicit admin disable hides them.
-    // Service selection no longer gates the sidebar, so module flags are not treated
-    // as hidden by default — only featureOverrides that came from admin toggles.
-    if (adminKey && features[adminKey] === false && features[`${adminKey}__adminLocked`] === true) return false;
+    if (adminKey && features[adminKey] === false) return false;
     return true;
   };
   const unlockedNav = useMemo(() => navItems.map(section => ({

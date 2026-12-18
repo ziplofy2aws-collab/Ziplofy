@@ -59,6 +59,11 @@ const planSchema = new mongoose.Schema({
   // Marketing feature list shown on pricing cards
   featureList: { type: [String], default: [] },
 
+  // Feature-gate keys (featureGate FEATURE_CATALOG) this plan unlocks.
+  // An empty array means the plan unlocks nothing — used to enforce
+  // plan-based restrictions across the panel and API.
+  featureKeys: { type: [String], default: [] },
+
   // Payment Gateway IDs
   stripeProductId: { type: String, default: '' },
   stripePriceId: { type: String, default: '' },

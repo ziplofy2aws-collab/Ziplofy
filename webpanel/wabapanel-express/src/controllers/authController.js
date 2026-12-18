@@ -599,10 +599,19 @@ const getMe = async (req, res) => {
 
     // Effective feature map (agents inherit the workspace owner's overrides)
     let features = {};
+    let subscription = { locked: false, reason: 'active', planName: null, expiry: null };
     try {
-      const { getOwnerFeatures } = require('../middleware/featureGate');
+      const { getOwnerFeatures, getOwnerPlanState } = require('../middleware/featureGate');
       const ownerId = user.currentWorkspace?.owner || user._id;
       features = await getOwnerFeatures(ownerId);
+      const st = await getOwnerPlanState(ownerId);
+      const isAdmin = user.role === 'admin' || user.role === 'super_admin';
+      subscription = {
+        locked: !st.active && !isAdmin,
+        reason: st.reason,
+        planName: st.plan ? st.plan.name : null,
+        expiry: user.planExpiry || null,
+      };
     } catch (e) { /* noop */ }
 
     // Agents bill against the workspace owner's wallet, so the balance shown in
@@ -618,7 +627,7 @@ const getMe = async (req, res) => {
 
     res.json({
       success: true,
-      data: { user: userObj, workspaces, features },
+      data: { user: userObj, workspaces, features, subscription },
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

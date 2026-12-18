@@ -19,10 +19,48 @@ import PageTransition from '@/components/transitions/PageTransition';
 import { FlowButton } from '@/components/ui/flow-button';
 import DashboardBusyBridge from '@/components/status/DashboardBusyBridge';
 
+// Pages a locked (no active subscription) user may still visit — most
+// importantly the plans page, so they can pay and unlock the panel.
+const LOCKED_ALLOWED_PREFIXES = [
+  '/client/subscriptions',
+  '/client/billing',
+  '/client/invoices',
+  '/client/transactions',
+  '/client/manage-profile',
+  '/client/workspace',
+  '/client/support',
+];
+
+function SubscriptionPaywall({ reason }: { reason?: string }) {
+  const expired = reason === 'expired';
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-2xl border border-admin-border bg-white p-8 text-center shadow-[0_16px_48px_rgba(16,24,40,0.10)]">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-3xl">🔒</div>
+        <h2 className="text-xl font-bold text-gray-900">
+          {expired ? 'Your subscription has expired' : 'Subscription required'}
+        </h2>
+        <p className="mt-2 text-sm text-gray-500">
+          {expired
+            ? 'Renew your plan to continue using the panel — your chats, contacts and data are all safe.'
+            : 'Choose a plan to unlock the CRM, WhatsApp inbox, chatbots and everything else.'}
+        </p>
+        <a
+          href="/client/subscriptions"
+          className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-[#00896F] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#007a63]"
+        >
+          View plans &amp; subscribe
+        </a>
+        <p className="mt-3 text-xs text-gray-400">Early bird offer: 10% off every plan — applied automatically at checkout.</p>
+      </div>
+    </div>
+  );
+}
+
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, isLoading, loadUser, user, workspaces } = useAuthStore();
+  const { isAuthenticated, isLoading, loadUser, user, workspaces, subscription } = useAuthStore();
   const fetchStores = useStoreStore((s) => s.fetchStores);
   const [maintenance, setMaintenance] = useState<{ isEnabled: boolean; message: string } | null>(null);
   const [onboardingReady, setOnboardingReady] = useState(false);
@@ -230,6 +268,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
+  // Subscription gate: without an active plan the panel is locked — only the
+  // billing/plans pages stay reachable so the user can pay and unlock.
+  const subscriptionLocked = subscription?.locked === true;
+  const onAllowedPage = LOCKED_ALLOWED_PREFIXES.some((p) => pathname?.startsWith(p));
+  const showPaywall = subscriptionLocked && !onAllowedPage;
+
   return (
     <I18nProvider>
       <CallProvider>
@@ -243,7 +287,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <AnnouncementBanner />
               <main className="client-orbitly-main min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-                <PageTransition>{children}</PageTransition>
+                <PageTransition>{showPaywall ? <SubscriptionPaywall reason={subscription?.reason} /> : children}</PageTransition>
               </main>
               <PageHelp />
             </div>

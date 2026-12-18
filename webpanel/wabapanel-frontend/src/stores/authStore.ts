@@ -7,6 +7,7 @@ import { connectSocket, disconnectSocket, joinWorkspace } from '@/lib/socket';
 interface AuthState {
   user: User | null;
   features: Record<string, boolean>;
+  subscription: { locked: boolean; reason?: string; planName?: string | null; expiry?: string | null };
   workspaces: Workspace[];
   currentWorkspace: Workspace | null;
   token: string | null;
@@ -39,6 +40,7 @@ export { GATEWAY_URL, GATEWAY_LOGIN_URL, GATEWAY_LOGOUT_URL } from '@/lib/gatewa
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   features: {},
+  subscription: { locked: false },
   workspaces: [],
   currentWorkspace: null,
   token: typeof window !== 'undefined' ? localStorage.getItem('token') : null,
@@ -190,7 +192,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         localStorage.setItem('workspaceId', currentWorkspace._id);
         joinWorkspace(currentWorkspace._id);
       }
-      set({ user, features: meData.features || {}, workspaces, currentWorkspace, token, isAuthenticated: true, isLoading: false });
+      set({ user, features: meData.features || {}, subscription: meData.subscription || { locked: false }, workspaces, currentWorkspace, token, isAuthenticated: true, isLoading: false });
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 401) localStorage.removeItem('token');
       set({ isLoading: false });

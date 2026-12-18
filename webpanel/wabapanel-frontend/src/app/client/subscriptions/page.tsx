@@ -28,6 +28,7 @@ const modalPanelClass =
 export default function SubscriptionsPage() {
   const { user, currentWorkspace } = useAuthStore();
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [earlyBird, setEarlyBird] = useState<{ active: boolean; percent: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [subscribing, setSubscribing] = useState<string | null>(null);
@@ -73,6 +74,11 @@ export default function SubscriptionsPage() {
     return amt > 0 ? { amount: amt, currency: cur.code.toUpperCase(), symbol: cur.symbol } : { amount: base, currency: baseCurrency.toUpperCase(), symbol: baseSymbol };
   };
   const priceLabel = (plan: Plan) => { const r = resolvePrice(plan); return `${r.symbol}${r.amount}`; };
+  // Early-bird launch offer: the backend auto-discounts at checkout — show the
+  // original struck through with the payable price beside it.
+  const ebActive = !!(earlyBird && earlyBird.active && earlyBird.percent > 0);
+  const discounted = (amount: number) => ebActive ? Math.max(0, amount - Math.round((amount * (earlyBird?.percent || 0)) / 100)) : amount;
+  const discountedLabel = (plan: Plan) => { const r = resolvePrice(plan); return `${r.symbol}${discounted(r.amount)}`; };
   const loadGateways = (cur?: string) => {
     const foreign = cur ? cur.toUpperCase() !== baseCurrency.toUpperCase() : false;
     paymentApi.getGateways(foreign ? cur : undefined).then(r => {
@@ -87,7 +93,7 @@ export default function SubscriptionsPage() {
   const currentPlan: Plan | undefined = rawPlan && plans.some(p => p._id === rawPlan._id) ? rawPlan : plans.find(p => p.price === 0);
 
   useEffect(() => {
-    paymentApi.getPlans().then(r => setPlans(r.data.data || [])).catch(() => {}).finally(() => setLoading(false));
+    paymentApi.getPlans().then(r => { setPlans(r.data.data || []); setEarlyBird(r.data.earlyBird || null); }).catch(() => {}).finally(() => setLoading(false));
     platformApi.publicBranding().then(r => { const n = r.data?.data?.name; if (n) setBrandName(n); }).catch(() => {});
     paymentApi.getCurrencies().then(r => {
       const list = r.data.data?.currencies || [];
@@ -388,10 +394,10 @@ export default function SubscriptionsPage() {
 
       <div className="flex justify-center">
         <div className="inline-flex items-center rounded-lg border border-admin-border bg-[#f6f6f7] p-1">
-          {(['monthly', 'quarterly', 'yearly'] as const).map(c => (
+          {(['monthly', 'yearly'] as const).map(c => (
             <button type="button" key={c} onClick={() => setBillingCycle(c)}
               className={`rounded-md px-4 py-1.5 text-[13px] font-semibold capitalize transition-colors ${billingCycle === c ? 'bg-admin-text text-white' : 'text-admin-text-secondary hover:text-admin-text'}`}>
-              {c}{c === 'yearly' ? ' -20%' : ''}
+              {c}{c === 'yearly' ? ' · 2 months free' : ''}
             </button>
           ))}
         </div>
@@ -409,14 +415,25 @@ export default function SubscriptionsPage() {
                   </div>
                   <h3 className="text-[16px] font-semibold text-admin-text">{plan.name}</h3>
                   <div className="mt-2">
+                    {ebActive && plan.price > 0 && (
+                      <div className="mb-0.5">
+                        <span className="text-[13px] text-admin-text-subdued line-through">{priceLabel(plan)}</span>
+                        <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Early bird {earlyBird?.percent}% off</span>
+                      </div>
+                    )}
                     <span className="text-2xl font-bold text-admin-text">
-                      {plan.price === 0 ? 'Free' : priceLabel(plan)}
+                      {plan.price === 0 ? 'Free' : discountedLabel(plan)}
                     </span>
                     {plan.price > 0 && <span className="text-[13px] text-admin-text-secondary">/{cycleSuffix}</span>}
                   </div>
                 </div>
                 <div className="mb-5 space-y-2.5">
-                  {Object.entries(plan.limits || {}).map(([key, val]) => (
+                  {(plan.featureList && plan.featureList.length > 0) ? plan.featureList.map((feat) => (
+                    <div key={feat} className="flex items-start gap-2 text-[13px]">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-admin-text" />
+                      <span className="text-admin-text-secondary">{feat}</span>
+                    </div>
+                  )) : Object.entries(plan.limits || {}).map(([key, val]) => (
                     <div key={key} className="flex items-center gap-2 text-[13px]">
                       <Check className="h-4 w-4 shrink-0 text-admin-text" />
                       <span className="text-admin-text-secondary">{val === -1 ? 'Unlimited' : val} {key.replace(/([A-Z])/g, ' $1').trim()}</span>
@@ -510,7 +527,7 @@ export default function SubscriptionsPage() {
       <ManualPaymentModal
         isOpen={showManual}
         onClose={() => setShowManual(false)}
-        amount={manualPlan ? resolvePrice(manualPlan).amount : 0}
+        amount={manualPlan ? discounted(resolvePrice(manualPlan).amount) : 0}
         info={manualInfo}
         submitting={manualSubmitting}
         onConfirm={submitManualSub}

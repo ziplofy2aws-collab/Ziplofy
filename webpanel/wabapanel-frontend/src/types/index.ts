@@ -81,6 +81,7 @@ export interface Plan {
   interval: 'monthly' | 'quarterly' | 'yearly' | 'lifetime' | 'free_trial';
   limits: PlanLimits;
   features: PlanFeatures;
+  featureList?: string[];
   isPopular: boolean;
   status: 'active' | 'inactive';
 }

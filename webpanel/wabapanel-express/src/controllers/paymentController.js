@@ -134,10 +134,28 @@ const subscribe = async (req, res) => {
         return res.status(400).json({ success: false, message: 'Coupons apply to base-currency payments only.' });
       }
     }
-    let coupon = null;
+    // Early-bird launch offer: automatic percentage off every subscription,
+    // no coupon code needed. Applies in every currency and to auto-renew mandates.
+    let earlyBird = null;
     let price = basePrice;
-    if (basePrice > 0 && couponCode) {
-      try { ({ coupon, price } = await applyCoupon(couponCode, basePrice, plan._id)); }
+    if (basePrice > 0) {
+      try {
+        const ebSettings = curSettings || await require('../models/SystemSettings').findOne().select('earlyBird').lean();
+        const eb = ebSettings && ebSettings.earlyBird;
+        const pct = eb && eb.active ? Number(eb.percent) : 0;
+        if (pct > 0) {
+          const discount = Math.round((basePrice * pct) / 100);
+          if (discount > 0) {
+            earlyBird = { percent: pct, discount };
+            price = Math.max(0, basePrice - discount);
+          }
+        }
+      } catch (e) { /* noop — never block a payment on the discount lookup */ }
+    }
+
+    let coupon = null;
+    if (price > 0 && couponCode) {
+      try { ({ coupon, price } = await applyCoupon(couponCode, price, plan._id)); }
       catch (e) { return res.status(400).json({ success: false, message: e.message }); }
     }
     const couponNote = coupon ? ` (coupon ${coupon.code})` : '';
@@ -148,14 +166,14 @@ const subscribe = async (req, res) => {
       req.user.plan = plan._id;
       req.user.planExpiry = couponEnd;
       await req.user.save();
-      coupon.usedCount += 1; await coupon.save();
+      if (coupon) { coupon.usedCount += 1; await coupon.save(); }
       const payment = await Payment.create({
         user: req.user._id, plan: plan._id, amount: 0, currency: plan.currency || 'INR',
         gateway: 'manual', type: 'subscription', status: 'completed',
         description: `Plan activated with 100% discount${couponNote}`,
-        metadata: { cycle },
+        metadata: { cycle, ...(earlyBird ? { earlyBirdPercent: earlyBird.percent } : {}) },
       });
-      await recordSubscription(req.user._id, plan._id, { endDate: couponEnd, paymentId: payment._id, notes: `Coupon ${coupon.code} (${cycle})` });
+      await recordSubscription(req.user._id, plan._id, { endDate: couponEnd, paymentId: payment._id, notes: coupon ? `Coupon ${coupon.code} (${cycle})` : `100% discount (${cycle})` });
       return res.json({ success: true, message: 'Plan activated with coupon', data: { plan } });
     }
 
@@ -187,7 +205,9 @@ const subscribe = async (req, res) => {
         // admin later changes the plan price, the stored plan id still charges the
         // OLD amount. So verify the stored plan's amount/currency still matches the
         // current price; if it changed (or the plan is missing), create a fresh one.
-        const wantAmount = Math.round(basePrice * 100);
+        // Charge the discounted (post early-bird) amount on the mandate — early
+        // subscribers keep the offer price on renewals too.
+        const wantAmount = Math.round((earlyBird ? basePrice - earlyBird.discount : basePrice) * 100);
         const wantCurrency = String(plan.currency || 'INR').toUpperCase();
         let needNewPlan = !gpIds[cycle];
         if (gpIds[cycle]) {
@@ -221,10 +241,10 @@ const subscribe = async (req, res) => {
           notes: { type: 'plan', planId: plan._id.toString(), userId: req.user._id.toString(), cycle },
         });
         const payment = await Payment.create({
-          user: req.user._id, plan: plan._id, amount: useTrialMandate ? 0 : basePrice, currency: plan.currency || 'INR',
+          user: req.user._id, plan: plan._id, amount: useTrialMandate ? 0 : (earlyBird ? basePrice - earlyBird.discount : basePrice), currency: plan.currency || 'INR',
           gateway: 'razorpay', gatewaySubscriptionId: rzSub.id, type: 'subscription', status: 'pending',
           description: useTrialMandate ? `${plan.trialDays}-day trial with auto-renew mandate` : 'Plan subscription (auto-renew)',
-          metadata: { autoRenew: true, cycle, ...(useTrialMandate ? { trialDays: plan.trialDays } : {}) },
+          metadata: { autoRenew: true, cycle, ...(useTrialMandate ? { trialDays: plan.trialDays } : {}), ...(earlyBird ? { earlyBirdPercent: earlyBird.percent } : {}) },
         });
         return res.json({
           success: true,
@@ -733,7 +753,16 @@ const verifyHostedPayment = async (req, res) => {
 const getPlans = async (req, res) => {
   try {
     const plans = await Plan.find({ status: 'active' }).sort('price');
-    res.json({ success: true, data: plans });
+    // Surface the early-bird offer so pricing cards can show the struck-through
+    // original price and the discounted payable price.
+    let earlyBird = null;
+    try {
+      const st = await require('../models/SystemSettings').findOne().select('earlyBird').lean();
+      if (st?.earlyBird?.active && Number(st.earlyBird.percent) > 0) {
+        earlyBird = { active: true, percent: Number(st.earlyBird.percent) };
+      }
+    } catch (e) { /* noop */ }
+    res.json({ success: true, data: plans, earlyBird });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
