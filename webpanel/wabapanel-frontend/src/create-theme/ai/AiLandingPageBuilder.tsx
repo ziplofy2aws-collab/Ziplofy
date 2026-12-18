@@ -3360,4 +3360,34 @@ export function AiLandingPageBuilder() {
   return <AiThemeWizard key={wizardKey} onDone={handleDone} />;
 }
 
+/** Read-only render of a saved AI blueprint — used by the themes page Preview modal. */
+export function BlueprintPreview({
+  blueprint,
+  mobile = false,
+}: {
+  blueprint: AiThemeBlueprint;
+  mobile?: boolean;
+}) {
+  const palette = paletteOf(blueprint);
+  const fonts = {
+    heading: fontStack(blueprint.typography?.heading, 'Georgia, serif'),
+    body: fontStack(blueprint.typography?.body, 'Inter, system-ui, sans-serif'),
+  };
+  useEffect(() => {
+    if (typeof document === 'undefined' || document.getElementById('ai-toolbar-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'ai-toolbar-fonts';
+    link.rel = 'stylesheet';
+    link.href = AI_GOOGLE_FONTS_URL;
+    document.head.appendChild(link);
+  }, []);
+  return (
+    <div className={mobile ? 'mx-auto max-w-[390px] shadow-xl' : ''}>
+      {(blueprint.sections || []).map((sec, i) => (
+        <SectionBlock key={`${sec.id}-${i}`} section={sec} palette={palette} fonts={fonts} />
+      ))}
+    </div>
+  );
+}
+
 export default AiLandingPageBuilder;

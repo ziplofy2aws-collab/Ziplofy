@@ -189,6 +189,18 @@
   color: #b91c1c;
 }
 
+.tpm-icon-btn.is-active {
+  background: rgba(0, 137, 111, 0.12);
+  color: #00896f;
+}
+
+.tpm-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: #fff;
+}
+
 .tpm-viewport {
   position: relative;
   flex: 1;

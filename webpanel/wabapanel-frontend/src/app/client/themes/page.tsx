@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
+  ExternalLink,
   Eye,
   LayoutTemplate,
   Loader2,
@@ -20,6 +21,8 @@ import {
 } from '@/config/informatic-theme-editor-static.config';
 import { adminContentColumnClass, adminListPrimaryButtonClass, dashboardNoticeCompactClass } from '@/components/layout/dashboard-ui';
 import { InformaticThemePreviewModal } from '@/components/themes/InformaticThemePreviewModal';
+import { CustomThemePreviewModal } from '@/components/themes/CustomThemePreviewModal';
+import { useStoreSubdomain } from '@/contexts/storeSubdomain.context';
 import {
   informaticInstalledThemesApi,
   informaticThemesApi,
@@ -29,6 +32,7 @@ import {
   type StoreCustomThemeItem,
 } from '@/lib/api';
 import { useStoreStore, selectActiveStore } from '@/stores/storeStore';
+import { buildStorefrontUrl } from '@/lib/storefront-url';
 
 type ThemesTab = 'available' | 'installed' | 'custom';
 
@@ -146,6 +150,14 @@ export default function ThemesPage() {
   const activeStore = useStoreStore(selectActiveStore);
   const fetchStores = useStoreStore((s) => s.fetchStores);
   const activeStoreId = activeStore?._id || null;
+  const { storeSubdomain, getByStoreId: fetchStoreSubdomain } = useStoreSubdomain();
+  const storefrontUrl = useMemo(() => {
+    if (!activeStore?.subdomain) return null;
+    return buildStorefrontUrl(
+      activeStore.subdomain.subdomain,
+      activeStore.subdomain.customDomain
+    );
+  }, [activeStore]);
 
   const [activeTab, setActiveTab] = useState<ThemesTab>('available');
   const [catalogThemes, setCatalogThemes] = useState<InformaticThemeCatalogItem[]>([]);
@@ -168,6 +180,7 @@ export default function ThemesPage() {
     themeId: string;
     themeName: string;
   }>({ isOpen: false, themeId: '', themeName: '' });
+  const [customPreview, setCustomPreview] = useState<StoreCustomThemeItem | null>(null);
 
   useEffect(() => {
     void fetchStores();
@@ -463,6 +476,17 @@ export default function ThemesPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {storefrontUrl ? (
+            <a
+              href={storefrontUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              Visit Store
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={refreshAll}
@@ -766,6 +790,17 @@ export default function ThemesPage() {
                               {isApplying ? 'Applying…' : 'Apply'}
                             </button>
                           ) : null}
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                            onClick={() => {
+                              setCustomPreview(theme);
+                              if (activeStoreId) void fetchStoreSubdomain(activeStoreId);
+                            }}
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden />
+                            Preview
+                          </button>
                           <Link
                             href={
                               (theme.themeConfig as { aiBlueprint?: unknown } | undefined)?.aiBlueprint
@@ -947,6 +982,13 @@ export default function ThemesPage() {
         onClose={closePreview}
         themeId={previewModal.themeId}
         themeName={previewModal.themeName}
+      />
+      <CustomThemePreviewModal
+        theme={customPreview}
+        storeId={activeStoreId}
+        storeName={activeStore?.storeName}
+        storefrontOrigin={storeSubdomain?.url ?? null}
+        onClose={() => setCustomPreview(null)}
       />
     </div>
   );

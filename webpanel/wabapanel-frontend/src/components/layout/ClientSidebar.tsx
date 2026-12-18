@@ -7,7 +7,7 @@ import {
   ArrowLeft, LayoutDashboard, BarChart3, Users, Tags, Layers, Milestone,
   FileText, Send, Clock, Zap, Keyboard, ShoppingBag,
   Package, Share2, FormInput, Link2, Phone, UserPlus, CreditCard,
-  Receipt, Settings, Kanban, CalendarCheck, ChevronDown, ChevronUp,
+  Receipt, Settings, Kanban, CalendarCheck,
   Menu, X, LogOut, Database, FileDown, MessageCircle, ImageIcon, Wrench, BookOpen,
   Megaphone, Wallet, Palette, Brain, Plug, Sparkles, PiggyBank, Shield,
   Puzzle, LifeBuoy, QrCode, History, PhoneCall,   Paintbrush, Store, List, Scale, Stethoscope, ClipboardList, Pill, GraduationCap, LayoutGrid,
@@ -70,7 +70,7 @@ const navItems: NavItem[] = [
   {
     label: 'Website',
     icon: <Store className="w-5 h-5" />,
-    href: '/client/online-store',
+    href: '/client/themes',
     group: 'main',
     children: [
       { label: 'Themes', href: '/client/themes', icon: <Paintbrush className="w-4 h-4" /> },
@@ -640,29 +640,20 @@ export default function ClientSidebar() {
     return m ? unreadCounts[m[1]] || 0 : 0;
   };
 
-  // Filter nav items based on the effective feature map. The backend resolves
-  // plan restrictions, admin toggles and module opt-ins into this map, so a
-  // false here means the feature is locked for this account — hide it.
-  const itemVisible = (href: string) => {
-    const adminKey = ADMIN_FEATURE_MAP[href];
-    if (adminKey && features[adminKey] === false) return false;
-    return true;
-  };
+  // TESTING: sidebar gating bypassed — every nav option is shown regardless of
+  // the plan feature map or industry opt-in. Restore the feature checks below
+  // (ADMIN_FEATURE_MAP / SECTOR_MODULE_IDS) when testing is done.
+  const itemVisible = (_href: string) => true;
   const unlockedNav = useMemo(() => navItems.map(section => ({
     ...section,
     children: (section.children || []).filter(item => itemVisible(item.href)),
   })).filter(section => {
     if (section.href) return itemVisible(section.href);
     return (section.children || []).length > 0;
-  }), [features]);
+  }), []);
 
   const selectedModules = (user as unknown as { featureOverrides?: { selectedModules?: string[] } })?.featureOverrides?.selectedModules;
-  const moduleNav = useMemo(() => unlockedNav.filter((section) => {
-    // Sector sections still gate on the chosen industry (backend derives the flag).
-    const moduleId = SECTION_MODULE[section.label];
-    if (moduleId && SECTOR_MODULE_IDS.has(moduleId)) return features[moduleId] === true;
-    return true;
-  }), [unlockedNav, features]);
+  const moduleNav = unlockedNav;
 
   // Granular agent permissions: when an agent has module permissions set,
   // only the allowed modules are shown
@@ -869,9 +860,6 @@ export default function ClientSidebar() {
                     }`}
                   >
                     <span>{groupLabel}</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${groupOpen ? 'rotate-180' : ''}`}
-                    />
                   </button>
                 </li>
               )}
@@ -966,20 +954,6 @@ export default function ClientSidebar() {
                           <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
                           {!collapsed && <span className="flex-1">{t(section.label)}</span>}
                         </Link>
-                        {!collapsed && (
-                          <button
-                            type="button"
-                            onClick={() => toggleSection(section.label)}
-                            className="shrink-0 rounded-xl p-2 text-[#8a9a93] hover:bg-[#eef8f0] hover:text-[#0f3d2e]"
-                            aria-label={openSection ? 'Collapse' : 'Expand'}
-                          >
-                            {openSection ? (
-                              <ChevronUp className="h-4 w-4" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4" />
-                            )}
-                          </button>
-                        )}
                       </div>
                     ) : (
                       <button
@@ -996,18 +970,7 @@ export default function ClientSidebar() {
                         className={adminSidebarNavItemClass(sectionActive, collapsed)}
                       >
                         <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
-                        {!collapsed && (
-                          <>
-                            <span className="flex-1">{t(section.label)}</span>
-                            <span className="shrink-0 text-[#8a9a93]">
-                              {openSection ? (
-                                <ChevronUp className="h-4 w-4" />
-                              ) : (
-                                <ChevronDown className="h-4 w-4" />
-                              )}
-                            </span>
-                          </>
-                        )}
+                        {!collapsed && <span className="flex-1">{t(section.label)}</span>}
                       </button>
                     )}
 

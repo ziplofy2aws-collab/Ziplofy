@@ -15,6 +15,11 @@ function normalizePhone(phone) {
   return String(phone || '').trim();
 }
 
+// Password policy: min 8 chars, at least one letter, one digit and one symbol.
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const PASSWORD_RULE_MSG =
+  'Password must be at least 8 characters and include a letter, a number and a special character';
+
 function otpClientFields(issued) {
   const emailSent = Boolean(issued?.sent);
   const fields = { emailSent };
@@ -90,8 +95,8 @@ async function register(req, res) {
     if (!name || !email || !password || !phone) {
       return res.status(400).json({ success: false, message: 'Name, email, phone and password are required' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+    if (!PASSWORD_RULE.test(password)) {
+      return res.status(400).json({ success: false, message: PASSWORD_RULE_MSG });
     }
     if (phone.replace(/\D/g, '').length < 8) {
       return res.status(400).json({ success: false, message: 'Enter a valid phone number' });

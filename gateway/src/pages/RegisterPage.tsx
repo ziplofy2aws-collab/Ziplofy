@@ -1,7 +1,7 @@
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { Check, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { api, applySession } from '../api';
 import AuthSplit, { AuthSubmitButton } from '../components/AuthSplit';
 import { continueAfterSession } from '../lib/sessionNav';
@@ -11,11 +11,18 @@ const fieldBase =
 const fieldError =
   'border-red-300 focus:border-red-400 focus:ring-red-500/15';
 
+const PASSWORD_RULES = [
+  { label: 'At least 8 characters', test: (v: string) => v.length >= 8 },
+  { label: 'One letter', test: (v: string) => /[A-Za-z]/.test(v) },
+  { label: 'One number', test: (v: string) => /\d/.test(v) },
+  { label: 'One special character', test: (v: string) => /[^A-Za-z0-9]/.test(v) },
+];
+
 const CHECKS: Record<'name' | 'email' | 'phone' | 'password', (v: string) => string> = {
   name: (v) => (v.trim().length >= 2 ? '' : 'Enter your full name'),
   email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Enter a valid email address'),
   phone: (v) => (/^\d{10}$/.test(v.trim()) ? '' : 'Enter a 10-digit mobile number'),
-  password: (v) => (v.length >= 6 ? '' : 'Minimum 6 characters'),
+  password: (v) => (PASSWORD_RULES.every((r) => r.test(v)) ? '' : 'Password requirements not met'),
 };
 
 function FieldError({ message }: { message?: string }) {
@@ -222,8 +229,8 @@ export default function RegisterPage() {
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => { const v = e.target.value; setPassword(v); setFieldErrors((p) => ({ ...p, password: CHECKS.password(v) })); }}
-              minLength={6}
-              placeholder="Min 6 characters"
+              minLength={8}
+              placeholder="Create a password"
               autoComplete="new-password"
               required
               disabled={awaitingOtp || loading}
@@ -237,7 +244,22 @@ export default function RegisterPage() {
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </span>
-          <FieldError message={fieldErrors.password} />
+          <ul className="mt-2 space-y-1">
+            {PASSWORD_RULES.map((rule) => {
+              const ok = rule.test(password);
+              return (
+                <li
+                  key={rule.label}
+                  className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
+                    ok ? 'text-[#00B879]' : 'text-[#8A919C]'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {rule.label}
+                </li>
+              );
+            })}
+          </ul>
         </label>
 
         <label className="block text-sm font-semibold" htmlFor="confirmPassword">
@@ -250,7 +272,7 @@ export default function RegisterPage() {
               type={showConfirmPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => { const v = e.target.value; setConfirmPassword(v); setFieldErrors((p) => ({ ...p, confirmPassword: password !== v ? 'Passwords do not match' : '' })); }}
-              minLength={6}
+              minLength={8}
               placeholder="Retype your password"
               autoComplete="new-password"
               required

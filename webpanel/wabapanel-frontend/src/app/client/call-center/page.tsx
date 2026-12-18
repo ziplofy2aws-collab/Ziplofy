@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { crmApi, noteApi, tagApi, teamApi, contactApi, conversationApi } from '@/lib/api';
+import { crmApi, noteApi, tagApi, teamApi, contactApi, conversationApi, pipelineApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
@@ -10,9 +10,9 @@ import {
   Phone, PhoneIncoming, PhoneOutgoing, PhoneCall, Search, Download, RefreshCw,
   Clock, CheckCircle2, XCircle, PlayCircle, CalendarClock,
   Users, MessageCircle, RotateCcw, CheckSquare, Send, ChevronDown, ExternalLink, Sparkles,
-  Milestone, SlidersHorizontal, Pencil, FileText, IndianRupee, GripVertical, ChevronUp,
+  Milestone, SlidersHorizontal, Pencil, FileText, IndianRupee, GripVertical, ChevronUp, Kanban,
 } from 'lucide-react';
-import type { Message } from '@/types';
+import type { Message, Pipeline, Deal } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { adminContentColumnClass, dashboardCardShell } from '@/components/layout/dashboard-ui';
 
@@ -250,6 +250,12 @@ export default function CallCenterPage() {
   const [chatLoading, setChatLoading] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [replySending, setReplySending] = useState(false);
+  const [attachFor, setAttachFor] = useState<LeadRow | null>(null);
+  const [attachPipelines, setAttachPipelines] = useState<Pipeline[]>([]);
+  const [attachPipelineId, setAttachPipelineId] = useState('');
+  const [attachStage, setAttachStage] = useState('');
+  const [attachLoading, setAttachLoading] = useState(false);
+  const [attachSaving, setAttachSaving] = useState(false);
 
   const loadStats = useCallback(async () => {
     try { const r = await crmApi.callStats(); setStats(r.data.data); } catch { /* noop */ }
@@ -394,6 +400,61 @@ export default function CallCenterPage() {
       }
     } catch { toast.error('Failed to send message'); }
     setReplySending(false);
+  };
+
+  const attachPipeline = attachPipelines.find(p => p._id === attachPipelineId) || null;
+  const attachContactId = attachFor?.contact?._id;
+  const dealContactId = (d: Deal) =>
+    typeof d.contact === 'object' && d.contact ? (d.contact as { _id?: string })._id : d.contact;
+  const attachExistingDeal = (((attachPipeline as unknown as { deals?: Deal[] })?.deals) || [])
+    .find(d => String(dealContactId(d)) === String(attachContactId)) || null;
+
+  const syncAttachStage = (pid: string, pipes: Pipeline[], contactId?: string) => {
+    const p = pipes.find(x => x._id === pid);
+    const deals = ((p as unknown as { deals?: Deal[] })?.deals) || [];
+    const existing = deals.find(d => String(dealContactId(d)) === String(contactId));
+    setAttachStage(existing?.stage || p?.stages?.[0]?.name || '');
+  };
+
+  const openAttach = (l: LeadRow) => {
+    setAttachFor(l);
+    setAttachStage('');
+    setAttachLoading(true);
+    pipelineApi.list()
+      .then(r => {
+        const pipes: Pipeline[] = r.data.data || [];
+        setAttachPipelines(pipes);
+        const pid = pipes[0]?._id || '';
+        setAttachPipelineId(pid);
+        syncAttachStage(pid, pipes, l.contact?._id);
+      })
+      .catch(() => toast.error('Could not load pipelines'))
+      .finally(() => setAttachLoading(false));
+  };
+
+  const submitAttach = async () => {
+    if (!attachFor || !attachPipeline || !attachStage || attachSaving) return;
+    setAttachSaving(true);
+    try {
+      if (attachExistingDeal) {
+        await pipelineApi.updateDeal(attachPipeline._id, attachExistingDeal._id, { stage: attachStage });
+        toast.success(`Deal moved to ${attachStage}`);
+      } else {
+        const name = attachFor.contact.name || attachFor.contact.phone || 'Lead';
+        await pipelineApi.addDeal(attachPipeline._id, {
+          title: `${name} - Lead`,
+          value: attachFor.sales?.value || 0,
+          contact: attachFor.contact._id,
+          contactName: attachFor.contact.name || '',
+          contactPhone: attachFor.contact.phone || '',
+          stage: attachStage,
+        });
+        toast.success(`Lead attached to ${attachStage}`);
+      }
+      setAttachFor(null);
+      loadLeads(leadPage);
+    } catch { toast.error('Failed to attach lead'); }
+    setAttachSaving(false);
   };
 
   const openCall = (l: LeadRow) => {
@@ -919,7 +980,14 @@ export default function CallCenterPage() {
         </div>
       </td>;
       case 'action': return <td key={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
-        <button onClick={() => setExpanded(x => x === l.conversationId ? null : l.conversationId)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100"><MessageCircle className="w-3.5 h-3.5" /> {isOpen ? 'Hide' : 'Reply'}</button>
+        <div className="flex flex-col items-start gap-1">
+          <button onClick={() => setExpanded(x => x === l.conversationId ? null : l.conversationId)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100"><MessageCircle className="w-3.5 h-3.5" /> {isOpen ? 'Hide' : 'Reply'}</button>
+          <button
+            onClick={() => openAttach(l)}
+            title={l.deal ? `In ${l.deal.pipeline} → ${l.deal.stage}` : 'Attach this lead to a pipeline stage'}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100"
+          ><Kanban className="w-3.5 h-3.5" /> Attach pipeline</button>
+        </div>
       </td>;
       case 'reminder': return <td key={k} className="p-3 text-xs max-w-[180px]">
         {l.followUp && l.followUp.at ? (
@@ -1479,6 +1547,116 @@ export default function CallCenterPage() {
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={() => setEditRow(null)}>Cancel</Button>
               <Button size="sm" onClick={saveEdit} loading={saving}>Save</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!attachFor} onClose={() => setAttachFor(null)} size="md"
+        title={attachFor ? `Attach pipeline — ${attachFor.contact.name || attachFor.contact.phone}` : ''}>
+        {attachFor && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-admin-border bg-admin-secondary/60 p-3.5 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-admin-text">
+                    {attachFor.contact.name || attachFor.contact.phone || 'Unknown'}
+                  </p>
+                  {attachFor.contact.phone && attachFor.contact.name ? (
+                    <p className="text-xs text-admin-text-secondary">{attachFor.contact.phone}</p>
+                  ) : null}
+                </div>
+                {attachFor.closed ? (
+                  <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-600">
+                    Closed{attachFor.closeReason ? ` · ${attachFor.closeReason}` : ''}
+                  </span>
+                ) : null}
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-admin-text">
+                <div><span className="text-admin-text-subdued">Stage: </span>{attachFor.stage?.name || '—'}</div>
+                <div><span className="text-admin-text-subdued">Deal value: </span>
+                  {attachFor.sales?.value ? `₹${attachFor.sales.value.toLocaleString('en-IN')}` : '—'}
+                </div>
+                <div><span className="text-admin-text-subdued">Agent: </span>{attachFor.agent?.name || '—'}</div>
+                <div><span className="text-admin-text-subdued">Labels: </span>
+                  {(attachFor.contact.tags || []).map(t => t.name).join(', ') || '—'}
+                </div>
+                <div className="col-span-2">
+                  <span className="text-admin-text-subdued">Last message: </span>
+                  {attachFor.lastMessage?.text || '—'}
+                </div>
+              </div>
+              {attachFor.deal ? (
+                <p className="text-[11px] text-violet-700">
+                  Currently in <strong>{attachFor.deal.pipeline}</strong> → {attachFor.deal.stage}
+                </p>
+              ) : null}
+            </div>
+
+            {attachLoading ? (
+              <p className="text-xs text-admin-text-secondary">Loading pipelines…</p>
+            ) : attachPipelines.length === 0 ? (
+              <p className="text-xs text-admin-text-secondary">
+                No pipelines yet — create one from the Pipelines board first.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-admin-text-secondary">Pipeline</label>
+                  <select
+                    value={attachPipelineId}
+                    onChange={e => {
+                      setAttachPipelineId(e.target.value);
+                      syncAttachStage(e.target.value, attachPipelines, attachFor.contact?._id);
+                    }}
+                    className="w-full rounded-lg border px-3 py-2 text-sm text-admin-text focus:outline-none focus:ring-2 focus:ring-admin-border"
+                  >
+                    {attachPipelines.map(p => (
+                      <option key={p._id} value={p._id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-admin-text-secondary">Assign to stage</label>
+                  <div className="flex flex-wrap gap-2">
+                    {(attachPipeline?.stages || []).map(s => (
+                      <button
+                        key={s._id || s.name}
+                        type="button"
+                        onClick={() => setAttachStage(s.name)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          attachStage === s.name
+                            ? 'text-white'
+                            : 'text-admin-text hover:bg-admin-secondary'
+                        }`}
+                        style={attachStage === s.name
+                          ? { backgroundColor: s.color || '#8B5CF6', borderColor: s.color || '#8B5CF6' }
+                          : { borderColor: `${s.color || '#8B5CF6'}55` }}
+                      >
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                  {attachExistingDeal ? (
+                    <p className="text-[11px] text-admin-text-secondary">
+                      This lead already has a deal in this pipeline (stage: {attachExistingDeal.stage}) — picking another stage moves it.
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={() => setAttachFor(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                onClick={submitAttach}
+                loading={attachSaving}
+                disabled={attachLoading || !attachPipeline || !attachStage}
+              >
+                {attachExistingDeal ? 'Move to stage' : 'Attach lead'}
+              </Button>
             </div>
           </div>
         )}
