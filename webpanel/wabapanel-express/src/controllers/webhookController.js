@@ -948,6 +948,22 @@ const handleWhatsAppWebhook = async (req, res) => {
               }
             }
 
+            // Emit via socket FIRST — before the owner-alert/AI/automation work below,
+            // which adds hundreds of milliseconds of sequential DB and API round trips.
+            // The agent's panel must see the customer's message the moment it is saved.
+            const io = req.app.get('io');
+            if (io) {
+              io.to(`workspace:${workspace._id}`).emit('new_message', {
+                message,
+                conversationId: conversation._id,
+              });
+              try { require('./pushController').notifyWorkspace(workspace._id, { title: (contact && (contact.name || contact.phone)) || 'New message', body: ((message && message.text) || '').slice(0, 120) || 'New message', url: '/client/chat', tag: String(conversation._id) }); } catch (e) { /* noop */ }
+              const populatedConv = await Conversation.findById(conversation._id).populate('contact', 'name phone avatar profileName leadScore');
+              io.to(`workspace:${workspace._id}`).emit('conversation_updated', populatedConv);
+              console.log('[WH-EMIT] emitted new_message to workspace:', workspace._id.toString());
+              require('../services/apiWebhookDispatcher').dispatch(workspace, 'message.received', { conversation_id: conversation._id, contact_id: contact._id, phone: contact.phone, type: msg.type, text: messageData.text || '' }).catch(() => {});
+            }
+
             // Unsupported message type (poll/view-once/edited etc.): keep the inbound placeholder
             // visible in the panel but do NOT auto-reply to the customer.
             void unsupportedInbound;
@@ -1006,19 +1022,6 @@ const handleWhatsAppWebhook = async (req, res) => {
               }
             } catch (e) { console.error('[OwnerAlert] inbound hooks:', e.message); }
 
-            // Emit via socket
-            const io = req.app.get('io');
-            if (io) {
-              io.to(`workspace:${workspace._id}`).emit('new_message', {
-                message,
-                conversationId: conversation._id,
-              });
-              try { require('./pushController').notifyWorkspace(workspace._id, { title: (contact && (contact.name || contact.phone)) || 'New message', body: ((message && message.text) || '').slice(0, 120) || 'New message', url: '/client/chat', tag: String(conversation._id) }); } catch (e) { /* noop */ }
-              const populatedConv = await Conversation.findById(conversation._id).populate('contact', 'name phone avatar profileName leadScore');
-              io.to(`workspace:${workspace._id}`).emit('conversation_updated', populatedConv);
-              console.log('[WH-EMIT] emitted new_message to workspace:', workspace._id.toString());
-              require('../services/apiWebhookDispatcher').dispatch(workspace, 'message.received', { conversation_id: conversation._id, contact_id: contact._id, phone: contact.phone, type: msg.type, text: messageData.text || '' }).catch(() => {});
-            }
             // Predefined Actions (on_message) + Event Triggers (message_received / contact_created)
             try {
               const actionRunner = require('../services/actionRunner');

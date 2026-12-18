@@ -18,7 +18,7 @@ import { useAuthStore } from '@/stores/authStore';
 import Link from 'next/link';
 import api from '@/lib/api';
 import { useCall } from '@/contexts/CallProvider';
-import { getSocket, joinConversation, leaveConversation, emitTyping } from '@/lib/socket';
+import { getSocket, joinConversation, leaveConversation, emitTyping, onSocketReconnect } from '@/lib/socket';
 import { chatCacheGet, chatCacheSet, pruneMessageCache, trimMessagesForCache, CachedMessages } from '@/lib/chatCache';
 import type { Conversation, Message } from '@/types';
 import Badge from '@/components/ui/Badge';
@@ -793,6 +793,7 @@ function ChatPageInner() {
   };
 
   const prefetchMsgsRef = useRef<((convs: Conversation[]) => void) | null>(null);
+  const refetchConvsRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const wsId = currentWorkspace?._id || 'x';
@@ -826,6 +827,7 @@ function ChatPageInner() {
       } catch { /* empty */ }
       if (!cancelled) setLoadingConvs(false);
     };
+    refetchConvsRef.current = fetchConversations;
     fetchConversations();
     return () => { cancelled = true; };
   }, [filter, leadFilter, channelFilter, currentWorkspace?._id]);
@@ -1123,6 +1125,28 @@ function ChatPageInner() {
       };
       setTimeout(runBatch, 600);
     };
+  }, [cacheMessages]);
+
+  // After a socket reconnect, events emitted while the connection was down were
+  // missed entirely: silently refresh the list and the open conversation so
+  // inbound messages never wait for a manual reload.
+  useEffect(() => {
+    return onSocketReconnect(() => {
+      refetchConvsRef.current?.();
+      const convId = selectedConvIdRef.current;
+      if (!convId) return;
+      conversationApi.getMessages(convId).then((res) => {
+        const list: Message[] = res.data.data || [];
+        const pages = res.data.pagination?.pages || 1;
+        const older = pages > 1;
+        cacheMessages(convId, list, pages, older);
+        if (selectedConvIdRef.current !== convId) return;
+        setMessages(list);
+        msgPageRef.current = 1;
+        msgTotalPagesRef.current = pages;
+        setHasOlder(older);
+      }).catch(() => {});
+    });
   }, [cacheMessages]);
 
   const loadOlderMessages = async () => {
