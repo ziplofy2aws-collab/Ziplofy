@@ -1290,6 +1290,23 @@ function ChatPageInner() {
       setMessages((prev) => prev.map((m) => (m._id === messageId ? { ...m, reactions } : m)));
     };
 
+    // Live tick updates (sent -> delivered -> read). Never downgrade a tick —
+    // webhook receipts can race and arrive out of order.
+    const statusRank: Record<string, number> = { pending: 0, sent: 1, delivered: 2, read: 3, failed: 99 };
+    const onMessageStatus = ({ messageId, status }: { messageId: string; conversationId: string; status: string }) => {
+      setMessages((prev) => {
+        const next = prev.map((m) => {
+          if (m._id !== messageId) return m;
+          const cur = statusRank[m.status || ''] ?? -1;
+          const inc = statusRank[status] ?? -1;
+          if (status === 'failed' || inc >= cur) return { ...m, status: status as Message['status'] };
+          return m;
+        });
+        if (selectedConvIdRef.current) cacheMessages(selectedConvIdRef.current, next, msgTotalPagesRef.current, msgTotalPagesRef.current > msgPageRef.current);
+        return next;
+      });
+    };
+
     const onPresence = ({ phone, online, lastSeen }: { phone: string; online: boolean; lastSeen: number | null }) => {
       const cp = (typeof selectedConv?.contact === 'object' && selectedConv?.contact) ? selectedConv.contact.phone : '';
       const norm = (s: string) => String(s || '').replace(/\D/g, '');
@@ -1300,6 +1317,7 @@ function ChatPageInner() {
 
     socket.on('waqr:presence', onPresence);
     socket.on('message_reaction', onMessageReaction);
+    socket.on('message_status', onMessageStatus);
     socket.on('new_message', onNewMessage);
     socket.on('conversation_updated', onConversationUpdated);
     socket.on('agent_typing', onAgentTyping);
@@ -1308,6 +1326,7 @@ function ChatPageInner() {
     return () => {
       socket.off('waqr:presence', onPresence);
       socket.off('message_reaction', onMessageReaction);
+      socket.off('message_status', onMessageStatus);
       socket.off('new_message', onNewMessage);
       socket.off('conversation_updated', onConversationUpdated);
       socket.off('agent_typing', onAgentTyping);
@@ -1320,20 +1339,54 @@ function ChatPageInner() {
     sendLockRef.current = true;
     setSending(true);
     emitTyping(selectedConv._id, false);
-    try {
-      const res = await conversationApi.sendMessage(selectedConv._id, { type: 'text', text: messageText, replyToId: replyTo?._id });
-      setReplyTo(null);
-      setMessages((prev) => {
-        if (prev.some(m => m._id === res.data.data._id)) return prev;
-        const next = [...prev, res.data.data];
-        cacheMessages(selectedConv._id, next, msgTotalPagesRef.current, hasOlder);
-        return next;
-      });
-      setConversations(prev => prev.map(c => c._id === selectedConv._id ? { ...c, lastMessage: { ...(c.lastMessage || {}), text: res.data.data.text || '', type: res.data.data.type || 'text', direction: 'outbound', timestamp: new Date().toISOString() } as unknown as Message, updatedAt: new Date().toISOString() } : c));
-      setMessageText('');
-    } catch { /* empty */ }
+    const conv = selectedConv;
+    const text = messageText;
+    const replySnapshot = replyTo;
+    // Optimistic paint, WhatsApp-style: the bubble appears instantly with a
+    // pending clock, and is swapped for the saved message when the server
+    // responds — the user never waits for the Meta round trip.
+    const tempId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const optimisticMsg = {
+      _id: tempId,
+      workspace: conv.workspace,
+      conversation: conv._id,
+      direction: 'outbound',
+      type: 'text',
+      text,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      ...(replySnapshot ? { context: { messageId: (replySnapshot as { waMessageId?: string }).waMessageId || '', text: String(replySnapshot.text || '').slice(0, 240), from: replySnapshot.direction } } : {}),
+    } as unknown as Message;
+    setMessages((prev) => {
+      const next = [...prev, optimisticMsg];
+      cacheMessages(conv._id, next, msgTotalPagesRef.current, hasOlder);
+      return next;
+    });
+    setConversations(prev => prev.map(c => c._id === conv._id ? { ...c, lastMessage: { ...(c.lastMessage || {}), text, type: 'text', direction: 'outbound', timestamp: new Date().toISOString() } as unknown as Message, updatedAt: new Date().toISOString() } : c));
+    setMessageText('');
+    setReplyTo(null);
+    // Free the composer immediately — the agent can fire off the next message
+    // while this one is still in flight, exactly like WhatsApp.
     setSending(false);
     sendLockRef.current = false;
+    try {
+      const res = await conversationApi.sendMessage(conv._id, { type: 'text', text, replyToId: replySnapshot?._id });
+      setMessages((prev) => {
+        // If the socket already delivered the saved message, just drop the temp one.
+        const next = prev.some(m => m._id === res.data.data._id)
+          ? prev.filter(m => m._id !== tempId)
+          : prev.map(m => m._id === tempId ? res.data.data : m);
+        cacheMessages(conv._id, next, msgTotalPagesRef.current, hasOlder);
+        return next;
+      });
+    } catch {
+      setMessages((prev) => {
+        const next = prev.map(m => m._id === tempId ? { ...m, status: 'failed' as Message['status'] } : m);
+        cacheMessages(conv._id, next, msgTotalPagesRef.current, hasOlder);
+        return next;
+      });
+      toast.error('Failed to send message');
+    }
   };
 
   const loadStickerLib = async () => {

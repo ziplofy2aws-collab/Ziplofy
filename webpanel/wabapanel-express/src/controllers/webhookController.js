@@ -691,10 +691,16 @@ const handleWhatsAppWebhook = async (req, res) => {
               statusUpdate.errorMessage = `(${e.code}) ${e.title || e.message || ''}${e.error_data?.details ? ' - ' + e.error_data.details : ''}`;
               require('../services/ownerNotify').msgFail(workspace._id, statusUpdate.errorMessage).catch(() => {});
             }
-            await Message.findOneAndUpdate(
+            const updatedMsg = await Message.findOneAndUpdate(
               { workspace: workspace._id, waMessageId: status.id },
-              statusUpdate
+              statusUpdate,
+              { new: true }
             );
+            // Live tick updates (sent -> delivered -> read) for open conversations.
+            const ioStatus = req.app.get('io');
+            if (updatedMsg && ioStatus) {
+              ioStatus.to(`workspace:${workspace._id}`).emit('message_status', { messageId: updatedMsg._id, conversationId: updatedMsg.conversation, status: status.status });
+            }
             require('../services/apiWebhookDispatcher').dispatch(workspace, 'message.status', { wa_message_id: status.id, status: status.status, recipient: status.recipient_id }).catch(() => {});
           }
         }
