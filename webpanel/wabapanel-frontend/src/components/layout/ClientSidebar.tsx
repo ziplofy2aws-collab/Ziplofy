@@ -71,7 +71,7 @@ const navItems: NavItem[] = [
     href: '/client/online-store',
     group: 'main',
     children: [
-      { label: 'Themes', href: '/client/themes', icon: <Paintbrush className="w-4 h-4" /> },
+      { label: 'Online Site', href: '/client/themes', icon: <Paintbrush className="w-4 h-4" /> },
       { label: 'AI Landing Page Builder', href: '/client/ai-landing-page', icon: <Sparkles className="w-4 h-4" /> },
       { label: 'Media Library', href: '/client/online-store/media-library', icon: <ImageIcon className="w-4 h-4" /> },
       { label: 'Blogs', href: '/client/online-store/blogs', icon: <BookOpen className="w-4 h-4" /> },
