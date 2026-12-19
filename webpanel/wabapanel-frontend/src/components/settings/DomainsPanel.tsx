@@ -1,5 +1,5 @@
 'use client';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Globe,
   Info,
@@ -11,6 +11,7 @@ import {
 import toast from 'react-hot-toast';
 import { useStoreStore, selectActiveStore } from '@/stores/storeStore';
 import { domainsApi, type StoreDomainItem } from '@/lib/api';
+import { buildStorefrontUrl } from '@/lib/storefront-url';
 import {
   dashboardCardShell,
   dashboardNoticeCompactClass,
@@ -140,6 +141,30 @@ export default function DomainsPanel() {
   const dnsPanelDomain =
     pendingConnect ||
     domains.find((d) => d.type === 'connected' && (d.status === 'pending' || d.status === 'failed'));
+
+  // Storefront host is the CNAME/ALIAS target when no domain is mid-connect.
+  const storefrontHost = useMemo(() => {
+    if (!activeStore?.subdomain?.subdomain) return null;
+    const url = buildStorefrontUrl(activeStore.subdomain.subdomain, null);
+    if (!url) return null;
+    try {
+      return new URL(url).host;
+    } catch {
+      return url.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    }
+  }, [activeStore]);
+
+  // Value shown in the "DNS settings" card — A record IP when configured,
+  // else the CNAME/ALIAS target, else the store's platform host.
+  const dnsTarget = useMemo(() => {
+    const rows = dnsPanelDomain?.dnsInstructions || [];
+    const aRow = rows.find((r) => r.type === 'A' && r.value);
+    if (aRow) return { label: 'A record', value: aRow.value };
+    const cnameRow = rows.find((r) => (r.type === 'CNAME' || r.type === 'ALIAS') && r.value);
+    if (cnameRow) return { label: `${cnameRow.type} target`, value: cnameRow.value };
+    if (storefrontHost) return { label: 'Storefront host (point CNAME here)', value: storefrontHost };
+    return null;
+  }, [dnsPanelDomain, storefrontHost]);
 
   return (
     <div className="space-y-4">
@@ -355,6 +380,67 @@ export default function DomainsPanel() {
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Setup instructions — always visible, like the reference layout */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className={dashboardCardShell}>
+          <h4 className="text-[14px] font-semibold text-admin-text">DNS settings</h4>
+          <p className="mt-0.5 text-[12px] text-admin-text-subdued">
+            Copy the value below and update it in your DNS.
+          </p>
+          <div className="mt-3 rounded-xl border border-dashed border-admin-border p-3">
+            <p className="text-[11px] font-medium text-admin-text-secondary">
+              {dnsTarget?.label || 'DNS target'}
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-[#f6f6f7] px-2.5 py-1.5 font-mono text-[12px] text-admin-text">
+                {dnsTarget?.value || 'Connect a domain to see its DNS target'}
+              </code>
+              <button
+                type="button"
+                disabled={!dnsTarget?.value}
+                onClick={() => dnsTarget?.value && copyText(dnsTarget.value)}
+                className="shrink-0 rounded-lg p-1.5 text-admin-text-subdued hover:bg-[#f6f6f7] disabled:opacity-40"
+                title="Copy value"
+                aria-label="Copy DNS value"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className={dashboardCardShell}>
+          <h4 className="text-[14px] font-semibold text-admin-text">How to Update</h4>
+          <p className="mt-0.5 text-[12px] text-admin-text-subdued">
+            Update your DNS in 3 easy steps.
+          </p>
+          <ol className="mt-3 space-y-3">
+            <li>
+              <p className="text-[11px] font-medium text-admin-text-secondary">Step 1</p>
+              <p className="mt-0.5 text-[13px] font-semibold text-admin-text">Login</p>
+              <p className="text-[12px] text-admin-text-subdued">
+                Login to your domain provider&apos;s website.
+              </p>
+            </li>
+            <li>
+              <p className="text-[11px] font-medium text-admin-text-secondary">Step 2</p>
+              <p className="mt-0.5 text-[13px] font-semibold text-admin-text">Add record</p>
+              <p className="text-[12px] text-admin-text-subdued">
+                Open DNS Management and add the records shown for your domain above.
+              </p>
+            </li>
+            <li>
+              <p className="text-[11px] font-medium text-admin-text-secondary">Step 3</p>
+              <p className="mt-0.5 text-[13px] font-semibold text-admin-text">Update record</p>
+              <p className="text-[12px] text-admin-text-subdued">
+                Paste the copied value into the record&apos;s value field, save, then click
+                &quot;Verify connection&quot; here.
+              </p>
+            </li>
+          </ol>
         </div>
       </div>
 
