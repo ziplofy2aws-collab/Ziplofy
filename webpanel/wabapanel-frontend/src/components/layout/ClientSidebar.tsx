@@ -557,7 +557,8 @@ export default function ClientSidebar() {
   const currentHref = pathname + search;
 
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
-  const [expandedGroups, setExpandedGroups] = useState<NavGroup[]>([]);
+  // Wrappers stay open independently — several groups can be expanded at once.
+  const [expandedGroups, setExpandedGroups] = useState<NavGroup[]>(NAV_GROUP_ORDER);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [portalReady, setPortalReady] = useState(false);
@@ -753,7 +754,7 @@ export default function ClientSidebar() {
 
   useEffect(() => {
     if (!activeGroup) return;
-    setExpandedGroups((prev) => (prev.includes(activeGroup) ? prev : [activeGroup]));
+    setExpandedGroups((prev) => (prev.includes(activeGroup) ? prev : [...prev, activeGroup]));
   }, [activeGroup]);
 
   // Stable key so we only expand when the active section actually changes —
@@ -787,8 +788,10 @@ export default function ClientSidebar() {
   );
 
   const toggleGroup = useCallback((group: NavGroup) => {
-    // Accordion: opening one group closes all the others.
-    setExpandedGroups((prev) => (prev.includes(group) ? [] : [group]));
+    // Wrappers toggle independently — opening one keeps the others open.
+    setExpandedGroups((prev) =>
+      prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group]
+    );
   }, []);
 
   const isGroupOpen = useCallback(
