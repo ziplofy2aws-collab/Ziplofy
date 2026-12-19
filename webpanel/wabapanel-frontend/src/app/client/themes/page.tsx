@@ -259,6 +259,10 @@ export default function ThemesPage() {
     void fetchStores();
   }, [fetchStores]);
 
+  useEffect(() => {
+    if (activeStoreId) void fetchStoreSubdomain(activeStoreId);
+  }, [activeStoreId, fetchStoreSubdomain]);
+
   const loadCatalog = useCallback(async () => {
     setLoadingCatalog(true);
     setLoadError(null);
@@ -357,11 +361,11 @@ export default function ThemesPage() {
           custom.themeConfig as { aiBlueprint?: AiThemeBlueprint } | undefined
         )?.aiBlueprint;
         const added = formatThemeDate(custom.updatedAt || custom.createdAt);
-        const preview: CurrentThemePreview = storefrontUrl
-          ? { type: 'iframe', src: storefrontUrl }
-          : aiBlueprint
-            ? { type: 'blueprint', blueprint: aiBlueprint }
-            : { type: 'composer', config: custom.themeConfig };
+        // Render the theme itself — the storefront domain may refuse iframing
+        // (X-Frame-Options on custom domains), so never iframe the live store.
+        const preview: CurrentThemePreview = aiBlueprint
+          ? { type: 'blueprint', blueprint: aiBlueprint }
+          : { type: 'composer', config: custom.themeConfig };
         return {
           kind: 'custom',
           name: custom.themeName,
@@ -391,14 +395,14 @@ export default function ThemesPage() {
           onPreview: () => openPreview(installed.informaticThemeId, installed.name),
           preview: {
             type: 'iframe',
-            src: storefrontUrl || buildInformaticThemePreviewUrl(installed.informaticThemeId),
+            src: buildInformaticThemePreviewUrl(installed.informaticThemeId),
           },
         };
       }
     }
 
     return null;
-  }, [activeStore, customThemes, installedThemes, storefrontUrl]);
+  }, [activeStore, customThemes, installedThemes]);
 
   const handleInstall = async (themeId: string) => {
     if (!activeStoreId) {
