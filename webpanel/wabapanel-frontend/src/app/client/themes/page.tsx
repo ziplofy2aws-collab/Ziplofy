@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -24,6 +24,7 @@ import { InformaticThemePreviewModal } from '@/components/themes/InformaticTheme
 import { CustomThemePreviewModal } from '@/components/themes/CustomThemePreviewModal';
 import { useStoreSubdomain } from '@/contexts/storeSubdomain.context';
 import {
+  buildInformaticThemePreviewUrl,
   informaticInstalledThemesApi,
   informaticThemesApi,
   storeCustomThemesApi,
@@ -31,6 +32,9 @@ import {
   type InformaticThemeCatalogItem,
   type StoreCustomThemeItem,
 } from '@/lib/api';
+import { BlueprintPreview } from '@/create-theme/ai/AiLandingPageBuilder';
+import type { AiThemeBlueprint } from '@/create-theme/ai/ai-theme-builder.types';
+import { CreateThemeLivePreview } from '@/create-theme/chrome/CreateThemeLivePreview';
 import { buildStorefrontUrl } from '@/lib/storefront-url';
 import { useStoreStore, selectActiveStore } from '@/stores/storeStore';
 
@@ -155,16 +159,71 @@ function ThemeThumbnail({
   );
 }
 
+type CurrentThemePreview =
+  | { type: 'iframe'; src: string }
+  | { type: 'blueprint'; blueprint: AiThemeBlueprint }
+  | { type: 'composer'; config: Record<string, unknown> }
+  | { type: 'none' };
+
 type CurrentTheme = {
   kind: 'installed' | 'custom';
   name: string;
   description?: string | null;
-  thumbnailUrl?: string | null;
   addedLabel: string;
   editHref?: string;
   onCustomize?: () => void;
   onPreview?: () => void;
+  preview: CurrentThemePreview;
 };
+
+const HERO_PREVIEW_WIDTH = 1280;
+const HERO_PREVIEW_HEIGHT = 800;
+
+/** Live site rendered inside the hero card — scaled down like a screenshot. */
+function ScaledIframePreview({ src, title }: { src: string; title: string }) {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.25);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [src]);
+
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(w / HERO_PREVIEW_WIDTH);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={shellRef} className="absolute inset-0 overflow-hidden bg-white">
+      {!loaded ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center text-admin-text-subdued">
+          <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
+        </div>
+      ) : null}
+      <iframe
+        title={title}
+        src={src}
+        className="pointer-events-none absolute left-0 top-0 origin-top-left border-0"
+        style={{
+          width: HERO_PREVIEW_WIDTH,
+          height: HERO_PREVIEW_HEIGHT,
+          transform: `scale(${scale})`,
+        }}
+        onLoad={() => setLoaded(true)}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      />
+    </div>
+  );
+}
 
 /** Online site — current live theme on top, full theme library below. */
 export default function ThemesPage() {
@@ -294,19 +353,24 @@ export default function ThemesPage() {
     if (appliedCustomId) {
       const custom = customThemes.find((t) => String(t._id) === appliedCustomId);
       if (custom) {
-        const isAi = Boolean(
-          (custom.themeConfig as { aiBlueprint?: unknown } | undefined)?.aiBlueprint
-        );
+        const aiBlueprint = (
+          custom.themeConfig as { aiBlueprint?: AiThemeBlueprint } | undefined
+        )?.aiBlueprint;
         const added = formatThemeDate(custom.updatedAt || custom.createdAt);
+        const preview: CurrentThemePreview = storefrontUrl
+          ? { type: 'iframe', src: storefrontUrl }
+          : aiBlueprint
+            ? { type: 'blueprint', blueprint: aiBlueprint }
+            : { type: 'composer', config: custom.themeConfig };
         return {
           kind: 'custom',
           name: custom.themeName,
           description: custom.themeDesc || 'Theme built in the visual theme builder',
-          thumbnailUrl: null,
           addedLabel: added ? `Added ${added}` : 'Custom theme',
-          editHref: isAi
+          editHref: aiBlueprint
             ? `/client/ai-landing-page?theme=${custom._id}`
             : `/client/themes/create?id=${custom._id}`,
+          preview,
         };
       }
     }
@@ -322,16 +386,19 @@ export default function ThemesPage() {
           kind: 'installed',
           name: installed.name,
           description: installed.description || 'Installed Informatic theme',
-          thumbnailUrl: installed.thumbnailUrl,
           addedLabel: added ? `Added ${added}` : 'Installed theme',
           onCustomize: () => openCustomize(installed.informaticThemeId),
           onPreview: () => openPreview(installed.informaticThemeId, installed.name),
+          preview: {
+            type: 'iframe',
+            src: storefrontUrl || buildInformaticThemePreviewUrl(installed.informaticThemeId),
+          },
         };
       }
     }
 
     return null;
-  }, [activeStore, customThemes, installedThemes]);
+  }, [activeStore, customThemes, installedThemes, storefrontUrl]);
 
   const handleInstall = async (themeId: string) => {
     if (!activeStoreId) {
@@ -599,13 +666,29 @@ export default function ThemesPage() {
           {currentTheme ? (
             <div className="relative">
               <div className="relative aspect-[16/7] max-h-[460px] min-h-[220px] w-full overflow-hidden">
-                {currentTheme.thumbnailUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={currentTheme.thumbnailUrl}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
+                {currentTheme.preview.type === 'iframe' ? (
+                  <ScaledIframePreview
+                    src={currentTheme.preview.src}
+                    title={`${currentTheme.name} preview`}
                   />
+                ) : currentTheme.preview.type === 'blueprint' ? (
+                  <div className="pointer-events-none absolute inset-0 select-none overflow-auto bg-white">
+                    <BlueprintPreview blueprint={currentTheme.preview.blueprint} mobile={false} />
+                  </div>
+                ) : currentTheme.preview.type === 'composer' ? (
+                  <div className="pointer-events-none absolute inset-0 select-none bg-white">
+                    <CreateThemeLivePreview
+                      className="h-full min-h-0 w-full flex-1"
+                      device="desktop"
+                      storeId={activeStoreId}
+                      storeName={activeStore?.storeName}
+                      storefrontOrigin={storeSubdomain?.url ?? null}
+                      jsUrl={null}
+                      cssUrl={null}
+                      config={currentTheme.preview.config}
+                      inspectorEnabled={false}
+                    />
+                  </div>
                 ) : (
                   <div
                     className="absolute inset-0 flex items-center justify-center"
@@ -690,6 +773,19 @@ export default function ThemesPage() {
             {customThemes.length > 0 ? (
               selectMode ? (
                 <>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-admin-text-secondary">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.size === customThemes.length && customThemes.length > 0}
+                      onChange={(e) =>
+                        setSelectedIds(
+                          e.target.checked ? new Set(customThemes.map((t) => t._id)) : new Set()
+                        )
+                      }
+                      className="h-4 w-4 accent-[#00896F]"
+                    />
+                    All
+                  </label>
                   <button
                     type="button"
                     disabled={selectedIds.size === 0 || bulkDeleting}
@@ -724,7 +820,7 @@ export default function ThemesPage() {
           </div>
         </div>
 
-        <div className="space-y-6 rounded-xl border border-admin-border bg-[#fafafa] p-4 sm:p-5">
+        <div className="rounded-xl border border-admin-border bg-[#fafafa] p-4 sm:p-5">
           {loadingAny && installedThemes.length === 0 && customThemes.length === 0 && availableThemes.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-admin-border bg-white px-6 py-16 text-center">
               <Loader2 className="h-8 w-8 animate-spin text-admin-text-secondary" aria-hidden />
@@ -732,14 +828,10 @@ export default function ThemesPage() {
             </div>
           ) : null}
 
-          {/* Installed themes */}
-          {installedThemes.length > 0 ? (
-            <div className="space-y-3">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-admin-text-secondary">
-                Installed
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {installedThemes.map((theme) => {
+          {/* All themes — one horizontal scrollable strip */}
+          {installedThemes.length > 0 || customThemes.length > 0 || availableThemes.length > 0 ? (
+            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+              {installedThemes.map((theme) => {
                   const isUninstalling = uninstallingId === theme.installedThemeId;
                   const isApplying = applyingThemeId === theme.informaticThemeId;
                   const isApplied =
@@ -749,7 +841,7 @@ export default function ThemesPage() {
                   return (
                     <article
                       key={theme.installedThemeId}
-                      className="flex flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
+                      className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
                     >
                       <ThemeThumbnail
                         theme={{
@@ -836,37 +928,8 @@ export default function ThemesPage() {
                     </article>
                   );
                 })}
-              </div>
-            </div>
-          ) : null}
 
-          {/* Custom themes */}
-          {loadingCustom && customThemes.length === 0 ? null : customThemes.length > 0 ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[12px] font-semibold uppercase tracking-wide text-admin-text-secondary">
-                  Custom themes
-                </h3>
-                {selectMode ? (
-                  <span className="text-[13px] text-admin-text-secondary">
-                    <label className="inline-flex cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.size === customThemes.length && customThemes.length > 0}
-                        onChange={(e) =>
-                          setSelectedIds(
-                            e.target.checked ? new Set(customThemes.map((t) => t._id)) : new Set()
-                          )
-                        }
-                        className="h-4 w-4 accent-[#00896F]"
-                      />
-                      Select all · {selectedIds.size} selected
-                    </label>
-                  </span>
-                ) : null}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {customThemes.map((theme) => {
+              {customThemes.map((theme) => {
                   const isApplied =
                     Boolean(activeStore?.appliedCustomThemeId) &&
                     String(activeStore?.appliedCustomThemeId) === String(theme._id);
@@ -877,7 +940,7 @@ export default function ThemesPage() {
                   return (
                     <article
                       key={theme._id}
-                      className={`flex flex-col overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${
+                      className={`flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)] ${
                         selectMode && isSelected
                           ? 'border-[#00896F] ring-2 ring-[#00896F]/40'
                           : 'border-admin-border'
@@ -983,18 +1046,8 @@ export default function ThemesPage() {
                     </article>
                   );
                 })}
-              </div>
-            </div>
-          ) : null}
 
-          {/* Catalog themes */}
-          {availableThemes.length > 0 ? (
-            <div className="space-y-3">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-admin-text-secondary">
-                Catalog themes
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {availableThemes.map((theme) => {
+              {availableThemes.map((theme) => {
                   const isInstalled = installedThemeIds.has(theme.id);
                   const isLocal = theme.kind === 'informatic-local';
                   const isInstalling = installingThemeId === theme.id;
@@ -1002,7 +1055,7 @@ export default function ThemesPage() {
                   return (
                     <article
                       key={theme.id}
-                      className="flex flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
+                      className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
                     >
                       <ThemeThumbnail theme={theme} />
 
@@ -1080,8 +1133,7 @@ export default function ThemesPage() {
                       </div>
                     </article>
                   );
-                })}
-              </div>
+              })}
             </div>
           ) : null}
 
