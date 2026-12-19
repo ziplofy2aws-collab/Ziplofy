@@ -464,10 +464,10 @@ export const CODIX_ADMIN_NAV: CodiixAdminNavTarget[] = [
   },
   {
     id: 'themes',
-    label: 'Themes',
+    label: 'Online Site',
     path: '/client/themes',
-    keywords: ['themes', 'theme', 'storefront theme'],
-    phrases: ['take me to themes', 'open themes', 'go to themes'],
+    keywords: ['themes', 'theme', 'storefront theme', 'online site'],
+    phrases: ['take me to themes', 'open themes', 'go to themes', 'open online site'],
   },
   {
     id: 'online-store-pages',
