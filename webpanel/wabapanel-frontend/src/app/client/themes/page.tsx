@@ -769,6 +769,114 @@ export default function ThemesPage() {
         </div>
       </section>
 
+      {/* Installed themes */}
+      {installedThemes.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="text-[14px] font-semibold text-admin-text">Installed themes</h2>
+          <div className="rounded-xl border border-admin-border bg-[#fafafa] p-4 sm:p-5">
+            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+              {installedThemes.map((theme) => {
+                const isUninstalling = uninstallingId === theme.installedThemeId;
+                const isApplying = applyingThemeId === theme.informaticThemeId;
+                const isApplied =
+                  activeStore?.appliedTheme != null &&
+                  String(activeStore.appliedTheme) === String(theme.informaticThemeId);
+
+                return (
+                  <article
+                    key={theme.installedThemeId}
+                    className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
+                  >
+                    <ThemeThumbnail
+                      theme={{
+                        name: theme.name,
+                        badges: ['Installed', 'Informatic'],
+                        thumbnailUrl: theme.thumbnailUrl,
+                      }}
+                    />
+
+                    <div className="flex flex-1 flex-col gap-3 p-4">
+                      <div className="min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="truncate text-[14px] font-semibold text-admin-text">
+                            {theme.name}
+                          </h2>
+                          {isApplied ? (
+                            <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                              Live
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-admin-text-secondary">
+                          {theme.description || 'Installed Informatic theme'}
+                        </p>
+                        <p className="mt-2 text-[11px] text-admin-text-secondary">
+                          v{theme.version || '1.0.0'}
+                          {theme.installedAt
+                            ? ` · installed ${formatThemeDate(theme.installedAt)}`
+                            : ''}
+                        </p>
+                      </div>
+
+                      <div className="mt-auto flex flex-wrap gap-2">
+                        {!isApplied ? (
+                          <button
+                            type="button"
+                            disabled={isApplying || isUninstalling}
+                            className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
+                            onClick={() => void handleApply(theme.informaticThemeId)}
+                          >
+                            {isApplying ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                            )}
+                            {isApplying ? 'Applying…' : 'Apply'}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={
+                            isApplied
+                              ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`
+                              : 'inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary'
+                          }
+                          onClick={() => openCustomize(theme.informaticThemeId)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          Customize
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                          onClick={() => openPreview(theme.informaticThemeId, theme.name)}
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden />
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUninstalling}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-2 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                          onClick={() => void handleUninstall(theme.installedThemeId)}
+                        >
+                          {isUninstalling ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          )}
+                          Uninstall
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* Section 2 — all themes */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -833,106 +941,8 @@ export default function ThemesPage() {
           ) : null}
 
           {/* All themes — one horizontal scrollable strip */}
-          {installedThemes.length > 0 || customThemes.length > 0 || availableThemes.length > 0 ? (
+          {customThemes.length > 0 || availableThemes.length > 0 ? (
             <div className="flex snap-x gap-4 overflow-x-auto pb-2">
-              {installedThemes.map((theme) => {
-                  const isUninstalling = uninstallingId === theme.installedThemeId;
-                  const isApplying = applyingThemeId === theme.informaticThemeId;
-                  const isApplied =
-                    activeStore?.appliedTheme != null &&
-                    String(activeStore.appliedTheme) === String(theme.informaticThemeId);
-
-                  return (
-                    <article
-                      key={theme.installedThemeId}
-                      className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]"
-                    >
-                      <ThemeThumbnail
-                        theme={{
-                          name: theme.name,
-                          badges: ['Installed', 'Informatic'],
-                          thumbnailUrl: theme.thumbnailUrl,
-                        }}
-                      />
-
-                      <div className="flex flex-1 flex-col gap-3 p-4">
-                        <div className="min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <h2 className="truncate text-[14px] font-semibold text-admin-text">
-                              {theme.name}
-                            </h2>
-                            {isApplied ? (
-                              <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
-                                Live
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-admin-text-secondary">
-                            {theme.description || 'Installed Informatic theme'}
-                          </p>
-                          <p className="mt-2 text-[11px] text-admin-text-secondary">
-                            v{theme.version || '1.0.0'}
-                            {theme.installedAt
-                              ? ` · installed ${formatThemeDate(theme.installedAt)}`
-                              : ''}
-                          </p>
-                        </div>
-
-                        <div className="mt-auto flex flex-wrap gap-2">
-                          {!isApplied ? (
-                            <button
-                              type="button"
-                              disabled={isApplying || isUninstalling}
-                              className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
-                              onClick={() => void handleApply(theme.informaticThemeId)}
-                            >
-                              {isApplying ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                              )}
-                              {isApplying ? 'Applying…' : 'Apply'}
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            className={
-                              isApplied
-                                ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`
-                                : 'inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary'
-                            }
-                            onClick={() => openCustomize(theme.informaticThemeId)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden />
-                            Customize
-                          </button>
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
-                            onClick={() => openPreview(theme.informaticThemeId, theme.name)}
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden />
-                            Preview
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isUninstalling}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-2 text-[13px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
-                            onClick={() => void handleUninstall(theme.installedThemeId)}
-                          >
-                            {isUninstalling ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                            )}
-                            Uninstall
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-
               {customThemes.map((theme) => {
                   const isApplied =
                     Boolean(activeStore?.appliedCustomThemeId) &&
@@ -1141,9 +1151,8 @@ export default function ThemesPage() {
             </div>
           ) : null}
 
-          {/* Empty state — nothing anywhere */}
+          {/* Empty state — nothing in the library */}
           {!loadingAny &&
-          installedThemes.length === 0 &&
           customThemes.length === 0 &&
           availableThemes.length === 0 ? (
             <div className="rounded-xl border border-dashed border-admin-border bg-white px-6 py-12 text-center">
