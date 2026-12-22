@@ -86,18 +86,18 @@ export default function AuthSplit({
     <div className="grid min-h-screen bg-[#F4F8F6] text-[#171923] lg:grid-cols-2">
       {/* Form column */}
       <div className="flex min-h-screen flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-16">
-        <div className="flex items-center justify-between">
-          <Link to="/login" className="flex items-center" aria-label="CODIIC home">
+        <div className="flex items-center justify-between gap-4">
+          <Link to="/login" className="flex min-w-0 items-center" aria-label="CODIIC home">
             <img
-              src="/logo_with_text.webp"
+              src="/codiic-logo.png"
               alt="CODIIC"
-              className="h-9 w-auto object-contain"
+              className="h-auto w-36 sm:w-44 max-w-full object-contain"
               decoding="async"
             />
           </Link>
           <a
             href="https://codiic.com"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5A6270] transition-colors hover:text-[#171923]"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[#5A6270] transition-colors hover:text-[#171923]"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to site

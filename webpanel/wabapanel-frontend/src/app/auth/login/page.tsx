@@ -37,6 +37,7 @@ function LoginForm() {
   const { login, loginWithGoogle, loadUser } = useAuthStore();
   const brand = useBranding();
   const brandName = brand.name || 'Codiic Panel';
+  const loginLogo = brand.logo || (brandName === 'Codiic Panel' || brandName === 'Codiic' ? '/codiic-logo.png' : '');
   const submittingRef = useRef(false);
 
   const [email, setEmail] = useState('');
@@ -226,8 +227,8 @@ function LoginForm() {
         <div className="absolute left-10 bottom-40 w-56 h-56 rounded-full bg-[#99f6e4]/25 blur-3xl pointer-events-none" />
 
         <Link href="/" className="relative flex items-center gap-2.5 mb-8">
-          {brand.logo ? (
-            <img src={brand.logo} alt={brandName} className="h-9 w-auto object-contain" />
+          {loginLogo ? (
+            <img src={loginLogo} alt={brandName} className="h-auto max-h-9 w-auto max-w-[176px] object-contain" />
           ) : (
             <>
               <div className="w-9 h-9 rounded-lg bg-[#059669] flex items-center justify-center shadow-sm">
@@ -309,8 +310,8 @@ function LoginForm() {
       <section className="bg-white/90 flex flex-col min-h-screen px-5 sm:px-10 lg:px-12 xl:px-16 py-6 lg:py-8 backdrop-blur-sm">
         <div className="flex items-center justify-between lg:justify-end mb-6">
           <Link href="/" className="lg:hidden flex items-center gap-2">
-            {brand.logo ? (
-              <img src={brand.logo} alt={brandName} className="h-8 w-auto" />
+            {loginLogo ? (
+              <img src={loginLogo} alt={brandName} className="h-auto max-h-8 w-auto max-w-[136px] object-contain" />
             ) : (
               <>
                 <div className="w-8 h-8 rounded-lg bg-[#059669] flex items-center justify-center">

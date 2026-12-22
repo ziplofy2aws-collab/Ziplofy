@@ -33,12 +33,12 @@ export function BrandMark({ size = 'md', showName = false }: { size?: 'sm' | 'md
   const brand = useBranding();
   const height = size === 'lg' ? 'h-11' : size === 'sm' ? 'h-7' : 'h-8';
   const name = brand.name || 'Codiic';
-  const src = brand.logo || '/logo_with_text.webp';
+  const src = brand.logo || '/codiic-logo.png';
 
   return (
     <div className="inline-flex items-center gap-2.5">
       <img src={src} alt={name} className={`${height} w-auto object-contain`} />
-      {showName || brand.logo ? (
+      {showName || (brand.logo && brand.logo !== '/codiic-logo.png') ? (
         <span className="text-[15px] font-bold tracking-tight text-[#101828]">{name.replace(/\s*Panel$/i, '') || 'Codiic'}</span>
       ) : null}
     </div>

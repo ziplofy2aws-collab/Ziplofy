@@ -88,7 +88,7 @@ export default function AppStatusScreen({
     >
       <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-white/60 bg-white/45 px-6 py-10 text-center shadow-[0_24px_60px_rgba(15,23,42,0.10)] backdrop-blur-2xl sm:px-8">
         <img
-          src="/logo_with_text.webp"
+          src="/codiic-logo.png"
           alt="CODIIC"
           className="mx-auto mb-5 h-9 w-auto object-contain"
         />

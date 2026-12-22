@@ -16,7 +16,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { displayPersonName } from "@/lib/brand";
+import { displayPersonName, CODIIC_LOGO } from "@/lib/brand";
+import useBranding from "@/lib/useBranding";
 import { GATEWAY_LOGOUT_URL, useAuthStore } from "@/stores/authStore";
 import { useStoreStore } from "@/stores/storeStore";
 import { useI18n, LANGUAGES } from "@/lib/i18n";
@@ -67,6 +68,7 @@ function getInitials(name: string) {
 
 export default function Header({ isAdmin, variant = "default" }: HeaderProps = {}) {
   const shopify = variant === "shopify";
+  const branding = useBranding();
   const { user, workspaces, currentWorkspace, switchWorkspace, logout, features } = useAuthStore();
   const {
     stores,
@@ -243,9 +245,9 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo_with_text.webp"
-                alt="Codiic"
-                className="h-7 w-auto object-contain sm:h-8"
+                src={branding.logo || CODIIC_LOGO}
+                alt={branding.name || "Codiic"}
+                className="h-auto w-28 max-w-full object-contain sm:w-36"
               />
             </Link>
             <div className="relative hidden sm:block" ref={planRef}>

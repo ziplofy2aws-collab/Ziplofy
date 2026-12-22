@@ -44,7 +44,7 @@ export default function OnboardingShell({
       }}
     >
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-4 sm:px-6">
-        <img src="/logo_with_text.webp" alt="CODIIC" className="h-7 w-auto object-contain sm:h-8" />
+        <img src="/codiic-logo.png" alt="CODIIC" className="h-auto w-32 object-contain sm:w-40" />
         <button
           type="button"
           onClick={() => void handleSkip()}

@@ -40,7 +40,7 @@ function SsoErrorShell({ children }: { children: React.ReactNode }) {
     >
       <div className="page-blur-transition page-blur-transition--in relative w-full max-w-md overflow-hidden rounded-[28px] border border-[#e3e3e3] bg-white/95 p-8 text-center shadow-[0_24px_60px_rgba(15,23,42,0.10)] backdrop-blur-sm">
         <img
-          src="/logo_with_text.webp"
+          src="/codiic-logo.png"
           alt="CODIIC"
           className="mx-auto mb-6 h-10 w-auto object-contain"
         />

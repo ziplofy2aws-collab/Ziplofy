@@ -1,5 +1,12 @@
 export const DEFAULT_BRAND = 'Codiic Panel';
 export const CODIIC = 'Codiic';
+export const CODIIC_LOGO = '/codiic-logo.png';
+export const CODIIC_FAVICON = '/codiic-favicon.png';
+
+export function isDefaultCodiicBrand(name?: string | null): boolean {
+  const normalized = normalizeBrandName(name).toLowerCase();
+  return normalized === 'codiic panel' || normalized === 'codiic';
+}
 
 const KKHS_PATTERN = /k\s*\.?\s*k\s*\.?\s*h\s*\.?\s*s(\s*media)?/gi;
 const LEGACY_APP_NAME = /^(wabapanel|waba\s*panel|wapto|kkhs\s*media|k\s*\.?\s*k\s*\.?\s*h\s*\.?\s*s(\s*media)?|kkhs|k\s*\.?\s*k\s*\.?\s*h\s*\.?\s*s|codiic\s*panel)$/i;

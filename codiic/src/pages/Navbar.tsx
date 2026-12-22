@@ -375,9 +375,9 @@ const codiicNavbar: React.FC = () => {
             aria-label="Go to home"
           >
             <img
-              src="/logo_with_text.webp"
+              src="/codiic-logo.png"
               alt="CODIIC"
-              className="h-8 w-auto object-contain sm:h-9"
+              className="h-auto w-32 max-w-full object-contain sm:w-40"
             />
           </Link>
         </div>

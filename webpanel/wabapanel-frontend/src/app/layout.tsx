@@ -7,7 +7,7 @@ import PwaProvider from '@/components/PwaProvider';
 import OfflineGuard from '@/components/status/OfflineGuard';
 import PreloadLoadingAnimation from '@/components/status/PreloadLoadingAnimation';
 import './globals.css';
-import { normalizeBrandName, isLegacySeoText, sanitizeSeoField } from '@/lib/brand';
+import { normalizeBrandName, isLegacySeoText, sanitizeSeoField, isDefaultCodiicBrand, CODIIC_FAVICON } from '@/lib/brand';
 import { LOADING_ANIMATION_SRC } from '@/lib/loadingAnimation';
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://wabapanel.com').replace(/\/$/, '');
@@ -76,7 +76,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // Prefer the panel's own share image, then its logo, so a white-label install
   // never leaks the default (Codiic Panel-branded) screenshot in WhatsApp/social previews.
   const ogImage: string = seo.ogImage || brand.logo || '/assets/panel-dashboard.png';
-  const favicon: string = brand.favicon || '/logo_with_text.webp';
+  const favicon: string = isDefaultCodiicBrand(brandName) ? CODIIC_FAVICON : (brand.favicon || CODIIC_FAVICON);
   // iOS home-screen icon must be a square PNG; the raw logo is often rectangular,
   // so use the backend's squared pwa-icon (logo composited on a white square) when a
   // brand logo exists — this makes the panel's own logo show as the installed app icon.

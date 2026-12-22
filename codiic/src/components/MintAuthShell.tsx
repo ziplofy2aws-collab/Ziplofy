@@ -53,7 +53,7 @@ export default function MintAuthShell({ mode, googleButton, children }: Props) {
       <div className="flex min-h-screen flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-16">
         <div className="flex items-center justify-between">
           <Link to="/" className="flex items-center" aria-label="CODIIC home">
-            <img src="/logo_with_text.webp" alt="CODIIC" className="h-9 w-auto object-contain" />
+            <img src="/codiic-logo.png" alt="CODIIC" className="h-auto w-36 object-contain sm:w-44" />
           </Link>
           <a
             href="https://codiic.com"

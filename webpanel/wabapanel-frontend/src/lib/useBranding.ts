@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { normalizeBrandName } from '@/lib/brand';
+import { normalizeBrandName, isDefaultCodiicBrand, CODIIC_LOGO, CODIIC_FAVICON } from '@/lib/brand';
 
 export interface Branding { name: string; tagline: string; logo: string; favicon: string; loginBg: string; primaryColor: string; primaryFont: string; }
 
@@ -18,6 +18,10 @@ export default function useBranding(): Branding {
         if (d?.success && d.data) {
           const b: Branding = { ...DEFAULT, ...d.data };
           b.name = normalizeBrandName(b.name);
+          if (isDefaultCodiicBrand(b.name)) {
+            b.logo = CODIIC_LOGO;
+            b.favicon = CODIIC_FAVICON;
+          }
           cached = b;
           setBrand(b);
           if (b.favicon) {

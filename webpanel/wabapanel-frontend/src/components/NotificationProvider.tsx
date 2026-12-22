@@ -76,7 +76,7 @@ export default function NotificationProvider() {
         if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
           const body = msg.text ? msg.text.slice(0, 120) : `New ${msg.type || 'message'} received`;
           try {
-            const n = new Notification('New WhatsApp message', { body, icon: '/favicon.ico', tag: data.conversationId || 'codiic-panel' });
+            const n = new Notification('New WhatsApp message', { body, icon: '/codiic-favicon.png', tag: data.conversationId || 'codiic-panel' });
             n.onclick = () => { window.focus(); window.location.href = '/client/chat?channel=whatsapp'; };
           } catch { /* ignore */ }
         }
@@ -85,7 +85,7 @@ export default function NotificationProvider() {
       const onCampaignFailed = (data: { name?: string; error?: string }) => {
         playTone();
         if ('Notification' in window && Notification.permission === 'granted') {
-          try { new Notification('Campaign failed', { body: `${data?.name || 'Campaign'}: ${data?.error || 'send failed'}`, icon: '/favicon.ico' }); } catch { /* ignore */ }
+          try { new Notification('Campaign failed', { body: `${data?.name || 'Campaign'}: ${data?.error || 'send failed'}`, icon: '/codiic-favicon.png' }); } catch { /* ignore */ }
         }
       };
 
@@ -94,7 +94,7 @@ export default function NotificationProvider() {
         if ('Notification' in window && Notification.permission === 'granted') {
           const who = data?.contact?.name || data?.contact?.phone || 'customer';
           try {
-            const n = new Notification('Reminder: ' + who, { body: data?.text || '', icon: '/favicon.ico' });
+            const n = new Notification('Reminder: ' + who, { body: data?.text || '', icon: '/codiic-favicon.png' });
             n.onclick = () => { window.focus(); window.location.href = '/client/chat?channel=whatsapp'; };
           } catch { /* ignore */ }
         }
@@ -103,7 +103,7 @@ export default function NotificationProvider() {
         playTone();
         if ('Notification' in window && Notification.permission === 'granted') {
           try {
-            const n = new Notification('Payment received', { body: `Payment link of \u20B9${data?.amount || ''} has been paid`, icon: '/favicon.ico' });
+            const n = new Notification('Payment received', { body: `Payment link of \u20B9${data?.amount || ''} has been paid`, icon: '/codiic-favicon.png' });
             n.onclick = () => { window.focus(); window.location.href = '/client/chat?channel=whatsapp'; };
           } catch { /* ignore */ }
         }
@@ -112,7 +112,7 @@ export default function NotificationProvider() {
         playTone();
         if ('Notification' in window && Notification.permission === 'granted') {
           try {
-            const n = new Notification(data?.title || 'Support ticket update', { body: `${data?.ticketNumber ? data.ticketNumber + ': ' : ''}${data?.body || ''}`, icon: '/favicon.ico' });
+            const n = new Notification(data?.title || 'Support ticket update', { body: `${data?.ticketNumber ? data.ticketNumber + ': ' : ''}${data?.body || ''}`, icon: '/codiic-favicon.png' });
             n.onclick = () => { window.focus(); window.location.href = '/client/support'; };
           } catch { /* ignore */ }
         }
