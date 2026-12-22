@@ -348,47 +348,42 @@ const THEME_PALETTES: { id: string; name: string; colors: string[] }[] = [
   { id: 'mono', name: 'Mono', colors: ['#fafafa', '#171717', '#3f3f46', '#f4f4f5', '#09090b'] },
 ];
 
-/** Reusable palette picker — shown on both the apps and prompt steps. */
+/** Compact palette picker — single scrollable row of swatch dots. */
 function PalettePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const active = THEME_PALETTES.find((p) => p.id === value);
   return (
-    <div>
-      <p className="text-[13px] font-medium text-slate-700">Color palette</p>
-      <p className="mt-0.5 text-[12px] text-slate-400">
-        Pick the exact colors your site should use — or let AI choose.
-      </p>
-      <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
+    <div className="flex items-center gap-3">
+      <div className="shrink-0">
+        <p className="text-[13px] font-medium text-slate-700">Color palette</p>
+        <p className="mt-0.5 text-[11px] text-slate-400">
+          {active?.name || 'AI picks'} — tap a dot to change
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1">
         {THEME_PALETTES.map((p) => {
-          const active = value === p.id;
+          const isActive = value === p.id;
           return (
             <button
               key={p.id}
               type="button"
               onClick={() => onChange(p.id)}
               title={p.name}
-              className={`group flex flex-col items-center gap-1.5 rounded-xl border px-1.5 py-2 transition ${
-                active
-                  ? 'border-[#00896F] bg-[#00896F]/5 ring-2 ring-[#00896F]/25'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+              aria-label={`${p.name} palette`}
+              className={`shrink-0 rounded-full p-0.5 transition ${
+                isActive ? 'ring-2 ring-[#00896F] ring-offset-1' : 'hover:ring-2 hover:ring-slate-300'
               }`}
             >
               {p.colors.length === 5 ? (
-                <span className="flex h-6 w-full overflow-hidden rounded-md">
+                <span className="flex h-7 w-7 overflow-hidden rounded-full border border-slate-200">
                   {p.colors.map((c) => (
                     <span key={c} className="h-full flex-1" style={{ backgroundColor: c }} />
                   ))}
                 </span>
               ) : (
-                <span className="flex h-6 w-full items-center justify-center rounded-md bg-gradient-to-r from-[#00896F] via-[#7c3aed] to-[#ea580c] text-[9px] font-bold text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#00896F] via-[#7c3aed] to-[#ea580c] text-[8px] font-bold text-white">
                   AI
                 </span>
               )}
-              <span
-                className={`w-full truncate text-center text-[10px] leading-tight ${
-                  active ? 'font-semibold text-[#00896F]' : 'text-slate-500 group-hover:text-slate-700'
-                }`}
-              >
-                {p.name}
-              </span>
             </button>
           );
         })}
@@ -446,6 +441,8 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
   profileRef.current = profile;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  const stepRef = useRef(step);
+  stepRef.current = step;
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
@@ -497,7 +494,9 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
       if (res.reply) {
         setMessages((m) => [...m, { role: 'assistant', content: res.reply }]);
       }
-      if (res.done) setStep('apps');
+      // Only jump to apps if the user is still in the chat — they may have
+      // exited to the questionnaire while this response was in flight.
+      if (res.done && stepRef.current === 'chat') setStep('apps');
     } catch (e) {
       toast.error((e as Error)?.message ?? 'AI assistant failed to respond');
     } finally {
@@ -1005,10 +1004,6 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
               </div>
             </div>
 
-            <div className="mt-6">
-              <PalettePicker value={paletteId} onChange={setPaletteId} />
-            </div>
-
             <p className="mt-4 text-[11px] text-slate-400">
               {usingAi ? 'AI can make mistakes. Always double-check the results.' : 'Theme assistant'}
             </p>
@@ -1235,7 +1230,10 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
                       </p>
                     </div>
                   </div>
-                  <ul className="mt-4 divide-y divide-slate-100">
+                  <div className="mt-4 border-b border-slate-100 pb-4">
+                    <PalettePicker value={paletteId} onChange={setPaletteId} />
+                  </div>
+                  <ul className="divide-y divide-slate-100">
                     {visibleApps.map((app) => (
                       <li key={app.id}>
                         <button
@@ -1289,9 +1287,6 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
                       </li>
                     ))}
                   </ul>
-                  <div className="mt-5 border-t border-slate-100 pt-5">
-                    <PalettePicker value={paletteId} onChange={setPaletteId} />
-                  </div>
                   <div className="mt-4 flex items-center justify-between">
                     {!showMoreApps ? (
                       <button

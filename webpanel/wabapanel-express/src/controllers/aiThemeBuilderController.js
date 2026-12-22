@@ -206,6 +206,8 @@ async function llmChatStep(creds, messages, profile) {
     temperature: 0.4,
     maxTokens: 600,
     extra: { response_format: { type: 'json_object' } },
+    // Chat answers are small — fail fast so a stalled provider falls back.
+    timeoutMs: 45000,
   };
   const convo = messages
     .slice(-16)
@@ -978,6 +980,9 @@ async function generate(req, res) {
       azureDeployment: creds.azureDeployment,
       azureApiVersion: creds.azureApiVersion,
       extra: { response_format: { type: 'json_object' } },
+      // Section/shell generations write tens of thousands of tokens — give the
+      // provider room before declaring the call stalled.
+      timeoutMs: 300000,
     };
     /* Optional heavier model for the design-critical calls (shell + section
        HTML) while the architect/prompt drafts stay on the configured fast model.

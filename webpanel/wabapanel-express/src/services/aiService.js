@@ -1,5 +1,9 @@
 const axios = require('axios');
 
+// Default per-call timeout — a stalled provider request must fail (and hit the
+// caller's fallback) instead of hanging the request forever.
+const DEFAULT_TIMEOUT_MS = 120000;
+
 class AIService {
   constructor() {
     this.providers = {
@@ -80,7 +84,7 @@ class AIService {
       temperature: options.temperature || 0.7,
       [tokenField]: options.maxTokens || 1000,
       ...options.extra,
-    }, { headers: req.headers });
+    }, { headers: req.headers, timeout: options.timeoutMs || DEFAULT_TIMEOUT_MS });
 
     return {
       content: response.data.choices[0].message.content,
@@ -100,7 +104,7 @@ class AIService {
       temperature: options.temperature || 0.7,
       [tokenField]: options.maxTokens || 1000,
       ...options.extra,
-    }, { headers: req.headers });
+    }, { headers: req.headers, timeout: options.timeoutMs || DEFAULT_TIMEOUT_MS });
     return { message: response.data.choices[0].message, usage: response.data.usage };
   }
 
@@ -135,6 +139,7 @@ class AIService {
         'anthropic-version': '2023-06-01',
         'Content-Type': 'application/json',
       },
+      timeout: options.timeoutMs || DEFAULT_TIMEOUT_MS,
     });
     return {
       content: response.data.content?.[0]?.text || '',
@@ -178,7 +183,10 @@ class AIService {
 
     const callModel = (m) => axios.post(
       `${this.providers.gemini.baseUrl}/models/${m}:generateContent?key=${apiKey}`,
-      body, { headers: { 'Content-Type': 'application/json' } });
+      body, {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: options.timeoutMs || DEFAULT_TIMEOUT_MS,
+      });
 
     let response;
     try {
