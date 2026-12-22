@@ -86,6 +86,31 @@ async function resolveSiteContext(storeId, themeIdParam) {
   };
 }
 
+/**
+ * Resolve a context for the *theme editor preview*. Unlike the live
+ * storefront, the editor must be able to render ANY catalog theme for a
+ * store — the theme does not have to be the applied/installed one.
+ * packageSync is left off: the editor previews the theme's own design with
+ * its bundled demo data, not live store records.
+ */
+async function resolveEditorPreviewContext(storeId, themeIdParam) {
+  if (!mongoose.Types.ObjectId.isValid(storeId)) return null;
+  if (themeIdParam && !mongoose.Types.ObjectId.isValid(themeIdParam)) return 'passthrough';
+  if (!themeIdParam) return null;
+  const store = await WebpanelStore.findById(storeId).lean();
+  if (!store || store.status === 'suspended') return null;
+  const pack = await fetchCatalogEditorPack(themeIdParam).catch(() => null);
+  const contentRoot = pack?.theme?.s3Assets?.contentRoot?.prefix;
+  if (!contentRoot) return null;
+  return {
+    store,
+    storeId: String(storeId),
+    themeId: String(themeIdParam),
+    defaultConfig: pack.config || {},
+    packageSync: false,
+  };
+}
+
 function requestOrigin(req) {
   const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
   const host = req.headers['x-forwarded-host'] || req.get('host');
@@ -989,22 +1014,292 @@ function headingOf(el){
   return norm((h && h.textContent) || (el && el.textContent) || '').slice(0, 160);
 }
 var outlined = null;
-function highlight(el){
-  if (outlined) { outlined.style.outline=''; outlined.style.outlineOffset=''; outlined=null; }
-  if (el) { el.style.outline='2px solid #005bd3'; el.style.outlineOffset='-2px';
-    try { el.scrollIntoView({behavior:'smooth',block:'center'}); } catch (e) { el.scrollIntoView(); } outlined = el; }
-}
-function findByText(text){
-  var t = norm(text).toLowerCase(); if (!t) return null;
-  var cand = document.querySelectorAll('h1,h2,h3,h4,h5,[class*="title"],[class*="heading"],p,span,a,li,button,label,div');
-  var best = null;
-  for (var i=0;i<cand.length;i++) {
-    var tc = norm(cand[i].textContent).toLowerCase(); if (!tc) continue;
-    if (tc === t) { best = cand[i]; break; }
-    if (!best && tc.indexOf(t) === 0 && tc.length < t.length + 60) best = cand[i];
-    else if (!best && tc.indexOf(t) >= 0 && tc.length < t.length * 4 + 80) best = cand[i];
+function highlight(el, scroll){
+  if (outlined) {
+    outlined.style.outline=''; outlined.style.outlineOffset=''; outlined.style.boxShadow='';
+    outlined=null;
   }
-  return best;
+  if (el) {
+    el.style.outline='2px solid #005bd3';
+    el.style.outlineOffset='-2px';
+    el.style.boxShadow='0 0 0 4px rgba(0,91,211,0.15)';
+    if (scroll !== false) {
+      try { el.scrollIntoView({behavior:'smooth',block:'center'}); } catch (e) { el.scrollIntoView(); }
+    }
+    outlined = el;
+  }
+}
+function squish(s){ return norm(s).toLowerCase().replace(/\\s+/g,''); }
+/* True when el has a direct (non-element) text node — guards against
+ * container elements whose textContent is just descendant text. */
+function hasOwnText(el){
+  for (var i = 0; i < el.childNodes.length; i++) {
+    var n = el.childNodes[i];
+    if (n.nodeType === 3 && norm(n.textContent)) return true;
+  }
+  return false;
+}
+function findByText(text, scope, skipTagged){
+  var t = norm(text).toLowerCase(); if (!t) return null;
+  var ts = squish(text);
+  var cand = (scope || document).querySelectorAll('h1,h2,h3,h4,h5,[class*="title"],[class*="heading"],p,span,a,li,button,label,div');
+  var best = null, bestTagged = null;
+  for (var i=0;i<cand.length;i++) {
+    var el = cand[i];
+    var tagged = el.hasAttribute('data-inf-path');
+    var tc = norm(el.textContent).toLowerCase(); if (!tc) continue;
+    // Containers that merely wrap the text must never be edit targets —
+    // only elements owning a direct text node qualify.
+    if (!hasOwnText(el)) continue;
+    if (tc === t || squish(el.textContent) === ts) {
+      if (skipTagged && tagged) { if (!bestTagged) bestTagged = el; continue; }
+      return el;
+    }
+    if (skipTagged && tagged) continue;
+    if (!best && tc.indexOf(t) === 0 && tc.length < t.length + 60) best = el;
+    else if (!best && tc.indexOf(t) >= 0 && tc.length < t.length * 4 + 80) best = el;
+  }
+  return best || bestTagged;
+}
+/* Field-name → DOM affinity, so a field whose value doesn't exist in the
+ * markup still lands on the right element by structural role. */
+var FIELD_ROLE_SEL = [
+  [/eyebrow|kicker|overline|tagline|badge/i, 'small,[class*="eyebrow"],[class*="kicker"],[class*="overline"],[class*="badge"]'],
+  [/heading|title|headline/i, 'h1,h2,h3,[class*="title"],[class*="heading"],[class*="headline"]'],
+  [/subheading|subtitle|description|lede|caption|text|body/i, '[class*="sub"],[class*="desc"],[class*="text"],[class*="lede"],[class*="caption"],p'],
+  [/cta|button|action/i, 'a[class*="btn"],a[class*="cta"],button,[class*="btn"],[class*="cta"]'],
+  [/link|url|href/i, 'a[href]'],
+  [/label/i, 'a[class*="btn"],[class*="btn"],[class*="cta"],label,[class*="link"]'],
+  [/blurb|summary|about|quote/i, '[class*="tagline"],[class*="blurb"],[class*="about"],[class*="quote"],p'],
+  [/name|author/i, '[class*="name"],[class*="author"],strong,b'],
+  [/price|cost|amount/i, '[class*="price"],[class*="cost"],[class*="amount"]'],
+  [/duration|days|nights|date/i, '[class*="duration"],[class*="days"],time,[class*="date"]'],
+];
+function roleSelector(path){
+  var key = String(path || '').split('.').pop() || '';
+  for (var i = 0; i < FIELD_ROLE_SEL.length; i++) {
+    if (FIELD_ROLE_SEL[i][0].test(key)) return FIELD_ROLE_SEL[i][1];
+  }
+  return null;
+}
+function findUntagged(scope, selector){
+  var els = (scope || document).querySelectorAll(selector);
+  for (var i = 0; i < els.length; i++) {
+    if (els[i].hasAttribute('data-inf-path')) continue;
+    if (!hasOwnText(els[i])) continue;
+    return els[i];
+  }
+  return null;
+}
+/* URL-valued fields (socials, links) match anchors by href, not text. */
+function findLinkEl(match, scope){
+  var u = String(match || '').trim();
+  if (!/^https?:\\/\\//i.test(u) && !/^mailto:|^tel:/i.test(u)) return null;
+  var els = (scope || document).querySelectorAll('a[href]');
+  var host = '';
+  try { host = new URL(u).host || ''; } catch (e) {}
+  var taggedHit = null;
+  for (var i = 0; i < els.length; i++) {
+    var h = els[i].getAttribute('href') || '';
+    var hit = h === u || (h.length > 3 && u.indexOf(h) === 0) ||
+              (host && h.indexOf(host) >= 0);
+    if (!hit) continue;
+    if (!els[i].hasAttribute('data-inf-path')) return els[i];
+    if (!taggedHit) taggedHit = els[i];
+  }
+  return taggedHit;
+}
+/* Positional fallback: exact text on an untagged element → link/href match →
+ * role-matched untagged element → any untagged text element → tagged exact
+ * match last. */
+function findFieldEl(it, scope){
+  var el = findByText(it.match, scope, true) || findByText(it.alt, scope, true) ||
+           findLinkEl(it.match, scope) || findLinkEl(it.alt, scope);
+  if (el && !el.hasAttribute('data-inf-path')) return el;
+  var rs = roleSelector(it.path);
+  return (rs && findUntagged(scope, rs)) || el;
+}
+/* Nearest repeated-card/container ancestor — the DOM region a block's
+ * fields live in, so block selects tag the whole card not one leaf. */
+function blockScopeEl(el){
+  return (el.closest && el.closest('a,article,li,figure,[class*="card"],[class*="-item"],[class*="item-"],[class*="slide"],td')) || el;
+}
+/* Semantic landmark for a section — prefer classed/id'd chrome elements and
+ * the LAST matching tag (a blockquote's <footer> is not the site footer). */
+/* Semantic landmark for a section — returns null when the section has no DOM
+ * counterpart (e.g. an announcement bar that isn't rendered), never a broad
+ * fallback that lets fields steal unrelated elements. */
+function semanticScope(sec){
+  var s = String(sec || '').toLowerCase();
+  if (/announce|topbar|top-bar|promo/.test(s)) {
+    return document.querySelector('[id*="announce"],[class*="announce"],[id*="topbar"],[class*="topbar"],[class*="top-bar"],[class*="promo"]');
+  }
+  if (/header|nav|menu/.test(s)) {
+    return document.querySelector('[id*="header"],[class*="site-header"],[class*="page-header"],header');
+  }
+  if (/footer/.test(s)) {
+    var named = document.querySelector('[id*="footer"],[class*="site-footer"],[class*="page-footer"],[class*="footer"]');
+    if (named) return named;
+    var fs = document.querySelectorAll('footer');
+    return fs.length ? fs[fs.length - 1] : null;
+  }
+  var esc = s.replace(/[^a-z0-9_-]/g, '');
+  if (!esc) return null;
+  try {
+    return document.querySelector('section#' + esc + ',section[id*="' + esc + '"],section[class*="' + esc + '"]') ||
+           document.querySelector('[id="' + esc + '"],[id*="' + esc + '"],[class*="' + esc + '"],[data-section="' + esc + '"]');
+  } catch (e) { return null; }
+}
+/* Tag a section element unless it's a landmark that semantically belongs to
+ * a different section (prevents e.g. announcement fields claiming the header). */
+function tagSection(el, sec){
+  if (!el || !sec || el.getAttribute('data-inf-section')) return;
+  var cls = String(el.getAttribute('class') || '');
+  var landmark = /^(HEADER|NAV|FOOTER|MAIN|ASIDE)$/.test(el.tagName) ||
+                 /header|footer|announce|topbar|navbar|nav__/.test(cls + ' ' + String(el.id || ''));
+  if (landmark && semanticScope(sec) !== el) return;
+  el.setAttribute('data-inf-section', sec);
+}
+function byPath(path){
+  if (!path) return null;
+  try { return document.querySelector('[data-inf-path="' + String(path).replace(/"/g,'') + '"]'); }
+  catch (e) { return null; }
+}
+function bySection(sec){
+  if (!sec) return null;
+  try { return document.querySelector('[data-inf-section="' + String(sec).replace(/"/g,'') + '"]'); }
+  catch (e) { return null; }
+}
+function byBlock(b){
+  if (!b) return null;
+  try { return document.querySelector('[data-inf-block="' + String(b).replace(/"/g,'') + '"]'); }
+  catch (e) { return null; }
+}
+function findImageEl(match, scope){
+  var want = String(match || '').split('?')[0].split('#')[0].split('/').pop();
+  if (!want) return null;
+  var root = scope || document;
+  var i, els = root.querySelectorAll('img[src],img[srcset],source[srcset]');
+  var taggedHit = null;
+  for (i=0;i<els.length;i++) {
+    var u = els[i].src || els[i].srcset || '';
+    var isMatch = String(u).split('?')[0].split('/').pop() === want || String(u).indexOf(want) >= 0;
+    if (!isMatch) continue;
+    if (!els[i].hasAttribute('data-inf-path')) return els[i];
+    if (!taggedHit) taggedHit = els[i];
+  }
+  els = root.querySelectorAll('[style*="background"]');
+  for (i=0;i<els.length;i++) {
+    if ((els[i].style.backgroundImage || '').indexOf(want) >= 0) {
+      if (!els[i].hasAttribute('data-inf-path')) return els[i];
+      if (!taggedHit) taggedHit = els[i];
+    }
+  }
+  try {
+    for (var s=0;s<document.styleSheets.length;s++) {
+      var rules; try { rules = document.styleSheets[s].cssRules; } catch (e) { continue; }
+      if (!rules) continue;
+      for (var r=0;r<rules.length;r++) {
+        var bi = rules[r].style && rules[r].style.backgroundImage || '';
+        if (bi.indexOf(want) >= 0) {
+          var hit = (scope || document).querySelector(rules[r].selectorText);
+          if (hit && !hit.hasAttribute('data-inf-path')) return hit;
+          if (hit && !taggedHit) taggedHit = hit;
+        }
+      }
+    }
+  } catch (e) {}
+  return taggedHit;
+}
+function firstMediaEl(scope){
+  var els = (scope || document).querySelectorAll('img[src],[style*="background"],[class*="bg-"],[class*="-bg"],[class*="image"],[class*="media"],[class*="mark"],video,source,svg');
+  for (var i = 0; i < els.length; i++) {
+    if (!els[i].hasAttribute('data-inf-path')) return els[i];
+  }
+  return null;
+}
+function setImageEl(el, src){
+  if (!el || !src) return;
+  var tag = (el.tagName || '').toUpperCase();
+  if (tag === 'IMG' || tag === 'SOURCE') {
+    el.src = src;
+    if (el.srcset) el.srcset = src;
+  } else if (tag === 'SVG') {
+    // Icon/logo placeholders become a real <img> carrying the same classes
+    // so image fields work even where the theme ships vector marks.
+    var img = document.createElement('img');
+    img.src = src;
+    if (el.getAttribute('class')) img.setAttribute('class', el.getAttribute('class'));
+    if (el.getAttribute('data-inf-path')) img.setAttribute('data-inf-path', el.getAttribute('data-inf-path'));
+    if (el.getAttribute('data-inf-block')) img.setAttribute('data-inf-block', el.getAttribute('data-inf-block'));
+    img.style.width = img.style.height = '1.6em';
+    img.style.objectFit = 'contain';
+    img.style.verticalAlign = 'middle';
+    el.parentNode && el.parentNode.replaceChild(img, el);
+  } else {
+    el.style.backgroundImage = 'url("' + src + '")';
+  }
+}
+/* Write a field value: URLs go to href on anchors, everything else to text. */
+function applyFieldValue(el, value){
+  if (!el) return;
+  var v = String(value == null ? '' : value);
+  if (el.tagName === 'A' && /^(https?:\\/\\/|mailto:|tel:|\\/|#)/i.test(v.trim())) {
+    el.setAttribute('href', v.trim());
+  } else {
+    el.textContent = v;
+  }
+}
+function findMenuEl(match, scope){
+  var el = findByText(match, scope, true);
+  if (!el) return null;
+  return (el.closest ? el.closest('ul,nav') : null) || el.parentElement || el;
+}
+/* Replace only an anchor's text, preserving inner icons (chevron svgs). */
+function setLinkText(a, label){
+  for (var i = a.childNodes.length - 1; i >= 0; i--) {
+    if (a.childNodes[i].nodeType === 3) a.removeChild(a.childNodes[i]);
+  }
+  a.insertBefore(document.createTextNode(label + ' '), a.firstChild);
+}
+function rebuildMenu(list, items){
+  if (!list) return;
+  var anchors = list.querySelectorAll('a');
+  for (var i = 0; i < anchors.length; i++) {
+    var it = items[i];
+    if (it && it.label) {
+      setLinkText(anchors[i], it.label);
+      if (it.url) anchors[i].setAttribute('href', it.url);
+    } else {
+      var li = anchors[i].closest('li');
+      if (li && li.parentNode) li.parentNode.removeChild(li);
+    }
+  }
+  for (var j = anchors.length; j < items.length; j++) {
+    var tops = list.children;
+    var proto = tops.length ? tops[tops.length - 1] : null;
+    if (!proto) break;
+    var clone = proto.cloneNode(true);
+    var ca = clone.querySelector('a');
+    if (ca) { setLinkText(ca, items[j].label || ''); if (items[j].url) ca.setAttribute('href', items[j].url); }
+    var dd = clone.querySelector('ul'); if (dd) dd.parentNode.removeChild(dd);
+    clone.className = String(clone.className || '').replace(/\\S*dropdown\\S*/g, '').trim();
+    list.appendChild(clone);
+  }
+}
+function menuScopeList(d){
+  var el = byPath(d.path);
+  var list = el && el.tagName === 'UL' ? el : null;
+  if (!list) {
+    var scope = bySection(d.section) || semanticScope(d.section);
+    var uls = scope.querySelectorAll ? scope.querySelectorAll('ul') : [];
+    var best = 0;
+    for (var i = 0; i < uls.length; i++) {
+      var c = uls[i].querySelectorAll('a').length;
+      if (c > best) { best = c; list = uls[i]; }
+    }
+  }
+  return list;
 }
 function collectPages(){
   var set = {}; set[fileName()] = 1;
@@ -1020,32 +1315,68 @@ window.addEventListener('message', function(ev){
   if (!d || d.__informaticEditor !== true) return;
   if (d.type === 'inspector') { inspector = !!d.enabled; if (!inspector) highlight(null); }
   else if (d.type === 'reveal') {
-    var el = (d.id && document.getElementById(d.id)) ||
+    var el = byBlock(d.block) || bySection(d.section) || byPath(d.path) ||
+             (d.id && document.getElementById(d.id)) ||
              (d.tag && document.getElementsByTagName(d.tag)[0]) ||
              findByText(d.text);
+    if (!el) {
+      var ss = semanticScope(d.section || d.id || '');
+      if (ss && ss !== document) el = ss;
+    }
     highlight(el ? (sectionOf(el) || el) : null);
+  }
+  else if (d.type === 'map') {
+    var mapItems = d.items || [];
+    // pass 1 — text + menu fields (establishes data-inf-section regions)
+    mapItems.forEach(function(it){
+      if (!it || !it.path || it.kind === 'image') return;
+      var scope = bySection(it.section) || semanticScope(it.section) ||
+                  (it.block && byBlock(it.block));
+      if (!scope) return;
+      var el = it.kind === 'menu' ? findMenuEl(it.match, scope) : findFieldEl(it, scope);
+      if (!el) return;
+      el.setAttribute('data-inf-path', it.path);
+      if (it.block) {
+        var bc = it.kind === 'menu' ? el : blockScopeEl(el);
+        bc.setAttribute('data-inf-block', it.block);
+      }
+      tagSection(sectionOf(el) || el, it.section);
+    });
+    // pass 2 — images scoped inside their (now tagged) section so empty
+    // fields and duplicated file names still land on the right element
+    mapItems.forEach(function(it){
+      if (!it || !it.path || it.kind !== 'image') return;
+      var bScope = it.block && byBlock(it.block);
+      var scope = bScope || bySection(it.section) || semanticScope(it.section);
+      if (!scope) return;
+      var el = findImageEl(it.match, scope) || findImageEl(it.alt, scope) || firstMediaEl(scope);
+      if (!el && bScope && scope !== bScope) el = firstMediaEl(bScope);
+      if (!el) return;
+      el.setAttribute('data-inf-path', it.path);
+      if (it.block) blockScopeEl(el).setAttribute('data-inf-block', it.block);
+      tagSection(sectionOf(el) || el, it.section);
+    });
   }
   else if (d.type === 'list-pages') { post({type:'pages', pages:collectPages(), file:fileName()}); }
   else if (d.type === 'set-text') {
-    var el2 = findByText(d.match);
-    if (el2) el2.textContent = d.text;
+    var el2 = byPath(d.path) || findByText(d.match, bySection(d.section), true) || findByText(d.match, null, true) ||
+              findLinkEl(d.match, bySection(d.section));
+    applyFieldValue(el2, d.text);
   }
   else if (d.type === 'apply-texts') {
     (d.items || []).forEach(function(it){
-      var el3 = findByText(it.match);
-      if (el3) el3.textContent = it.text;
+      var el3 = byPath(it.path) || findByText(it.match, bySection(it.section), true) || findByText(it.match, null, true) ||
+                findLinkEl(it.match, bySection(it.section));
+      applyFieldValue(el3, it.text);
     });
   }
+  else if (d.type === 'set-menu') {
+    rebuildMenu(menuScopeList(d), d.items || []);
+  }
   else if (d.type === 'set-image') {
-    var want = String(d.match || '').split('?')[0].split('/').pop();
-    if (want) {
-      var imgs = document.querySelectorAll('img[src]');
-      for (var i = 0; i < imgs.length; i++) {
-        if (String(imgs[i].src).split('?')[0].split('/').pop() === want) {
-          imgs[i].src = d.src; break;
-        }
-      }
-    }
+    var scope2 = bySection(d.section) || semanticScope(d.section);
+    var el4 = byPath(d.path) || findImageEl(d.match, scope2) || findImageEl(d.match) || firstMediaEl(scope2);
+    setImageEl(el4, d.src || d.image);
   }
 });
 document.addEventListener('click', function(ev){
@@ -1056,7 +1387,20 @@ document.addEventListener('click', function(ev){
   if (a) { ev.preventDefault(); ev.stopPropagation(); }
   if (sec) {
     highlight(sec);
-    post({type:'select', text:headingOf(sec), id:sec.id || '', tag:(sec.tagName||'').toLowerCase()});
+    var pathEl = t.closest ? t.closest('[data-inf-path]') : null;
+    var secEl = t.closest ? t.closest('[data-inf-section]') : null;
+    var blkEl = t.closest ? t.closest('[data-inf-block]') : null;
+    var lm = t.closest ? t.closest('header,footer,nav,main') : null;
+    post({
+      type:'select',
+      text:headingOf(sec),
+      id:sec.id || '',
+      tag:(sec.tagName||'').toLowerCase(),
+      path:pathEl ? pathEl.getAttribute('data-inf-path') : '',
+      section:secEl ? secEl.getAttribute('data-inf-section') : '',
+      block:blkEl ? blkEl.getAttribute('data-inf-block') : '',
+      landmark:lm ? (lm.tagName||'').toLowerCase() : ''
+    });
   }
 }, true);
 if (document.readyState === 'loading') {
@@ -1772,7 +2116,110 @@ const getStorefrontThemeSiteFile = async (req, res, next) => {
   }
 };
 
+/* ------------------------- theme editor preview ------------------------- */
+
+const editorPreviewBase = (req) =>
+  `/api/storefront/${req.params.storeId}/theme-editor-preview/${req.params.themeId}/`;
+
+/**
+ * Applies the same content/CSS-override + editor-bridge patching used by the
+ * live theme site, without the applied-theme or package-sync requirements.
+ */
+const renderEditorPreviewHtml = async (ctx, req, relPath) => {
+  const upstream = await codiicClient().get(
+    `/informatic-themes/file/${ctx.themeId}/theme/${relPath
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')}`,
+    { responseType: 'text' }
+  );
+  let out = injectHtmlBaseHref(upstream.data, editorPreviewBase(req));
+  const saved = await readSavedConfig(ctx.storeId, ctx.themeId).catch(() => null);
+  out = applyContentOverrides(out, collectContentOverrides(ctx.defaultConfig, saved));
+  const overrides = await buildConfigOverrides(ctx, out, saved);
+  return injectEditorBridge(await injectHeadSnippet(out, overrides));
+};
+
+/**
+ * GET /api/storefront/:storeId/theme-editor-preview/:themeId
+ * Serves any catalog theme's real index.html patched for the theme editor:
+ * saved content overrides + CSS-var overrides + the postMessage editor
+ * bridge. Used by the iframe preview surface instead of the lossy generic
+ * React renderer.
+ */
+const getStorefrontThemeEditorPreview = async (req, res, next) => {
+  try {
+    const { storeId, themeId } = req.params;
+    const ctx = await resolveEditorPreviewContext(storeId, themeId);
+    if (ctx === 'passthrough') return next();
+    if (!ctx) {
+      return res.status(404).json({ success: false, message: 'No theme editor preview for this store' });
+    }
+    return sendSiteHtml(res, await renderEditorPreviewHtml(ctx, req, 'index.html'));
+  } catch (error) {
+    const status = error.response?.status;
+    return res.status(status && status < 500 ? status : error.statusCode || 500).json({
+      success: false,
+      message: status === 404 ? 'Theme index not found' : error.message,
+    });
+  }
+};
+
+/**
+ * GET /api/storefront/:storeId/theme-editor-preview/:themeId/*path
+ * Streams the theme's original files for the editor preview. `.html` pages
+ * get the same patching so in-iframe navigation keeps overrides + bridge.
+ */
+const getStorefrontThemeEditorPreviewFile = async (req, res, next) => {
+  try {
+    const { storeId, themeId } = req.params;
+    const rawPath = req.params.path;
+    const rel = (Array.isArray(rawPath) ? rawPath.join('/') : String(rawPath || req.params[0] || ''))
+      .replace(/^\/+/, '')
+      .replace(/\\/g, '/');
+    if (!rel || rel.split('/').includes('..')) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+    const ctx = await resolveEditorPreviewContext(storeId, themeId);
+    if (ctx === 'passthrough') return next();
+    if (!ctx) {
+      return res.status(404).json({ success: false, message: 'No theme editor preview for this store' });
+    }
+
+    if (/\.html?$/i.test(rel)) {
+      return sendSiteHtml(res, await renderEditorPreviewHtml(ctx, req, rel));
+    }
+
+    const upstream = await codiicClient().get(
+      `/informatic-themes/file/${ctx.themeId}/theme/${rel.split('/').map(encodeURIComponent).join('/')}`,
+      { responseType: 'stream' }
+    );
+    if (upstream.headers['content-type']) {
+      res.setHeader('Content-Type', upstream.headers['content-type']);
+    }
+    if (upstream.headers['content-length']) {
+      res.setHeader('Content-Length', upstream.headers['content-length']);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.on('close', () => {
+      if (!res.writableEnded) upstream.data.destroy();
+    });
+    upstream.data.on('error', () => {
+      if (!res.writableEnded) res.end();
+    });
+    upstream.data.pipe(res);
+  } catch (error) {
+    const status = error.response?.status;
+    return res.status(status && status < 500 ? status : error.statusCode || 500).json({
+      success: false,
+      message: status === 404 ? 'File not found' : error.message,
+    });
+  }
+};
+
 module.exports = {
   getStorefrontThemeSite,
   getStorefrontThemeSiteFile,
+  getStorefrontThemeEditorPreview,
+  getStorefrontThemeEditorPreviewFile,
 };

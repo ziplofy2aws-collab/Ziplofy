@@ -84,7 +84,12 @@ export default function RegisterPage() {
       }
       await handleSession(Promise.resolve(data as import('../types').SessionResponse));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      const msg = err instanceof Error ? err.message : 'Registration failed';
+      if (/already registered|already exists/i.test(msg)) {
+        setFieldErrors((f) => ({ ...f, email: msg }));
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }

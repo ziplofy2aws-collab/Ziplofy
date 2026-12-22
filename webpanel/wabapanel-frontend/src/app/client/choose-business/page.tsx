@@ -39,18 +39,20 @@ export default function ChooseBusinessPage() {
   }, []);
 
   const select = async (option: BusinessOption) => {
-    if (!ENABLED_BUSINESS_IDS.has(option.id) || option.id === industry || savingId) return;
+    if (!ENABLED_BUSINESS_IDS.has(option.id) || savingId) return;
+    const deselect = option.id === industry;
     setSavingId(option.id);
     try {
-      const res = await authApi.updateIndustry(option.id);
+      const res = await authApi.updateIndustry(deselect ? '' : option.id);
       const data = res.data.data;
-      setIndustry(data.featureOverrides?.industry || option.id);
+      const nextIndustry = data.featureOverrides?.industry || (deselect ? '' : option.id);
+      setIndustry(nextIndustry);
       applyServiceChoices({
         selectedModules: data.selected || data.featureOverrides?.selectedModules || [],
         features: data.features || {},
-        industry: data.featureOverrides?.industry || option.id,
+        industry: nextIndustry,
       });
-      toast.success(`${option.label} added to your sidebar`);
+      toast.success(deselect ? `${option.label} removed from your sidebar` : `${option.label} added to your sidebar`);
     } catch {
       toast.error('Could not update business');
       await load();
@@ -94,7 +96,7 @@ export default function ChooseBusinessPage() {
                     <h2 className="text-[15px] font-semibold">{option.label}</h2>
                     <p className="mt-1 text-[12px] text-admin-text-secondary">
                       {selected
-                        ? 'Currently active in your sidebar'
+                        ? 'Currently active — click again to remove'
                         : comingSoon
                           ? 'This sector is not available yet'
                           : 'Replace the current sector workspace with this one'}
