@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   ExternalLink,
@@ -25,6 +25,7 @@ import {
   saveStaticInformaticThemeConfig,
   saveStoreInformaticThemeConfig,
   setConfigPath,
+  getConfigPath,
   type EditorFieldDef,
   type InformaticThemeSchema,
 } from '@/lib/informatic-theme/load-static-pack';
@@ -57,6 +58,11 @@ import {
   type InformaticPreviewPageId,
 } from './InformaticLivePreview';
 import {
+  InformaticSitePreview,
+  type InformaticSiteBridgePost,
+  type InformaticSiteSelection,
+} from './InformaticSitePreview';
+import {
   InformaticPagePicker,
   pagePickerValueToTemplateId,
   type InformaticPagePickerValue,
@@ -68,7 +74,11 @@ import {
   ensureInformaticThemeSettingsDefaults,
   InformaticThemeSettingsNav,
 } from './InformaticThemeSettingsNav';
-import { applyStoreMenuSelectionToConfig } from '@/lib/informatic-theme/store-menu-header.util';
+import {
+  applyStoreMenuSelectionToConfig,
+  headerNavItemsFromStoreMenuItems,
+  menuItemsPathFromMenuFieldPath,
+} from '@/lib/informatic-theme/store-menu-header.util';
 import {
   applyLeadFormSelectionToConfig,
   clearLeadFormSelectionFromConfig,
@@ -103,6 +113,34 @@ function clampSidebarWidth(width: number): number {
       ? Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, window.innerWidth - 360))
       : SIDEBAR_MAX_WIDTH;
   return Math.min(max, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
+}
+
+/** `templates.<tid>.sections.<sid>...` / `sections.<sid>...` → section id */
+function siteSectionFromPath(path: string): string {
+  const m =
+    /^templates\.[^.]+\.sections\.([^.]+)/.exec(path) || /^sections\.([^.]+)/.exec(path);
+  return m?.[1] || '';
+}
+
+/** `...blocks.<bid>....` → block id */
+function siteBlockFromPath(path: string): string {
+  return /\.blocks\.([^.]+)\./.exec(path)?.[1] || '';
+}
+
+/** Detect `{label, href}`-style menu/link arrays in config values. */
+function menuItemsFromValue(value: unknown): { label: string; url: string }[] | null {
+  if (!Array.isArray(value) || !value.length) return null;
+  const rows = value as Record<string, unknown>[];
+  if (!rows.every((x) => x && typeof x === 'object' && ('label' in x || 'name' in x || 'title' in x))) {
+    return null;
+  }
+  const items = rows
+    .map((x) => ({
+      label: String(x.label ?? x.name ?? x.title ?? ''),
+      url: String(x.href ?? x.url ?? x.link ?? ''),
+    }))
+    .filter((i) => i.label);
+  return items.length ? items : null;
 }
 
 function readStoredSidebarWidth(): number {
@@ -150,6 +188,19 @@ export default function InformaticThemeEditor() {
     useState<CustomPagePreviewSelection | null>(null);
   const [treeExpanded, setTreeExpanded] = useState<Record<string, boolean>>({});
   const [settingsSheetOpen, setSettingsSheetOpen] = useState(false);
+
+  // Static-theme preview state — the iframe renders the theme's real
+  // HTML/CSS/JS via /api/storefront/:storeId/theme-editor-preview/:themeId.
+  const [siteFile, setSiteFile] = useState('index.html');
+  const [sitePages, setSitePages] = useState<string[]>([]);
+  const [siteNonce, setSiteNonce] = useState(0);
+  const siteBridgeRef = useRef<InformaticSiteBridgePost | null>(null);
+  const siteEditsRef = useRef<{
+    texts: { path: string; section: string; match: string; text: string }[];
+    images: { path: string; section: string; match: string; image: string }[];
+    menus: { path: string; section: string; items: { label: string; url: string }[] }[];
+  }>({ texts: [], images: [], menus: [] });
+  const sitePreviewActiveRef = useRef(false);
 
   useEffect(() => {
     setSidebarWidth(readStoredSidebarWidth());
@@ -232,15 +283,82 @@ export default function InformaticThemeEditor() {
     void reload();
   }, [reload]);
 
-  const onChange = useCallback((path: string, value: unknown) => {
-    setConfig((prev) => setConfigPath(prev, path, value));
-    setConfigSaved(false);
+  // The static-theme iframe preview only makes sense for template pages that
+  // exist as real theme files; blog/custom/policy previews keep the React
+  // renderer (they are store-runtime pages, not theme files).
+  const sitePreviewActive =
+    useCatalog &&
+    Boolean(storeId) &&
+    Boolean(catalogThemeId) &&
+    !isBlogPostTemplatePreviewPage(pageId) &&
+    !isCustomPageTemplatePreviewPage(pageId) &&
+    !isInformaticPolicyTemplateId(pageId);
+  sitePreviewActiveRef.current = sitePreviewActive;
+
+  const pushSiteEdit = useCallback((path: string, prevValue: unknown, nextValue: unknown) => {
+    if (!sitePreviewActiveRef.current) return;
+    const post = siteBridgeRef.current;
+    const section = siteSectionFromPath(path);
+    const menuItems = menuItemsFromValue(nextValue);
+    if (menuItems) {
+      siteEditsRef.current.menus = [
+        ...siteEditsRef.current.menus.filter((m) => m.path !== path),
+        { path, section, items: menuItems },
+      ];
+      post?.({ type: 'set-menu', path, section, items: menuItems });
+      return;
+    }
+    if (typeof prevValue !== 'string' || typeof nextValue !== 'string') return;
+    if (!prevValue || prevValue === nextValue) return;
+    const isImage =
+      /\.(png|jpe?g|webp|gif|avif|svg|mp4)(\?|#|$)/i.test(prevValue) ||
+      /\.(png|jpe?g|webp|gif|avif|svg|mp4)(\?|#|$)/i.test(nextValue);
+    if (isImage) {
+      const match = decodeURIComponent(prevValue.split('?')[0].split('/').pop() || '');
+      siteEditsRef.current.images = [
+        ...siteEditsRef.current.images.filter((i) => i.path !== path),
+        { path, section, match, image: nextValue },
+      ];
+      post?.({ type: 'set-image', path, section, match, src: nextValue });
+    } else {
+      siteEditsRef.current.texts = [
+        ...siteEditsRef.current.texts.filter((t) => t.path !== path),
+        { path, section, match: prevValue, text: nextValue },
+      ];
+      post?.({ type: 'set-text', path, section, match: prevValue, text: nextValue });
+    }
   }, []);
+
+  // Element map + edit replay are defined after templateSections/layoutEntries
+  // below (they depend on those memos).
+
+  const onChange = useCallback(
+    (path: string, value: unknown) => {
+      const prevValue = getConfigPath(config, path);
+      setConfig((prev) => setConfigPath(prev, path, value));
+      setConfigSaved(false);
+      pushSiteEdit(path, prevValue, value);
+    },
+    [config, pushSiteEdit]
+  );
 
   const handleStoreMenuSelect = useCallback(
     (menuFieldPath: string, menu: StoreMenu, items: StoreMenuItem[]) => {
       setConfig((prev) => applyStoreMenuSelectionToConfig(prev, menuFieldPath, menu, items));
       setConfigSaved(false);
+      if (sitePreviewActiveRef.current) {
+        const navItems = headerNavItemsFromStoreMenuItems(items).map((i) => ({
+          label: i.label,
+          url: i.href,
+        }));
+        const itemsPath = menuItemsPathFromMenuFieldPath(menuFieldPath);
+        const section = siteSectionFromPath(itemsPath);
+        siteEditsRef.current.menus = [
+          ...siteEditsRef.current.menus.filter((m) => m.path !== itemsPath),
+          { path: itemsPath, section, items: navItems },
+        ];
+        siteBridgeRef.current?.({ type: 'set-menu', path: itemsPath, section, items: navItems });
+      }
     },
     []
   );
@@ -298,6 +416,8 @@ export default function InformaticThemeEditor() {
       } else {
         saveStaticInformaticThemeConfig(config);
       }
+      siteEditsRef.current = { texts: [], images: [], menus: [] };
+      setSiteNonce((n) => n + 1);
       setSaveFlash(true);
       window.setTimeout(() => setSaveFlash(false), 1600);
     } catch (e) {
@@ -318,6 +438,8 @@ export default function InformaticThemeEditor() {
       } else {
         clearStaticInformaticThemeConfig();
       }
+      siteEditsRef.current = { texts: [], images: [], menus: [] };
+      setSiteNonce((n) => n + 1);
       await reload();
     } catch (e) {
       setSaveError((e as Error)?.message || 'Failed to reset theme');
@@ -352,6 +474,110 @@ export default function InformaticThemeEditor() {
   );
 
   const layoutEntries = useMemo(() => Object.entries(schema?.layout || {}), [schema]);
+
+  // Element map for the iframe bridge: every editable field's config path →
+  // its current display value, tagged onto the matching DOM node so selects,
+  // reveals, and live edits hit exact elements instead of fuzzy text.
+  const buildSiteMapItems = useCallback(() => {
+    const items: {
+      path: string;
+      section: string;
+      block?: string;
+      kind: 'text' | 'image' | 'menu';
+      match: string;
+      alt?: string;
+    }[] = [];
+    const addFields = (
+      fields: EditorFieldDef[] | undefined,
+      sectionId: string,
+      blockId?: string
+    ) => {
+      for (const f of fields || []) {
+        if (!f?.path) continue;
+        const v = getConfigPath(config, f.path);
+        const dv = getConfigPath(defaultConfig, f.path);
+        // `...settings.menu` holds a menu *handle* — its DOM counterpart is
+        // the <ul> rendered from the sibling `.items` array. Tag the list by
+        // the items path so set-menu/select hit it directly.
+        if (/\.menu(Name)?$/.test(f.path)) {
+          const itemsPath = menuItemsPathFromMenuFieldPath(f.path);
+          const menu = menuItemsFromValue(getConfigPath(config, itemsPath));
+          if (menu) {
+            items.push({ path: itemsPath, section: sectionId, block: blockId, kind: 'menu', match: menu[0].label });
+          }
+          continue;
+        }
+        if (Array.isArray(v)) {
+          const menu = menuItemsFromValue(v);
+          if (menu) {
+            items.push({ path: f.path, section: sectionId, block: blockId, kind: 'menu', match: menu[0].label });
+          }
+          continue;
+        }
+        if (typeof v !== 'string') continue;
+        // Colors, booleans, selects and other non-text field types have no
+        // DOM text counterpart — emitting them as text items steals elements.
+        if (f.type && f.type !== 'text') continue;
+        const lastSeg = f.path.split('.').pop() || '';
+        const kind =
+          f.widget === 'image' ||
+          f.type === 'image' ||
+          /image|media|avatar|icon|poster|thumb|banner|photo|picture|^logo(url|src)$/i.test(lastSeg)
+            ? 'image'
+            : 'text';
+        if (kind === 'text' && v.trim().length < 2) continue;
+        items.push({
+          path: f.path,
+          section: sectionId,
+          block: blockId,
+          kind,
+          match: v,
+          alt: typeof dv === 'string' && dv !== v ? dv : undefined,
+        });
+      }
+    };
+    for (const sec of templateSections) {
+      addFields(sec.settingsFields, sec.id);
+      for (const b of sec.blocks || []) addFields(b.settingsFields, sec.id, b.id);
+    }
+    for (const [layoutId, entry] of layoutEntries) {
+      addFields(entry?.settingsFields, layoutId);
+      for (const b of entry?.blocks || []) addFields(b.settingsFields, layoutId, b.id);
+    }
+    return items;
+  }, [config, defaultConfig, templateSections, layoutEntries]);
+
+  // Re-apply the session's unsaved edits after each iframe page load so
+  // navigation inside the preview doesn't lose live changes, and re-tag the
+  // element map for the newly loaded page.
+  const handleSiteReady = useCallback(
+    (file: string) => {
+      setSiteFile(file || 'index.html');
+      const post = siteBridgeRef.current;
+      if (!post) return;
+      const mapItems = buildSiteMapItems();
+      if (mapItems.length) post({ type: 'map', items: mapItems });
+      const { texts, images, menus } = siteEditsRef.current;
+      if (texts.length) post({ type: 'apply-texts', items: texts });
+      for (const menu of menus) {
+        post({ type: 'set-menu', path: menu.path, section: menu.section, items: menu.items });
+      }
+      for (const img of images) {
+        post({ type: 'set-image', path: img.path, section: img.section, match: img.match, src: img.image });
+      }
+      // Re-mark the currently selected section so the selection rectangle
+      // survives page loads/navigations.
+      const sectionId =
+        panel.kind === 'section' ||
+        panel.kind === 'section-block' ||
+        panel.kind === 'layout' ||
+        panel.kind === 'layout-block'
+          ? panel.sectionId
+          : null;
+      post({ type: 'reveal', id: sectionId || '', section: sectionId || '' });
+    },
+    [buildSiteMapItems, panel]
+  );
 
   useEffect(() => {
     if (!schema) return;
@@ -418,22 +644,41 @@ export default function InformaticThemeEditor() {
 
   const closeSettings = useCallback(() => {
     setSettingsSheetOpen(false);
+    siteBridgeRef.current?.({ type: 'reveal' });
   }, []);
 
-  const handlePagePickerChange = useCallback((value: InformaticPagePickerValue) => {
-    setPagePickerValue(value);
-    const templateId = pagePickerValueToTemplateId(value);
-    setPageId(templateId);
-    setSelectedNodeId(null);
-    setSettingsSheetOpen(false);
-    if (value.kind === 'custom-page') {
-      setPreviewCustomPageSelection({
-        urlHandle: value.urlHandle,
-        title: value.title,
-      });
-    }
-    setPanel({ kind: 'layout', sectionId: 'header' });
-  }, []);
+  const handlePagePickerChange = useCallback(
+    (value: InformaticPagePickerValue) => {
+      setPagePickerValue(value);
+      const templateId = pagePickerValueToTemplateId(value);
+      setPageId(templateId);
+      setSelectedNodeId(null);
+      setSettingsSheetOpen(false);
+      if (value.kind === 'custom-page') {
+        setPreviewCustomPageSelection({
+          urlHandle: value.urlHandle,
+          title: value.title,
+        });
+      }
+      const special =
+        isBlogPostTemplatePreviewPage(templateId) ||
+        isCustomPageTemplatePreviewPage(templateId) ||
+        isInformaticPolicyTemplateId(templateId);
+      if (useCatalog && !special) {
+        const target =
+          templateId === 'index'
+            ? 'index.html'
+            : `${templateId}.html`;
+        // Only navigate when the theme actually ships that file — store-
+        // runtime templates (pricing, blog…) have no static page to show.
+        if (sitePages.length === 0 || sitePages.includes(target)) {
+          setSiteFile(target);
+        }
+      }
+      setPanel({ kind: 'layout', sectionId: 'header' });
+    },
+    [useCatalog, sitePages]
+  );
 
   const handleCustomPagePreviewChange = useCallback((selection: CustomPagePreviewSelection) => {
     setPreviewCustomPageSelection(selection);
@@ -450,6 +695,25 @@ export default function InformaticThemeEditor() {
     setPanel(nextPanel);
     setSelectedNodeId(panelToPreviewNodeId(nextPanel));
     setSettingsSheetOpen(true);
+    if (sitePreviewActiveRef.current) {
+      const sectionId =
+        nextPanel.kind === 'section' ||
+        nextPanel.kind === 'section-block' ||
+        nextPanel.kind === 'layout' ||
+        nextPanel.kind === 'layout-block'
+          ? nextPanel.sectionId
+          : null;
+      const blockId =
+        nextPanel.kind === 'section-block' || nextPanel.kind === 'layout-block'
+          ? nextPanel.blockId
+          : '';
+      siteBridgeRef.current?.({
+        type: 'reveal',
+        id: sectionId || '',
+        section: sectionId || '',
+        block: blockId,
+      });
+    }
   }, []);
 
   const toggleTreeExpand = useCallback((id: string) => {
@@ -462,6 +726,7 @@ export default function InformaticThemeEditor() {
       setPanel({ kind: 'theme-settings' });
       setSelectedNodeId(null);
       setSettingsSheetOpen(false);
+      siteBridgeRef.current?.({ type: 'reveal' });
       return;
     }
     setPanel((prev) => (prev.kind === 'theme-settings' ? { kind: 'layout', sectionId: 'header' } : prev));
@@ -477,6 +742,52 @@ export default function InformaticThemeEditor() {
       setSettingsSheetOpen(true);
     },
     [pageId]
+  );
+
+  // Inspector selection inside the static-theme iframe: the bridge reports
+  // the clicked element's tagged config section/block (data-inf-section /
+  // data-inf-block, set by the element map), plus a semantic landmark
+  // (header/footer/nav) when nothing was tagged yet.
+  const handleSiteSelect = useCallback(
+    (sel: InformaticSiteSelection) => {
+      const sectionId =
+        sel.section ||
+        sel.id ||
+        (sel.landmark === 'header' || sel.landmark === 'nav'
+          ? 'header'
+          : sel.landmark === 'footer'
+            ? 'footer'
+            : '');
+      if (!sectionId) return;
+      if (sel.block) {
+        const sec = templateSections.find((s) => s.id === sectionId);
+        if (sec?.blocks?.some((b) => b.id === sel.block)) {
+          setSidebarTab('sections');
+          setPanel({ kind: 'section-block', templateId: pageId, sectionId, blockId: sel.block });
+          setSettingsSheetOpen(true);
+          return;
+        }
+        const layoutEntry = layoutEntries.find(([id]) => id === sectionId)?.[1];
+        if (layoutEntry?.blocks?.some((b) => b.id === sel.block)) {
+          setSidebarTab('sections');
+          setPanel({ kind: 'layout-block', sectionId, blockId: sel.block });
+          setSettingsSheetOpen(true);
+          return;
+        }
+      }
+      if (templateSections.some((s) => s.id === sectionId)) {
+        setSidebarTab('sections');
+        setPanel({ kind: 'section', templateId: pageId, sectionId });
+        setSettingsSheetOpen(true);
+        return;
+      }
+      if (layoutEntries.some(([id]) => id === sectionId)) {
+        setSidebarTab('sections');
+        setPanel({ kind: 'layout', sectionId });
+        setSettingsSheetOpen(true);
+      }
+    },
+    [templateSections, layoutEntries, pageId]
   );
 
   useEffect(() => {
@@ -875,16 +1186,30 @@ export default function InformaticThemeEditor() {
                 transitionDuration: '420ms',
               }}
             >
-              <InformaticLivePreview
-                config={config}
-                pageId={pageId}
-                storeId={storeId}
-                blogPostPreview={previewBlogPostSelection}
-                customPagePreview={previewCustomPageSelection}
-                inspectorEnabled={inspectorEnabled}
-                selectedNodeId={inspectorEnabled ? selectedNodeId : null}
-                onSelectNode={handleInspectorSelect}
-              />
+              {sitePreviewActive ? (
+                <InformaticSitePreview
+                  storeId={storeId!}
+                  themeId={catalogThemeId}
+                  file={siteFile}
+                  nonce={siteNonce}
+                  inspectorEnabled={inspectorEnabled}
+                  onReady={handleSiteReady}
+                  onPages={setSitePages}
+                  onSelect={handleSiteSelect}
+                  bridgeRef={siteBridgeRef}
+                />
+              ) : (
+                <InformaticLivePreview
+                  config={config}
+                  pageId={pageId}
+                  storeId={storeId}
+                  blogPostPreview={previewBlogPostSelection}
+                  customPagePreview={previewCustomPageSelection}
+                  inspectorEnabled={inspectorEnabled}
+                  selectedNodeId={inspectorEnabled ? selectedNodeId : null}
+                  onSelectNode={handleInspectorSelect}
+                />
+              )}
             </div>
           </div>
         </main>

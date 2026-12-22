@@ -1099,7 +1099,8 @@ const updateClientIndustry = async (req, res) => {
     }
 
     const industry = String(req.body.industry || '').trim();
-    if (!SERVICE_INDUSTRY_IDS.has(industry)) {
+    // Empty industry = user deselected — allowed, clears all sector workspaces.
+    if (industry && !SERVICE_INDUSTRY_IDS.has(industry)) {
       return res.status(400).json({
         success: false,
         message: 'Choose a valid service-sector business',
@@ -1126,7 +1127,7 @@ const updateClientIndustry = async (req, res) => {
     const store = await WebpanelStore.findOne({ userId: user._id });
     if (store) {
       store.industry = industry;
-      store.industryKind = 'service';
+      if (industry) store.industryKind = 'service';
       await store.save();
     }
 

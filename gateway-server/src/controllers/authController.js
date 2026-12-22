@@ -105,7 +105,7 @@ async function register(req, res) {
     const existing = await PlatformUser.findOne({ email });
     if (existing) {
       if (existing.emailVerified) {
-        return res.status(400).json({ success: false, message: 'User already exists' });
+        return res.status(400).json({ success: false, message: 'An account is already registered with this email address.' });
       }
       // Allow re-register of unverified accounts: refresh details + resend OTP.
       existing.name = name;

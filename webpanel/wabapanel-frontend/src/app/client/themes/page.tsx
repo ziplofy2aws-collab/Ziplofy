@@ -646,13 +646,6 @@ export default function ThemesPage() {
             )}
             Refresh
           </button>
-          <Link
-            href="/client/themes/create"
-            className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
-          >
-            <Paintbrush className="h-3.5 w-3.5" aria-hidden />
-            Create theme
-          </Link>
         </div>
       </header>
 
@@ -684,8 +677,8 @@ export default function ThemesPage() {
                     <CreateThemeLivePreview
                       className="h-full min-h-0 w-full flex-1"
                       device="desktop"
-                      storeId={activeStoreId}
-                      storeName={activeStore?.storeName}
+                      storeId={activeStoreId ?? ''}
+                      storeName={activeStore?.storeName ?? undefined}
                       storefrontOrigin={storeSubdomain?.url ?? null}
                       jsUrl={null}
                       cssUrl={null}
@@ -1183,7 +1176,7 @@ export default function ThemesPage() {
       <CustomThemePreviewModal
         theme={customPreview}
         storeId={activeStoreId}
-        storeName={activeStore?.storeName}
+        storeName={activeStore?.storeName ?? undefined}
         storefrontOrigin={storeSubdomain?.url ?? null}
         onClose={() => setCustomPreview(null)}
       />
