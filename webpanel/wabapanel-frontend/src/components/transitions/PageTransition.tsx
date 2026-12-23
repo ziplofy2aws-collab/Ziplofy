@@ -41,7 +41,7 @@ export default function PageTransition({ children, className = '', animKey }: Pr
     // Wait until the new view is painted, plus a short beat for page effects to settle.
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        window.setTimeout(() => signalPageReady(), 280);
+        window.setTimeout(() => signalPageReady(), 60);
       });
     });
   };
@@ -70,8 +70,8 @@ export default function PageTransition({ children, className = '', animKey }: Pr
     }
 
     setPhase('out');
-    const outMs = 220;
-    const inMs = 520;
+    const outMs = 80;
+    const inMs = 180;
 
     const t1 = window.setTimeout(() => {
       setRenderKey(key);
@@ -95,7 +95,7 @@ export default function PageTransition({ children, className = '', animKey }: Pr
       setPhase('idle');
       return;
     }
-    const t = window.setTimeout(() => setPhase('idle'), 520);
+    const t = window.setTimeout(() => setPhase('idle'), 200);
     return () => window.clearTimeout(t);
   }, []);
 

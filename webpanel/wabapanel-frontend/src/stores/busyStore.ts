@@ -104,7 +104,7 @@ function tryFinishNavBusy() {
   if (!state.navPending || state.count <= 0) return;
   if (!urlArrived || !pageReady) return;
 
-  const minVisible = 450;
+  const minVisible = 120;
   const wait = Math.max(0, minVisible - (Date.now() - navStartedAt));
   if (finishTimer) clearTimeout(finishTimer);
   finishTimer = setTimeout(() => {
@@ -125,7 +125,7 @@ export function signalUrlArrived() {
   if (!expectsPageTransition) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        window.setTimeout(() => signalPageReady(), 320);
+        window.setTimeout(() => signalPageReady(), 80);
       });
     });
   }
@@ -199,7 +199,7 @@ export async function withBusy<T>(label: string, work: () => Promise<T>): Promis
   try {
     return await work();
   } finally {
-    const wait = Math.max(0, 450 - (Date.now() - started));
+    const wait = Math.max(0, 120 - (Date.now() - started));
     if (wait) await new Promise((r) => window.setTimeout(r, wait));
     hideBusy();
   }
