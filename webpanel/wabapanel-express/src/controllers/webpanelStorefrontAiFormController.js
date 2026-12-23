@@ -7,6 +7,7 @@ const Contact = require('../models/Contact');
 const Tag = require('../models/Tag');
 const WebpanelStoreContactSubmission = require('../models/WebpanelStoreContactSubmission');
 const { sendAiLeadEmail } = require('../utils/aiLeadEmail.util');
+const { notifyWorkspace } = require('../utils/notify.util');
 
 const CANONICAL_FIELDS = ['name', 'email', 'phone', 'message', 'subject'];
 const MIN_FILL_MS = 1500;
@@ -171,6 +172,17 @@ const createAiFormSubmission = async (req, res) => {
       section: meta.section,
       page: meta.page,
       extra,
+    });
+
+    /* --- In-app bell notification — best-effort, never fails the request --- */
+    await notifyWorkspace(workspaceId, {
+      type: 'lead',
+      title: `New lead — ${fields.name || fields.email || fields.phone || 'website form'}`,
+      body: [fields.email, fields.phone, meta.section ? `via ${meta.section}` : '']
+        .filter(Boolean)
+        .join(' · '),
+      link: '/client/leads',
+      meta: { submission: submission._id, store: storeId },
     });
 
     /* --- Owner notification — best-effort, never fails the request --- */

@@ -179,6 +179,7 @@ app.use("/api/response-resources", require("./routes/responseResources"));
 app.use("/api/quick-replies-client", require("./routes/quickRepliesClient"));
 app.use("/api/ext", require("./routes/externalWebhooks"));
 app.use("/api/workspace-kb", require("./routes/knowledgeBase"));app.use("/api/audit-logs", require("./routes/auditLog"));app.use("/api/invoices", require("./routes/invoices"));
+app.use("/api/notifications", require("./routes/notifications"));
 
 // Landing page API (public)
 app.get('/api/landing-page', async (req, res) => {

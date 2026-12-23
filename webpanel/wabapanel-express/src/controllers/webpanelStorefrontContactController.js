@@ -3,6 +3,7 @@ const WebpanelStore = require('../models/WebpanelStore');
 const WebpanelStoreContactSubmission = require('../models/WebpanelStoreContactSubmission');
 const { resolveStoreInformaticThemeRuntime } = require('../utils/webpanelInformaticThemeRuntime.util');
 const { sendInformaticThemeContactEmail } = require('../utils/informaticThemeEmail.util');
+const { notifyStoreLead } = require('../utils/notify.util');
 
 function trimSubmission(body) {
   return {
@@ -53,6 +54,14 @@ const createStorefrontContactSubmission = async (req, res) => {
       message,
       status: 'pending',
       emailSent: false,
+    });
+
+    /* In-app bell notification — best-effort, never fails the submission. */
+    await notifyStoreLead(store, {
+      title: `New lead — ${name}`,
+      body: [email, phone, 'contact form'].filter(Boolean).join(' · '),
+      link: '/client/leads',
+      meta: { submission: submission._id, store: storeId },
     });
 
     let emailResult = { sent: false, reason: 'No theme config' };

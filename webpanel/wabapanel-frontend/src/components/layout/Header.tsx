@@ -47,11 +47,12 @@ function roleDisplay(role?: string | null) {
 
 interface Notification {
   _id: string;
-  action: string;
-  resource: string;
-  details: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string;
+  read: boolean;
   createdAt: string;
-  user?: { name: string };
 }
 
 type HeaderProps = {
@@ -84,6 +85,7 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
   const [clearing, setClearing] = useState(false);
   const [showNotif, setShowNotif] = useState(false);
   const [notifs, setNotifs] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [notifLoading, setNotifLoading] = useState(false);
   const [showCreateStore, setShowCreateStore] = useState(false);
   const [storeName, setStoreName] = useState("");
@@ -135,15 +137,39 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const loadNotifs = async () => {
-    setNotifLoading(true);
+  const loadNotifs = async (silent = false) => {
+    if (!silent) setNotifLoading(true);
     try {
-      const r = await api.get("/audit-logs", { params: { limit: 20 } });
-      setNotifs(r.data.data || []);
+      const r = await api.get("/notifications", { params: { limit: 20 } });
+      setNotifs(r.data.data?.items || []);
+      setUnreadCount(r.data.data?.unreadCount || 0);
     } catch {
-      setNotifs([]);
+      if (!silent) setNotifs([]);
     }
-    setNotifLoading(false);
+    if (!silent) setNotifLoading(false);
+  };
+
+  useEffect(() => {
+    void loadNotifs(true);
+    const t = window.setInterval(() => void loadNotifs(true), 30000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openNotif = async (n: Notification) => {
+    if (!n.read) {
+      setNotifs(prev => prev.map(x => (x._id === n._id ? { ...x, read: true } : x)));
+      setUnreadCount(c => Math.max(0, c - 1));
+      api.post(`/notifications/${n._id}/read`).catch(() => {});
+    }
+    setShowNotif(false);
+    if (n.link) window.location.assign(n.link);
+  };
+
+  const markAllRead = async () => {
+    setNotifs(prev => prev.map(x => ({ ...x, read: true })));
+    setUnreadCount(0);
+    api.post('/notifications/read-all').catch(() => {});
   };
 
   const handleClearCache = async () => {
@@ -468,46 +494,64 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                 aria-label="Notifications"
               >
                 <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                {notifs.length > 0 && (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
                 )}
               </button>
               {showNotif && (
                 <div className={`${adminHeaderDropdownClass} flex max-h-96 w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden p-0 animate-[orbitly-pop_140ms_ease-out]`}>
                   <div className="flex items-center justify-between border-b border-[#e8efe9]/80 px-3 py-2.5">
                     <h4 className="text-sm font-semibold text-[#101828]">Notifications</h4>
-                    <button
-                      type="button"
-                      onClick={() => setShowNotif(false)}
-                      className="rounded-lg p-1 text-[#8a8a8a] transition-colors hover:bg-[#f4faf5]"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllRead}
+                          className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#8a8a8a] transition-colors hover:bg-[#f4faf5] hover:text-[#303030]"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowNotif(false)}
+                        className="rounded-lg p-1 text-[#8a8a8a] transition-colors hover:bg-[#f4faf5]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                   <div className="flex-1 overflow-y-auto">
                     {notifLoading ? (
                       <div className="p-6 text-center text-sm text-[#8a8a8a]">Loading...</div>
                     ) : notifs.length === 0 ? (
-                      <div className="p-6 text-center text-sm text-[#8a8a8a]">No recent activity</div>
+                      <div className="p-6 text-center text-sm text-[#8a8a8a]">No notifications yet</div>
                     ) : (
                       notifs.map((n) => (
-                        <div
+                        <button
                           key={n._id}
-                          className="border-b border-[#ebebeb]/80 px-3 py-2.5 hover:bg-[#f4faf5]/80"
+                          type="button"
+                          onClick={() => openNotif(n)}
+                          className={`block w-full border-b border-[#ebebeb]/80 px-3 py-2.5 text-left transition-colors hover:bg-[#f4faf5]/80 ${n.link ? 'cursor-pointer' : 'cursor-default'}`}
                         >
-                          <p className="text-sm text-[#303030]">
-                            <span className="font-medium">{n.user?.name || "System"}</span> {n.action}{" "}
-                            {n.resource && <span className="text-[#8a8a8a]">({n.resource})</span>}
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#8a8a8a]">
-                            {new Date(n.createdAt).toLocaleString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </p>
-                        </div>
+                          <div className="flex items-start gap-2">
+                            {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#00896F]" />}
+                            <div className="min-w-0 flex-1">
+                              <p className={`text-sm ${n.read ? 'text-[#6b7280]' : 'font-medium text-[#303030]'}`}>{n.title}</p>
+                              {n.body ? <p className="mt-0.5 truncate text-xs text-[#8a8a8a]">{n.body}</p> : null}
+                              <p className="mt-0.5 text-xs text-[#8a8a8a]">
+                                {new Date(n.createdAt).toLocaleString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </p>
+                            </div>
+                          </div>
+                        </button>
                       ))
                     )}
                   </div>
@@ -671,42 +715,60 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
             className="relative rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-200"
           >
             <Bell className="h-5 w-5" />
-            {notifs.length > 0 && (
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />
+            {unreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-gray-800">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
             )}
           </button>
           {showNotif && (
             <div className="absolute right-0 top-full z-50 mt-2 flex max-h-96 w-80 flex-col overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700">
               <div className="flex items-center justify-between border-b border-gray-100 p-3 dark:border-gray-700">
                 <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Notifications</h4>
-                <button type="button" onClick={() => setShowNotif(false)}>
-                  <X className="h-4 w-4 text-gray-400" />
-                </button>
+                <div className="flex items-center gap-1">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="rounded-lg px-2 py-1 text-[11px] font-medium text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setShowNotif(false)}>
+                    <X className="h-4 w-4 text-gray-400" />
+                  </button>
+                </div>
               </div>
               <div className="flex-1 overflow-y-auto">
                 {notifLoading ? (
                   <div className="p-6 text-center text-sm text-gray-400">Loading...</div>
                 ) : notifs.length === 0 ? (
-                  <div className="p-6 text-center text-sm text-gray-400">No recent activity</div>
+                  <div className="p-6 text-center text-sm text-gray-400">No notifications yet</div>
                 ) : (
                   notifs.map((n) => (
-                    <div
+                    <button
                       key={n._id}
-                      className="border-b border-gray-50 px-3 py-2 hover:bg-gray-50 dark:border-gray-700/50 dark:hover:bg-gray-700/50"
+                      type="button"
+                      onClick={() => openNotif(n)}
+                      className={`block w-full border-b border-gray-50 px-3 py-2 text-left transition-colors hover:bg-gray-50 dark:border-gray-700/50 dark:hover:bg-gray-700/50 ${n.link ? 'cursor-pointer' : 'cursor-default'}`}
                     >
-                      <p className="text-sm text-gray-700 dark:text-gray-200">
-                        <span className="font-medium">{n.user?.name || "System"}</span> {n.action}{" "}
-                        {n.resource && <span className="text-gray-500">({n.resource})</span>}
-                      </p>
-                      <p className="mt-0.5 text-xs text-gray-400">
-                        {new Date(n.createdAt).toLocaleString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                    </div>
+                      <div className="flex items-start gap-2">
+                        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#00896F]" />}
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-sm ${n.read ? 'text-gray-500 dark:text-gray-400' : 'font-medium text-gray-700 dark:text-gray-200'}`}>{n.title}</p>
+                          {n.body ? <p className="mt-0.5 truncate text-xs text-gray-400">{n.body}</p> : null}
+                          <p className="mt-0.5 text-xs text-gray-400">
+                            {new Date(n.createdAt).toLocaleString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
                   ))
                 )}
               </div>

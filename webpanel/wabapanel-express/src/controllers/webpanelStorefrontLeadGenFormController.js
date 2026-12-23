@@ -4,6 +4,7 @@ const Workspace = require('../models/Workspace');
 const Form = require('../models/Form');
 const Contact = require('../models/Contact');
 const Tag = require('../models/Tag');
+const { notifyWorkspace } = require('../utils/notify.util');
 
 async function resolveStoreAndForm(storeId, formId) {
   if (!mongoose.Types.ObjectId.isValid(storeId)) {
@@ -98,6 +99,17 @@ const submitStorefrontLeadGenForm = async (req, res) => {
     formDoc.submissions.push({ data: submissionData, submittedAt: new Date() });
     formDoc.submissionCount += 1;
     await formDoc.save();
+
+    /* In-app bell notification — best-effort, never fails the submission. */
+    await notifyWorkspace(formDoc.workspace, {
+      type: 'lead',
+      title: `New lead — ${submissionData.name || formDoc.name || 'form submission'}`,
+      body: [submissionData.email, submissionData.phone, formDoc.name ? `via ${formDoc.name}` : '']
+        .filter(Boolean)
+        .join(' · '),
+      link: '/client/leads',
+      meta: { form: formDoc._id, store: storeId },
+    });
 
     if (formDoc.autoCreateContact && submissionData.phone) {
       const contact = await Contact.findOneAndUpdate(
