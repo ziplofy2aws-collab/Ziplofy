@@ -8,7 +8,7 @@ const SUGGESTED_IDS = [
   '/client/templates',
   '/client/orders',
   '/client/settings',
-  '/client/billing',
+  '/client/subscriptions',
 ];
 
 function scoreItem(item: ClientNavSearchItem, query: string): number {

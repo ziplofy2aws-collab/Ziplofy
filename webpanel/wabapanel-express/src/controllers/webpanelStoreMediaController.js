@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const axios = require('axios');
 const sharp = require('sharp');
 const WebpanelStore = require('../models/WebpanelStore');
 const WebpanelStoreMedia = require('../models/WebpanelStoreMedia');
@@ -124,6 +125,26 @@ const serveStoreMediaFile = async (req, res) => {
   }
 };
 
+/**
+ * True when `source` is a catalog informatic-theme file URL hosted on the
+ * configured Codiic catalog API. Those hosts send no ACAO header, so the
+ * browser can't fetch them for canvas editing — proxy them same-origin here.
+ */
+function informaticThemeFileUrl(source) {
+  try {
+    const apiBase = process.env.CODIIC_API_URL || process.env.CODIIC_SERVER_URL || '';
+    const catalogHost = apiBase ? new URL(apiBase).hostname.toLowerCase() : '';
+    const u = new URL(String(source));
+    const path = decodeURIComponent(u.pathname);
+    if (!catalogHost || u.hostname.toLowerCase() !== catalogHost) return null;
+    if (!/^\/api\/informatic-themes\/file\/[^/]+\//.test(path)) return null;
+    if (path.includes('..')) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 /** GET /api/stores/:storeId/media/editor-proxy?url=... — same-origin blob for canvas export */
 const proxyStoreMediaForEditor = async (req, res) => {
   try {
@@ -133,6 +154,18 @@ const proxyStoreMediaForEditor = async (req, res) => {
 
     const mediaKey = await resolveStoreMediaKey(storeId, source);
     if (!mediaKey) {
+      const themeFileUrl = informaticThemeFileUrl(source);
+      if (themeFileUrl) {
+        const upstream = await axios.get(themeFileUrl, {
+          responseType: 'arraybuffer',
+          timeout: 20000,
+          maxContentLength: 25 * 1024 * 1024,
+        });
+        const type = String(upstream.headers['content-type'] || '');
+        res.setHeader('Content-Type', type.startsWith('image/') ? type : 'image/png');
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        return res.send(Buffer.from(upstream.data));
+      }
       return res.status(400).json({
         success: false,
         message: 'Invalid or unauthorized media URL for this store',

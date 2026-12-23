@@ -35,6 +35,8 @@ const { getStorefrontClinic } = require('../controllers/webpanelStorefrontClinic
 const {
   getStorefrontThemeSite,
   getStorefrontThemeSiteFile,
+  getStorefrontThemeEditorPreview,
+  getStorefrontThemeEditorPreviewFile,
 } = require('../controllers/webpanelStorefrontThemeSiteController');
 const {
   listStorefrontTravelPackages,
@@ -61,6 +63,8 @@ router.get('/:storeId/theme-site/:themeId', getStorefrontThemeSite);
 router.get('/:storeId/theme-site/:themeId/*path', getStorefrontThemeSiteFile);
 router.get('/:storeId/theme-site', getStorefrontThemeSite);
 router.get('/:storeId/theme-site/*path', getStorefrontThemeSiteFile);
+router.get('/:storeId/theme-editor-preview/:themeId', getStorefrontThemeEditorPreview);
+router.get('/:storeId/theme-editor-preview/:themeId/*path', getStorefrontThemeEditorPreviewFile);
 router.get('/:storeId/blogs', listStorefrontBlogs);
 router.get('/:storeId/blog-posts', listStorefrontBlogPosts);
 router.get('/:storeId/blog-posts/by-slug/:slug', getStorefrontBlogPostBySlug);

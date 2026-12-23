@@ -1,7 +1,8 @@
 // One-time seed of the two subscription plans (Starter / Pro) with their
 // feature gates, usage limits and monthly+yearly pricing. Runs once at server
-// startup (tracked in SystemSettings.migrations.planSeedV1) — afterwards the
+// startup (tracked in SystemSettings.migrations.planSeedV2) — afterwards the
 // admin can edit the plans freely in the admin panel and this never overwrites.
+// V2: paid plans ship with a 7-day free trial (plain trial, no card required).
 
 const STARTER_KEYS = [
   // AI Website Builder, Lead Dashboard, CRM, Normal Chatbots, WhatsApp Integration
@@ -52,7 +53,7 @@ const seedSubscriptionPlans = async () => {
   }
 
   const settings = await SystemSettings.findOne();
-  if (settings?.migrations?.planSeedV1) return;
+  if (settings?.migrations?.planSeedV2) return;
 
   const specs = [
     {
@@ -64,6 +65,7 @@ const seedSubscriptionPlans = async () => {
       currency: 'INR',
       interval: 'monthly',
       isPopular: false,
+      trialDays: 7,
       featureKeys: STARTER_KEYS,
       limits: {
         ...UNLIMITED,
@@ -87,6 +89,7 @@ const seedSubscriptionPlans = async () => {
       currency: 'INR',
       interval: 'monthly',
       isPopular: true,
+      trialDays: 7,
       featureKeys: [...FEATURE_KEYS], // every catalog feature
       limits: { ...UNLIMITED },
       featureList: [
@@ -121,7 +124,7 @@ const seedSubscriptionPlans = async () => {
   }
 
   if (settings) {
-    settings.migrations = { ...(settings.migrations || {}), planSeedV1: true };
+    settings.migrations = { ...(settings.migrations || {}), planSeedV2: true };
     settings.markModified('migrations');
     await settings.save();
   }
