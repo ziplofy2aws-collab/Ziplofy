@@ -1001,6 +1001,24 @@ export function AiLandingPageBuilder() {
   const [guidesPanelOpen, setGuidesPanelOpen] = useState(false);
   const [draggingEl, setDraggingEl] = useState(false);
   const [ariaOpen, setAriaOpen] = useState(true);
+  const [ariaWidth, setAriaWidth] = useState(360);
+  const [ariaResizing, setAriaResizing] = useState(false);
+  const startAriaResize = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = ariaWidth;
+    setAriaResizing(true);
+    const move = (ev: MouseEvent) => {
+      setAriaWidth(Math.min(680, Math.max(280, startW + (startX - ev.clientX))));
+    };
+    const up = () => {
+      setAriaResizing(false);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }, [ariaWidth]);
   const [addSectionAt, setAddSectionAt] = useState<number | null>(null);
   const [waEditor, setWaEditor] = useState<
     { mode: 'add'; at: number } | { mode: 'edit'; idx: number } | { mode: 'element' } | null
@@ -2956,7 +2974,20 @@ export function AiLandingPageBuilder() {
 
           {/* ======= right Aria-style panel ======= */}
           {ariaOpen && !livePreview ? (
-            <aside className="flex w-[360px] shrink-0 flex-col border-l border-slate-200 bg-white">
+            <aside
+              className={`relative flex shrink-0 flex-col border-l border-slate-200 bg-white ${ariaResizing ? 'select-none' : ''}`}
+              style={{ width: ariaWidth }}
+            >
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize AI panel"
+                title="Drag to resize"
+                onMouseDown={startAriaResize}
+                onDoubleClick={() => setAriaWidth(360)}
+                className={`absolute -left-[3px] top-0 z-30 h-full w-[6px] cursor-col-resize transition-colors ${ariaResizing ? 'bg-[#00896F]/50' : 'bg-transparent hover:bg-[#00896F]/40'}`}
+              />
+              {ariaResizing ? <div className="fixed inset-0 z-[29] cursor-col-resize" /> : null}
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                 <p className="text-[14px] font-semibold text-slate-900">Codiic AI</p>
                 <div className="flex items-center gap-0.5">
