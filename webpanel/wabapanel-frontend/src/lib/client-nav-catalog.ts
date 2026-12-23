@@ -83,7 +83,6 @@ export const ADMIN_FEATURE_MAP: Record<string, string> = {
   '/client/bulk-calls': 'aiCalling',
   '/client/knowledge-base': 'knowledgeBase',
   '/client/ctwa-ads': 'ctwaAds',
-  '/client/api-docs': 'apiAccess',
 };
 
 export const MODULE_KEY_MAP: Record<string, string> = {
@@ -106,7 +105,6 @@ export const MODULE_KEY_MAP: Record<string, string> = {
   'Subscription & Plans': 'billing',
   'Media Library': 'media',
   'CTWA Ads': 'campaigns',
-  'API & Developers': 'developer',
 };
 
 export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
@@ -245,7 +243,6 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
     keywords: ['billing', 'payment', 'plan'],
     children: [
       { label: 'Subscription Plans', href: '/client/subscriptions', keywords: ['upgrade', 'pricing'] },
-      { label: 'Billing & Wallet', href: '/client/billing', keywords: ['wallet', 'balance', 'recharge'] },
       { label: 'Transactions', href: '/client/transactions', keywords: ['payments', 'history'] },
       { label: 'Invoices', href: '/client/invoices', keywords: ['invoice', 'receipt'] },
     ],
@@ -258,7 +255,6 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
   { label: 'Domains', href: '/client/settings/domains', keywords: ['custom domain', 'website domain', 'online store'] },
   { label: 'Integrations', href: '/client/integrations', keywords: ['connect', 'apps'] },
   { label: 'Instagram Auto DM', href: '/client/instagram-auto-dm', keywords: ['ig dm', 'auto dm'] },
-  { label: 'API & Developers', href: '/client/api-docs', keywords: ['api', 'webhook', 'developer'] },
   { label: 'Support', href: '/client/support', keywords: ['help', 'ticket', 'contact us'] },
   { label: 'User Guide', href: '/client/user-guide', keywords: ['docs', 'tutorial', 'how to'] },
   // Extra pages reachable in app but not top-level sidebar links
@@ -267,7 +263,6 @@ export const CLIENT_NAV_SECTIONS: ClientNavSection[] = [
   { label: 'Drip Campaigns', href: '/client/drips', keywords: ['drip', 'nurture'] },
   { label: 'Predefined Actions', href: '/client/predefined-actions', keywords: ['actions', 'macros'] },
   { label: 'Response Resources', href: '/client/response-resources', keywords: ['resources', 'assets'] },
-  { label: 'Wallet', href: '/client/billing', keywords: ['balance', 'credits'] },
   { label: 'Toolset', href: '/client/toolset', keywords: ['tools', 'utilities'] },
 ];
 

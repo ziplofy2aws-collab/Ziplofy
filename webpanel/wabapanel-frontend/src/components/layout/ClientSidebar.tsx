@@ -9,7 +9,7 @@ import {
   Package, Share2, FormInput, Link2, Phone, UserPlus, CreditCard,
   Receipt, Settings, Kanban, CalendarCheck,
   Menu, X, LogOut, Database, FileDown, MessageCircle, ImageIcon, Wrench, BookOpen,
-  Megaphone, Wallet, Palette, Brain, Plug, Sparkles, PiggyBank, Shield,
+  Megaphone, Palette, Brain, Plug, Sparkles, PiggyBank, Shield,
   Puzzle, LifeBuoy, QrCode, History, PhoneCall,   Paintbrush, Store, List, Scale, Stethoscope, ClipboardList, Pill, GraduationCap, LayoutGrid,
   Building2, Briefcase, Hotel, Scissors, Plane, Globe,
 } from 'lucide-react';
@@ -322,14 +322,12 @@ const navItems: NavItem[] = [
     group: 'system',
     children: [
       { label: 'Subscription Plans', href: '/client/subscriptions', icon: <Sparkles className="w-4 h-4" /> },
-      { label: 'Billing & Wallet', href: '/client/billing', icon: <Wallet className="w-4 h-4" /> },
       { label: 'Transactions', href: '/client/transactions', icon: <Receipt className="w-4 h-4" /> },
       { label: 'Invoices', href: '/client/invoices', icon: <FileText className="w-4 h-4" /> },
     ],
   },
   { label: 'CTWA Ads', icon: <Megaphone className="w-5 h-5" />, href: '/client/ctwa-ads', group: 'growth', comingSoon: true },
   { label: 'Instagram Auto DM', icon: <FaInstagram className="w-5 h-5 text-pink-600" />, href: '/client/instagram-auto-dm', group: 'growth' },
-  { label: 'API & Developers', icon: <Plug className="w-5 h-5" />, href: '/client/api-docs', group: 'resources' },
   { label: 'Choose your business', icon: <Briefcase className="w-5 h-5" />, href: '/client/choose-business', group: 'resources' },
 
   { label: 'Support', icon: <LifeBuoy className="w-5 h-5" />, href: '/client/support', group: 'resources' },
@@ -452,7 +450,6 @@ const ADMIN_FEATURE_MAP: Record<string, string> = {
   '/client/bulk-calls': 'aiCalling',
   '/client/knowledge-base': 'knowledgeBase',
   '/client/ctwa-ads': 'ctwaAds',
-  '/client/api-docs': 'apiAccess',
 };
 
 // Gateway onboarding module id for each sidebar section. Sections not listed stay visible.
@@ -481,7 +478,6 @@ const SECTION_MODULE: Record<string, string> = {
   'Subscription & Plans': 'billing',
   'CTWA Ads': 'ctwaAds',
   'Instagram Auto DM': 'igAutoDm',
-  'API & Developers': 'apiAccess',
 };
 
 // Section label -> permission module key (granular agent permissions)
@@ -513,7 +509,6 @@ export const MODULE_KEY_MAP: Record<string, string> = {
   'Media Library': 'media',
   'CTWA Ads': 'campaigns',
   'Integrations': 'settings',
-  'API & Developers': 'developer',
 };
 
 // Permission tree for the agent Permissions modal: each grantable section with
