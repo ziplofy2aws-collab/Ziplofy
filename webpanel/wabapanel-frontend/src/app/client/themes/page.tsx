@@ -179,6 +179,36 @@ type CurrentTheme = {
 const HERO_PREVIEW_WIDTH = 1280;
 const HERO_PREVIEW_HEIGHT = 800;
 
+/** AI blueprint rendered as a miniature site screenshot inside a theme card. */
+function ScaledBlueprintThumb({ blueprint }: { blueprint: AiThemeBlueprint }) {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.25);
+
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(w / HERO_PREVIEW_WIDTH);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={shellRef} className="pointer-events-none absolute inset-0 select-none overflow-hidden bg-white">
+      <div
+        className="origin-top-left"
+        style={{ width: HERO_PREVIEW_WIDTH, transform: `scale(${scale})` }}
+      >
+        <BlueprintPreview blueprint={blueprint} mobile={false} />
+      </div>
+    </div>
+  );
+}
+
 /** Live site rendered inside the hero card — scaled down like a screenshot. */
 function ScaledIframePreview({ src, title }: { src: string; title: string }) {
   const shellRef = useRef<HTMLDivElement>(null);
@@ -943,6 +973,11 @@ export default function ThemesPage() {
                   const isDeleting = deletingCustomId === theme._id;
                   const isApplying = applyingCustomId === theme._id;
                   const isSelected = selectedIds.has(theme._id);
+                  const cfg = theme.themeConfig as
+                    | { aiBlueprint?: unknown; isAiDraft?: unknown }
+                    | undefined;
+                  const isDraft =
+                    cfg?.isAiDraft === true || /\(draft\)\s*$/i.test(theme.themeName || '');
 
                   return (
                     <article
@@ -953,7 +988,7 @@ export default function ThemesPage() {
                           : 'border-admin-border'
                       }`}
                     >
-                      <div className="relative flex h-36 items-center justify-center bg-gradient-to-br from-neutral-50 to-neutral-100">
+                      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-neutral-50 to-neutral-100">
                         {selectMode ? (
                           <label className="absolute left-3 top-3 z-10 flex cursor-pointer items-center rounded-md bg-white/90 p-1 shadow-sm">
                             <input
@@ -964,7 +999,25 @@ export default function ThemesPage() {
                             />
                           </label>
                         ) : null}
-                        <LayoutTemplate className="h-10 w-10 text-neutral-300" aria-hidden />
+                        {isDraft ? (
+                          <span
+                            className="absolute right-3 top-3 z-10 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                            style={{
+                              borderColor: 'var(--dt-line, #e2e8f0)',
+                              background: 'var(--dt-selected, #fef3c7)',
+                              color: 'var(--dt-accent-ink, #92400e)',
+                            }}
+                          >
+                            Draft
+                          </span>
+                        ) : null}
+                        {cfg?.aiBlueprint ? (
+                          <ScaledBlueprintThumb blueprint={cfg.aiBlueprint as AiThemeBlueprint} />
+                        ) : (
+                          <div className="flex h-full items-center justify-center">
+                            <LayoutTemplate className="h-10 w-10 text-neutral-300" aria-hidden />
+                          </div>
+                        )}
                       </div>
                       <div className="flex flex-1 flex-col gap-3 p-4">
                         <div className="min-w-0">
@@ -972,8 +1025,18 @@ export default function ThemesPage() {
                             <h2 className="truncate text-[14px] font-semibold text-admin-text">
                               {theme.themeName}
                             </h2>
-                            {(theme.themeConfig as { aiBlueprint?: unknown } | undefined)
-                              ?.aiBlueprint ? (
+                            {isDraft ? (
+                              <span
+                                className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                style={{
+                                  background: 'var(--dt-selected, #fef3c7)',
+                                  color: 'var(--dt-accent-ink, #92400e)',
+                                }}
+                              >
+                                Draft
+                              </span>
+                            ) : null}
+                            {cfg?.aiBlueprint ? (
                               <span className="shrink-0 rounded-full bg-[#00896F]/10 px-2 py-0.5 text-[11px] font-semibold text-[#00896F]">
                                 AI
                               </span>
@@ -1022,7 +1085,7 @@ export default function ThemesPage() {
                           </button>
                           <Link
                             href={
-                              (theme.themeConfig as { aiBlueprint?: unknown } | undefined)?.aiBlueprint
+                              cfg?.aiBlueprint
                                 ? `/client/ai-landing-page?theme=${theme._id}`
                                 : `/client/themes/create?id=${theme._id}`
                             }
