@@ -15,6 +15,7 @@ import {
 import type { Message, Pipeline, Deal } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { adminContentColumnClass, dashboardCardShell } from '@/components/layout/dashboard-ui';
+import { StageFlow, InsightStats, InsightRank } from '@/components/analytics/CrmInsights';
 
 const primaryBtn =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-admin-text px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1a1a1a] disabled:cursor-not-allowed disabled:opacity-50';
@@ -165,6 +166,7 @@ export default function CallCenterPage() {
   const [edFu, setEdFu] = useState('');
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'leads' | 'closed' | 'calls'>('leads');
+  const [showInsights, setShowInsights] = useState(true);
   const [leads, setLeads] = useState<LeadRow[]>([]);
   const [leadsLoading, setLeadsLoading] = useState(true);
   const [leadPage, setLeadPage] = useState(1);
@@ -331,6 +333,7 @@ export default function CallCenterPage() {
       }
     } catch { /* noop */ }
     const sp = new URLSearchParams(window.location.search);
+    const view = sp.get('tab'); if (view === 'closed' || view === 'leads') setTab(view);
     const st = sp.get('stage'); if (st) setLeadStage(st);
     const tg = sp.get('tag'); if (tg) setLeadTag(tg);
     const fr = sp.get('from'); if (fr) setLeadFrom(fr);
@@ -874,7 +877,7 @@ export default function CallCenterPage() {
     { label: "Today's Messages", value: leadStats.today, icon: <MessageCircle className="w-5 h-5" />, cls: 'text-indigo-600 bg-indigo-50' },
     { label: 'Pending Reminders', value: leadStats.pendingReminders, icon: <CalendarClock className="w-5 h-5" />, cls: 'text-amber-600 bg-amber-50' },
     { label: 'Overdue Reminders', value: leadStats.overdueReminders, icon: <XCircle className="w-5 h-5" />, cls: 'text-red-600 bg-red-50' },
-    { label: 'Order Value', value: `₹${(leadStats.salesValue || 0).toLocaleString('en-IN')}`, icon: <IndianRupee className="w-5 h-5" />, cls: 'text-emerald-600 bg-emerald-50' },
+    { label: 'Order Value', value: new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',notation:'compact',maximumFractionDigits:1}).format(leadStats.salesValue || 0), detail: new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(leadStats.salesValue || 0), icon: <IndianRupee className="w-5 h-5" />, cls: 'text-emerald-600 bg-emerald-50' },
     { label: 'Items Ordered', value: (leadStats.salesItems || 0).toLocaleString('en-IN'), icon: <CheckCircle2 className="w-5 h-5" />, cls: 'text-purple-600 bg-purple-50' },
   ] : [];
 
@@ -1029,12 +1032,12 @@ export default function CallCenterPage() {
   };
 
   return (
-    <div className={`${adminContentColumnClass} space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={`${adminContentColumnClass} ci-scope ci-report`}>
+      <div className="ci-heading">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <PhoneCall className="h-5 w-5 shrink-0 text-admin-text-secondary" aria-hidden />
-            <h1 className="text-[20px] font-semibold tracking-tight text-admin-text">Lead Report</h1>
+            <h1>Lead Report</h1>
           </div>
           <p className="mt-1 text-[13px] text-admin-text-secondary">
             All calls in one sheet — track, listen, disposition &amp; follow up
@@ -1049,45 +1052,26 @@ export default function CallCenterPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {(tab !== 'calls' ? leadStatCards : statCards).map(c => (
-          <button key={c.label} onClick={() => tab !== 'calls' ? leadStatClick(c.label) : statClick(c.label)} className={`${dashboardCardShell} flex items-center gap-3 text-left`}>
-            <div className={`p-2 rounded-lg ${c.cls}`}>{c.icon}</div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-admin-text truncate">{c.value}</div>
-              <div className="text-xs text-admin-text-secondary truncate">{c.label}</div>
-            </div>
-          </button>
-        ))}
-      </div>
+      <InsightStats columns={6} items={(tab !== 'calls' ? leadStatCards : statCards).map(c=>({...c,onClick:()=>tab !== 'calls' ? leadStatClick(c.label) : statClick(c.label)}))}/>
+      {(tab !== 'calls' ? !!leadStats?.stageBreakdown?.length : !!stats) && <section className="ci-panel ci-report-insights">
+        <div className="ci-panel-head"><div><h2>{tab==='calls'?'Call outcomes':'Pipeline distribution'}</h2><p>{tab==='calls'?'Completed and unsuccessful calls':'Select a stage to filter the report'}</p></div><button type="button" className="ci-button" aria-expanded={showInsights} onClick={()=>setShowInsights(v=>!v)}>{showInsights?'Hide chart':'Show chart'}</button></div>
+        {showInsights && (tab==='calls' && stats ? <InsightRank rows={[{id:'completed',name:'Completed',count:stats.completed},{id:'failed',name:'Failed / rejected',count:stats.failed}]}/> : <StageFlow rows={(leadStats?.stageBreakdown || []).map(st=>({id:st._id,name:st.name,count:st.count}))} label="Stage entries" selected={leadStage || undefined} onSelect={id=>setLeadStage(x=>x===id?'':id)}/>)}
+        {tab!=='calls' && <div className="ci-report-flow-foot">{leadStage && <button className="ci-button" onClick={()=>setLeadStage('')}>Clear stage filter</button>}<button className="ci-button" onClick={()=>router.push('/client/stages')}>Manage stages</button></div>}
+      </section>}
 
-      {tab !== 'calls' && (leadStats?.stageBreakdown?.length || 0) > 0 && (
-        <div className={`${dashboardCardShell} flex flex-wrap items-center gap-2`}>
-          <span className="text-xs font-medium text-admin-text-secondary inline-flex items-center gap-1"><Milestone className="w-3.5 h-3.5" /> Stages:</span>
-          {(leadStats?.stageBreakdown || []).map(s => (
-            <button key={s._id} onClick={() => setLeadStage(x => x === s._id ? '' : s._id)}
-              className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-all ${leadStage === s._id ? 'ring-2 ring-offset-1' : 'hover:shadow-sm'}`}
-              style={{ backgroundColor: (s.color || '#8B5CF6') + '18', color: s.color || '#8B5CF6', borderColor: (s.color || '#8B5CF6') + '55' }}>
-              {s.name} · {s.count}
-            </button>
-          ))}
-          <button onClick={() => router.push('/client/stages')} className="text-xs text-admin-text-subdued hover:text-admin-text underline ml-auto">Manage stages</button>
-        </div>
-      )}
-
-      <div className="flex gap-2 flex-wrap">
-        <button onClick={() => setTab('leads')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'leads' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
+      <div className="ci-report-tabs">
+        <button aria-pressed={tab==='leads'} onClick={() => setTab('leads')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'leads' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
           <span className="inline-flex items-center gap-1.5"><Users className="w-4 h-4" /> Leads Sheet{tab === 'leads' ? ` (${leadTotal})` : ''}</span>
         </button>
-        <button onClick={() => setTab('closed')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'closed' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
+        <button aria-pressed={tab==='closed'} onClick={() => setTab('closed')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'closed' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
           <span className="inline-flex items-center gap-1.5"><CheckSquare className="w-4 h-4" /> Closed Leads{tab === 'closed' ? ` (${leadTotal})` : ''}</span>
         </button>
-        <button onClick={() => setTab('calls')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'calls' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
+        <button aria-pressed={tab==='calls'} onClick={() => setTab('calls')} className={`px-4 py-2 text-sm rounded-lg font-medium ${tab === 'calls' ? 'bg-admin-text text-white' : 'bg-white border border-admin-border text-admin-text-secondary hover:bg-[#f6f6f7]'}`}>
           <span className="inline-flex items-center gap-1.5"><Phone className="w-4 h-4" /> Call Log ({total})</span>
         </button>
       </div>
 
-      <div className={`${dashboardCardShell} flex flex-wrap items-center gap-2`}>
+      <div className={`${dashboardCardShell} ci-report-filters flex flex-wrap items-center gap-2`}>
         <div className="relative flex-1 min-w-[180px]">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-admin-text-subdued" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name / phone"
@@ -1238,7 +1222,7 @@ export default function CallCenterPage() {
       )}
 
       {tab !== 'calls' && (
-      <div className={`${dashboardCardShell} overflow-x-auto !p-0`}>
+      <div className={`${dashboardCardShell} ci-report-table overflow-x-auto !p-0`}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-admin-text-secondary border-b bg-[#f6f6f7]">
@@ -1322,7 +1306,7 @@ export default function CallCenterPage() {
       )}
 
       {tab === 'calls' && (
-      <div className={`${dashboardCardShell} overflow-x-auto !p-0`}>
+      <div className={`${dashboardCardShell} ci-report-table overflow-x-auto !p-0`}>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-admin-text-secondary border-b bg-[#f6f6f7]">

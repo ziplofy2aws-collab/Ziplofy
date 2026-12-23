@@ -49,7 +49,7 @@ export function ShopifyStatCard({
           )}
         </div>
         <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tint.icon} [&>svg]:h-4 [&>svg]:w-4`}
+          className={`dashboard-stat-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tint.icon} [&>svg]:h-4 [&>svg]:w-4`}
         >
           {icon}
         </div>
@@ -121,7 +121,7 @@ export function ShopifySection({
       <div className="flex items-center gap-2.5 px-0.5">
         {icon && (
           <div
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tint.bar} shadow-sm [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-white`}
+            className={`dashboard-section-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tint.bar} shadow-sm [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-white`}
           >
             {icon}
           </div>

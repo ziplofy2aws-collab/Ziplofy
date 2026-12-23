@@ -1,20 +1,20 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, GripHorizontal, Pencil, Kanban } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Plus, Trash2, Pencil, Workflow, Search, Columns3, List, ChevronDown, RefreshCw, UserRound, X, FolderPlus, ArrowDownUp, ListFilter } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { pipelineApi } from '@/lib/api';
 import type { Pipeline, Deal } from '@/types';
 import toast from 'react-hot-toast';
+import PipelineOverview from './PipelineOverview';
+import { dealValue, money, STAGE_COLORS, dealCreatedInWeek } from './pipeline-analytics';
+import { avatarInitials } from '../chat/inbox-avatar';
+import './pipeline.css';
 
-const primaryBtn =
-  'inline-flex items-center gap-1.5 rounded-lg bg-admin-text px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1a1a1a] disabled:opacity-50';
-const secondaryBtn =
-  'inline-flex items-center gap-1.5 rounded-lg border border-admin-border bg-white px-3 py-1.5 text-[13px] font-medium text-admin-text transition-colors hover:bg-[#f6f6f7] disabled:opacity-50';
-const dangerBtn =
-  'inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50';
-const fieldClass =
-  'w-full rounded-lg border border-admin-border bg-white px-3 py-2 text-[13px] text-admin-text focus:outline-none focus:ring-2 focus:ring-[#005bd3]/30';
+const primaryBtn = 'pl-btn pl-btn-primary';
+const secondaryBtn = 'pl-btn pl-btn-secondary';
+const dangerBtn = 'pl-btn pl-btn-danger';
+const fieldClass = 'pl-dialog-select';
 
 const dealContactName = (d: Deal) =>
   d.contactName || (typeof d.contact === 'object' && d.contact ? d.contact.name : '') || '';
@@ -26,6 +26,15 @@ export default function PipelinesPage() {
   const [selectedPipeline, setSelectedPipeline] = useState<Pipeline | null>(null);
   const [deals, setDeals] = useState<Record<string, Deal[]>>({});
   const [loading, setLoading] = useState(true);
+  const [dealsLoading, setDealsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [weekFilter, setWeekFilter] = useState<number | null>(null);
+  const [sort, setSort] = useState<'default' | 'value' | 'title'>('default');
+  const [view, setView] = useState<'board' | 'list'>('board');
+  const requestRef = useRef(0);
+  const selectedRef = useRef<string | null>(null);
   const [showPipelineModal, setShowPipelineModal] = useState(false);
   const [showDealModal, setShowDealModal] = useState(false);
   const [pipelineForm, setPipelineForm] = useState({ name: '', stages: ['Lead', 'Qualified', 'Proposal', 'Won', 'Lost'] });
@@ -38,18 +47,28 @@ export default function PipelinesPage() {
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set());
 
   const groupDeals = useCallback((pipeline: Pipeline, allDeals: Deal[]) => {
-    const grouped: Record<string, Deal[]> = {};
+    const grouped: Record<string, Deal[]> = Object.create(null);
     (pipeline.stages || []).forEach(s => { grouped[s.name] = []; });
     allDeals.forEach((d: Deal) => { if (grouped[d.stage]) grouped[d.stage].push(d); else grouped[d.stage] = [d]; });
     return grouped;
   }, []);
 
-  const loadDeals = useCallback((pipeline: Pipeline) => {
-    return pipelineApi.get(pipeline._id).then(r => {
+  const loadDeals = useCallback(async (pipeline: Pipeline) => {
+    if (selectedRef.current !== pipeline._id) return;
+    const request = ++requestRef.current;
+    setDealsLoading(true);
+    setLoadError(false);
+    try {
+      const r = await pipelineApi.get(pipeline._id);
+      if (request !== requestRef.current || selectedRef.current !== pipeline._id) return;
       const pd = r.data.data;
       const allDeals: Deal[] = Array.isArray(pd) ? pd : (pd?.deals || []);
       setDeals(groupDeals(pipeline, allDeals));
-    }).catch(() => {});
+    } catch {
+      if (request === requestRef.current) setLoadError(true);
+    } finally {
+      if (request === requestRef.current) setDealsLoading(false);
+    }
   }, [groupDeals]);
 
   useEffect(() => {
@@ -57,12 +76,17 @@ export default function PipelinesPage() {
       const pipes = r.data.data || [];
       setPipelines(pipes);
       if (pipes.length > 0) setSelectedPipeline(pipes[0]);
-    }).catch(() => {}).finally(() => setLoading(false));
+    }).catch(() => { setLoadError(true); }).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (selectedPipeline) loadDeals(selectedPipeline);
+    selectedRef.current = selectedPipeline?._id || null;
+    setDeals({});
+    setStageFilter('all');
+    setWeekFilter(null);
+    setQuery('');
     setSelectedDeals(new Set());
+    if (selectedPipeline) loadDeals(selectedPipeline);
   }, [selectedPipeline, loadDeals]);
 
   const toggleSelectDeal = (dealId: string) => {
@@ -73,10 +97,26 @@ export default function PipelinesPage() {
     });
   };
 
-  const allDealIds = Object.values(deals).flat().map(d => d._id);
-  const allSelected = allDealIds.length > 0 && selectedDeals.size === allDealIds.length;
+  useEffect(() => { setSelectedDeals(new Set()); }, [query, stageFilter, weekFilter]);
+
+  const visibleDeals = useMemo(() => {
+    const result: Record<string, Deal[]> = Object.create(null);
+    const term = query.trim().toLowerCase();
+    for (const [stage, list] of Object.entries(deals)) {
+      result[stage] = list.filter(d => (stageFilter === 'all' || stage === stageFilter) && (weekFilter === null || dealCreatedInWeek(d, weekFilter)) && (!term || [d.title, dealContactName(d), dealContactPhone(d)].join(' ').toLowerCase().includes(term)));
+      if (sort === 'value') result[stage].sort((a,b) => dealValue(b)-dealValue(a));
+      if (sort === 'title') result[stage].sort((a,b) => a.title.localeCompare(b.title));
+    }
+    return result;
+  }, [deals, query, stageFilter, sort, weekFilter]);
+  const allDealIds = Object.values(visibleDeals).flat().map(d => d._id);
+  const allSelected = allDealIds.length > 0 && allDealIds.every(id => selectedDeals.has(id));
   const toggleSelectAll = () => {
-    setSelectedDeals(allSelected ? new Set() : new Set(allDealIds));
+    setSelectedDeals(cur => {
+      const next = new Set(cur);
+      allDealIds.forEach(id => allSelected ? next.delete(id) : next.add(id));
+      return next;
+    });
   };
 
   const handleBulkDelete = async () => {
@@ -99,6 +139,7 @@ export default function PipelinesPage() {
   const handleCreatePipeline = async () => {
     if (submitting) return;
     if (!pipelineForm.name.trim()) { toast.error('Pipeline name required'); return; }
+    if (!pipelineForm.stages.length) { toast.error('Add at least one stage'); return; }
     setSubmitting(true);
     try {
       const stages = pipelineForm.stages.map((s, i) => ({
@@ -120,10 +161,10 @@ export default function PipelinesPage() {
     }
   };
 
-  const openNewDeal = () => {
+  const openNewDeal = (stage?: string) => {
     if (!selectedPipeline) return;
     setEditingDeal(null);
-    setDealForm({ title: '', value: '', stage: selectedPipeline.stages?.[0]?.name || 'Lead', contactName: '', contactPhone: '' });
+    setDealForm({ title: '', value: '', stage: stage || selectedPipeline.stages?.[0]?.name || 'Lead', contactName: '', contactPhone: '' });
     setShowDealModal(true);
   };
 
@@ -173,7 +214,6 @@ export default function PipelinesPage() {
 
   const moveDeal = async (dealId: string, fromStage: string, toStage: string) => {
     if (!selectedPipeline || fromStage === toStage) return;
-    const prev = deals;
     setDeals(cur => {
       const moving = (cur[fromStage] || []).find(d => d._id === dealId);
       if (!moving) return cur;
@@ -186,7 +226,14 @@ export default function PipelinesPage() {
     try {
       await pipelineApi.updateDeal(selectedPipeline._id, dealId, { stage: toStage });
     } catch {
-      setDeals(prev);
+      if (selectedRef.current === selectedPipeline._id) {
+        // Roll back only this deal, preserving any other successful moves.
+        setDeals(cur => {
+          const moving = (cur[toStage] || []).find(d => d._id === dealId);
+          if (!moving) return cur;
+          return { ...cur, [toStage]: (cur[toStage] || []).filter(d => d._id !== dealId), [fromStage]: [...(cur[fromStage] || []), { ...moving, stage: fromStage }] };
+        });
+      }
       toast.error('Could not move deal');
     }
   };
@@ -207,221 +254,121 @@ export default function PipelinesPage() {
     }
   };
 
-  const addStage = () => { if (newStage && !pipelineForm.stages.includes(newStage)) { setPipelineForm({ ...pipelineForm, stages: [...pipelineForm.stages, newStage] }); setNewStage(''); } };
+  const addStage = () => { const name = newStage.trim(); if (name && !pipelineForm.stages.some(s => s.toLowerCase() === name.toLowerCase())) { setPipelineForm({ ...pipelineForm, stages: [...pipelineForm.stages, name] }); setNewStage(''); } };
   const removeStage = (idx: number) => setPipelineForm({ ...pipelineForm, stages: pipelineForm.stages.filter((_, i) => i !== idx) });
 
-  const stageAccent = ['#3B82F6', '#F59E0B', '#8B5CF6', '#10B981', '#EF4444', '#F97316'];
-  const stageTotal = (name: string) => (deals[name] || []).reduce((sum, d) => sum + (d.value || 0), 0);
+  const currency = (selectedPipeline as (Pipeline & { currency?: string }) | null)?.currency || 'INR';
+  const fmt = (n: number) => money(n, currency);
+  const stageTotal = (name: string) => (visibleDeals[name] || []).reduce((sum, d) => sum + dealValue(d), 0);
+  const boardStages = [...(selectedPipeline?.stages || [])];
+  Object.keys(deals).filter(name => !boardStages.some(st => st.name === name)).forEach(name => boardStages.push({ _id: name, name, color: '#94a3b8', order: boardStages.length, deals: [] }));
+  const shownStages = stageFilter === 'all' ? boardStages : boardStages.filter(st => st.name === stageFilter);
+  const renderContact = (deal: Deal) => {
+    const name = dealContactName(deal);
+    const phone = dealContactPhone(deal);
+    return <div className="pl-deal-contact"><span className="pl-deal-avatar">{name ? avatarInitials(name) : <UserRound size={14}/>}</span><div><span>{name || (phone ? 'Contact' : 'No contact')}</span>{phone && <small>{phone}</small>}</div></div>;
+  };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Kanban className="h-5 w-5 shrink-0 text-admin-text-secondary" aria-hidden />
-            <h1 className="text-[20px] font-semibold tracking-tight text-admin-text">Pipeline board</h1>
-          </div>
-          <p className="mt-1 text-[13px] text-admin-text-secondary">
-            Manage your sales funnel — drag a deal to move it between stages
-          </p>
+    <main className="pl-shell">
+      <header className="pl-page-header">
+        <div className="pl-title-block">
+          <div><h1>Sales pipeline</h1><p>Manage deals and monitor sales performance.</p></div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {selectedPipeline && (
-            <button type="button" className={secondaryBtn} onClick={openNewDeal}>
-              <Plus className="h-4 w-4" /> Add deal
-            </button>
-          )}
-          <button type="button" className={primaryBtn} onClick={() => setShowPipelineModal(true)}>
-            <Plus className="h-4 w-4" /> New pipeline
-          </button>
+        <div className="pl-header-actions">
+          <button type="button" className="pl-btn pl-btn-secondary" onClick={() => setShowPipelineModal(true)}><FolderPlus size={17}/> New pipeline</button>
+          {selectedPipeline && <button type="button" className="pl-btn pl-btn-primary" onClick={()=>openNewDeal()}><Plus size={17}/> Add deal</button>}
         </div>
-      </div>
+      </header>
 
-      {pipelines.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {pipelines.map(p => {
-            const active = selectedPipeline?._id === p._id;
-            return (
-              <div
-                key={p._id}
-                className={`inline-flex items-center overflow-hidden rounded-lg border text-[13px] font-medium ${
-                  active
-                    ? 'border-admin-text bg-admin-text text-white'
-                    : 'border-admin-border bg-white text-admin-text-secondary'
-                }`}
-              >
-                <button type="button" onClick={() => setSelectedPipeline(p)} className="px-3 py-1.5">
-                  {p.name}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeletePipeline(p)}
-                  title="Delete pipeline"
-                  className={`border-l px-2 py-1.5 ${
-                    active
-                      ? 'border-white/20 text-white/80 hover:bg-[#1a1a1a] hover:text-white'
-                      : 'border-admin-border text-admin-text-subdued hover:bg-red-50 hover:text-red-600'
-                  }`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            );
-          })}
+      {pipelines.length > 0 && <nav className="pl-pipeline-toolbar" aria-label="Pipeline controls">
+        <div className="pl-workspace-selector">
+          <span className="pl-picker-icon"><Workflow size={19}/></span>
+          <label className="pl-pipeline-picker"><span>Pipeline</span><div><select aria-label="Select pipeline" value={selectedPipeline?._id || ''} onChange={e=>{const pipeline=pipelines.find(p=>p._id===e.target.value);if(pipeline)setSelectedPipeline(pipeline);}}>{pipelines.map(p=><option key={p._id} value={p._id}>{p.name}</option>)}</select><ChevronDown size={15}/></div></label>
         </div>
-      )}
+        <div className="pl-workspace-actions">
+          {selectedPipeline && <><button type="button" className="pl-icon-btn pl-refresh" title="Refresh pipeline" aria-label="Refresh pipeline" disabled={dealsLoading} onClick={()=>loadDeals(selectedPipeline)}><RefreshCw size={16} className={dealsLoading?'pl-spin':''}/></button>
+          <span className="pl-toolbar-divider" aria-hidden="true"/>
+          <button type="button" className="pl-icon-btn pl-pipeline-delete" title="Delete selected pipeline" aria-label="Delete selected pipeline" onClick={()=>handleDeletePipeline(selectedPipeline)}><Trash2 size={16}/></button></>}
+        </div>
+      </nav>}
 
-      {selectedPipeline && allDealIds.length > 0 && (
-        <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 ${
-            selectedDeals.size > 0
-              ? 'border-red-200 bg-red-50'
-              : 'border-admin-border bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]'
-          }`}
-        >
-          <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] font-medium text-admin-text">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={toggleSelectAll}
-              className="h-4 w-4 rounded border-admin-border"
-            />
-            Select all
-            {selectedDeals.size > 0 && (
-              <span className="text-red-700"> · {selectedDeals.size} selected</span>
-            )}
-          </label>
-          {selectedDeals.size > 0 && (
-            <div className="flex gap-2">
-              <button type="button" className={secondaryBtn} onClick={() => setSelectedDeals(new Set())}>
-                Clear
-              </button>
-              <button type="button" className={dangerBtn} onClick={handleBulkDelete} disabled={submitting}>
-                <Trash2 className="h-4 w-4" /> Delete selected
-              </button>
+      {loading || (selectedPipeline && dealsLoading && !Object.keys(deals).length) ? <div className="pl-loading" aria-busy="true" aria-label="Loading pipeline">
+        <div className="pl-skeleton-metrics">{[0,1,2,3].map(i=><div key={i}/>)}</div>
+        <div className="pl-skeleton-chart"/><div className="pl-skeleton-chart"/>
+      </div> : selectedPipeline ? <>
+        {loadError && <div className="pl-warning" role="status">Could not refresh the pipeline. {Object.keys(deals).length === 0 ? "Analytics unavailable." : "Showing last loaded data."} <button type="button" onClick={()=>loadDeals(selectedPipeline)}>Try again</button></div>}
+        {(!loadError || Object.keys(deals).length > 0) && <PipelineOverview pipeline={selectedPipeline} deals={deals} activeStage={stageFilter} onStageChange={setStageFilter} activeWeek={weekFilter} onWeekChange={setWeekFilter}/>}
+        <section className="pl-board-section">
+          <div className="pl-board-heading">
+            <div><h2>Deals <span className="pl-count">{allDealIds.length}</span></h2></div>
+            <div className="pl-board-tools">
+              <label className="pl-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search deals..." aria-label="Search deals"/>{query && <button type="button" onClick={()=>setQuery('')} title="Clear search"><X size={15}/></button>}</label>
+              <label className="pl-select"><ListFilter size={15}/><select aria-label="Filter deals by stage" value={stageFilter} onChange={e=>setStageFilter(e.target.value)}><option value="all">All stages</option>{boardStages.map(st=><option key={st.name} value={st.name}>{st.name}</option>)}</select><ChevronDown size={14}/></label>
+              <label className="pl-select"><ArrowDownUp size={14}/><select aria-label="Sort deals" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="default">Default order</option><option value="value">Highest value</option><option value="title">Name A–Z</option></select><ChevronDown size={14}/></label>
+              <div className="pl-segments pl-view-switch" aria-label="Deal view"><button type="button" aria-pressed={view==='board'} onClick={()=>setView('board')} title="Board view" aria-label="Board view"><Columns3 size={16}/><span>Board</span></button><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')} title="List view" aria-label="List view"><List size={16}/><span>List</span></button></div>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+          {weekFilter!==null && <div className="pl-week-filter" role="status"><span>Created week of {new Date(weekFilter).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span><button type="button" onClick={()=>setWeekFilter(null)}><X size={13}/> Clear week filter</button></div>}
+          <div className="pl-selection-bar">
+            <label><input type="checkbox" checked={allSelected} onChange={toggleSelectAll} disabled={!allDealIds.length}/> Select visible <span>{allDealIds.length} {allDealIds.length===1?'deal':'deals'}</span></label>
+            {selectedDeals.size > 0 ? <div className="pl-selection-actions"><span>{selectedDeals.size} selected</span><button type="button" className="pl-text-btn" onClick={()=>setSelectedDeals(new Set())}>Clear</button><button type="button" className="pl-delete-btn" onClick={handleBulkDelete} disabled={submitting}><Trash2 size={14}/> Delete</button></div> : <span className="pl-drag-hint">{view==='board' ? 'Drag cards to change stage' : 'Click a deal to edit'}</span>}
+          </div>
+          {view==='board' ? <div className="pl-board" style={{'--pl-columns':Math.max(1,shownStages.length)} as React.CSSProperties}>
+            {shownStages.map((stage,idx)=>{
+              const accent = /^#[0-9a-f]{6}$/i.test(stage.color || '') ? stage.color : STAGE_COLORS[idx % STAGE_COLORS.length];
+              const list = visibleDeals[stage.name] || [];
+              return <section key={stage._id || stage.name} className="pl-stage" data-over={dragOverStage===stage.name} style={{'--stage-color':accent} as React.CSSProperties}
+                onDragOver={e=>{e.preventDefault(); if(dragOverStage!==stage.name)setDragOverStage(stage.name);}}
+                onDragLeave={e=>{if(!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))setDragOverStage(cur=>cur===stage.name?null:cur);}}
+                onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain')||dragDealId;const from=e.dataTransfer.getData('from-stage');setDragOverStage(null);setDragDealId(null);if(id&&from)moveDeal(id,from,stage.name);}}>
+                <header className="pl-stage-header">
+                  <div className="pl-stage-title"><span className="pl-stage-dot"/><h3>{stage.name}</h3><span className="pl-stage-count">{list.length}</span><button type="button" className="pl-stage-add" onClick={()=>openNewDeal(stage.name)} title={`Add deal to ${stage.name}`} aria-label={`Add deal to ${stage.name}`}><Plus size={17}/></button></div>
+                  <div className="pl-stage-value">{fmt(stageTotal(stage.name))}<span>stage value</span></div>
+                </header>
+                <div className="pl-stage-deals">
+                  {list.map(deal=><article key={deal._id} draggable data-selected={selectedDeals.has(deal._id)} data-dragging={dragDealId===deal._id} className="pl-deal"
+                    onDragStart={e=>{setDragDealId(deal._id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',deal._id);e.dataTransfer.setData('from-stage',deal.stage);}}
+                    onDragEnd={()=>{setDragDealId(null);setDragOverStage(null);}}
+                    onClick={()=>openEditDeal(deal)}>
+                    <div className="pl-deal-top"><input type="checkbox" aria-label={`Select ${deal.title}`} checked={selectedDeals.has(deal._id)} onClick={e=>e.stopPropagation()} onChange={()=>toggleSelectDeal(deal._id)}/><h4>{deal.title}</h4><button type="button" className="pl-deal-edit" title="Edit deal" aria-label={`Edit ${deal.title}`} onClick={e=>{e.stopPropagation();openEditDeal(deal);}}><Pencil size={14}/></button></div>
+                    <div className="pl-deal-value">{fmt(dealValue(deal))}</div>
+                    {renderContact(deal)}
+                  </article>)}
+                  {!list.length && <div className="pl-stage-empty">{query ? 'No matching deals' : 'No deals yet'}</div>}
+                  <button type="button" className="pl-add-card" onClick={()=>openNewDeal(stage.name)}><Plus size={15}/> Add deal</button>
+                </div>
+              </section>;
+            })}
+          </div> : <div className="pl-list-wrap"><table className="pl-list-table"><thead><tr><th>Deal</th><th>Contact</th><th>Stage</th><th>Value</th><th>Edit</th></tr></thead><tbody>{Object.values(visibleDeals).flat().map(deal=><tr key={deal._id}>
+            <td><div className="pl-table-name"><input type="checkbox" aria-label={`Select ${deal.title}`} checked={selectedDeals.has(deal._id)} onChange={()=>toggleSelectDeal(deal._id)}/><button type="button" onClick={()=>openEditDeal(deal)}>{deal.title}</button></div></td>
+            <td>{renderContact(deal)}</td><td><span className="pl-list-stage" style={{'--stage-color':boardStages.find(st=>st.name===deal.stage)?.color || '#94a3b8'} as React.CSSProperties}><i/>{deal.stage}</span></td><td className="pl-table-money">{fmt(dealValue(deal))}</td><td><button type="button" className="pl-icon-btn" title="Edit deal" aria-label={`Edit ${deal.title}`} onClick={()=>openEditDeal(deal)}><Pencil size={14}/></button></td>
+          </tr>)}</tbody></table>{!allDealIds.length && <div className="pl-stage-empty">No matching deals.</div>}</div>}
+        </section>
+      </> : <div className="pl-no-pipeline">
+        <div className="pl-empty-icon" aria-hidden="true"><Workflow size={33} strokeWidth={1.55}/></div>
+        <h2>{loadError ? 'Pipeline could not load' : 'Create your first sales pipeline'}</h2>
+        <p>{loadError ? 'Refresh the page to try again.' : 'Organize leads into stages and see how opportunities move through your business.'}</p>
+        <button type="button" className="pl-btn pl-btn-primary" onClick={()=>loadError?window.location.reload():setShowPipelineModal(true)}>{loadError?<RefreshCw size={17}/>:<Plus size={17}/>} {loadError?'Refresh':'New pipeline'}</button>
+      </div>}
 
-      {loading ? (
-        <div className="flex gap-4 overflow-x-auto pb-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="min-h-[280px] min-w-[280px] animate-pulse rounded-xl border border-admin-border bg-white" />
-          ))}
-        </div>
-      ) : selectedPipeline ? (
-        <div className="flex gap-3 overflow-x-auto pb-4">
-          {(selectedPipeline.stages || []).map((stage, idx) => {
-            const isOver = dragOverStage === stage.name;
-            const accent = stage.color || stageAccent[idx % stageAccent.length];
-            return (
-              <div
-                key={stage._id || stage.name}
-                onDragOver={(e) => { e.preventDefault(); if (dragOverStage !== stage.name) setDragOverStage(stage.name); }}
-                onDragLeave={() => setDragOverStage(cur => (cur === stage.name ? null : cur))}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const dealId = e.dataTransfer.getData('text/plain') || dragDealId;
-                  const from = e.dataTransfer.getData('from-stage');
-                  setDragOverStage(null);
-                  setDragDealId(null);
-                  if (dealId && from) moveDeal(dealId, from, stage.name);
-                }}
-                className={`flex min-w-[280px] flex-col rounded-xl border border-admin-border bg-[#f6f6f7] p-3 transition-shadow ${
-                  isOver ? 'ring-2 ring-[#005bd3]/40 shadow-md' : 'shadow-[0_1px_2px_rgba(16,24,40,0.04)]'
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
-                    <h3 className="truncate text-[13px] font-semibold text-admin-text">{stage.name}</h3>
-                  </div>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-admin-text-secondary ring-1 ring-inset ring-admin-border">
-                    {(deals[stage.name] || []).length}
-                  </span>
-                </div>
-                {stageTotal(stage.name) > 0 && (
-                  <p className="mb-2 text-[12px] text-admin-text-subdued">
-                    Total: ₹{stageTotal(stage.name).toLocaleString()}
-                  </p>
-                )}
-                <div className="min-h-[48px] space-y-2">
-                  {(deals[stage.name] || []).map(deal => (
-                    <div
-                      key={deal._id}
-                      draggable
-                      onDragStart={(e) => {
-                        setDragDealId(deal._id);
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', deal._id);
-                        e.dataTransfer.setData('from-stage', deal.stage);
-                      }}
-                      onDragEnd={() => { setDragDealId(null); setDragOverStage(null); }}
-                      onClick={() => openEditDeal(deal)}
-                      className={`cursor-move rounded-lg border bg-white p-3 shadow-sm transition-shadow hover:shadow ${
-                        selectedDeals.has(deal._id)
-                          ? 'border-red-300 ring-1 ring-red-200'
-                          : 'border-admin-border hover:border-admin-text-subdued'
-                      } ${dragDealId === deal._id ? 'opacity-50' : ''}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-start gap-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedDeals.has(deal._id)}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={() => toggleSelectDeal(deal._id)}
-                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-admin-border"
-                          />
-                          <h4 className="truncate text-[13px] font-medium text-admin-text">{deal.title}</h4>
-                        </div>
-                        <Pencil className="mt-0.5 h-3.5 w-3.5 shrink-0 text-admin-text-subdued" />
-                      </div>
-                      {deal.value > 0 && (
-                        <p className="mt-1 text-[13px] font-semibold tabular-nums text-admin-text">
-                          ₹{deal.value.toLocaleString()}
-                        </p>
-                      )}
-                      {dealContactName(deal) && (
-                        <p className="mt-1 text-[12px] text-admin-text-secondary">{dealContactName(deal)}</p>
-                      )}
-                      {dealContactPhone(deal) && (
-                        <p className="text-[12px] text-admin-text-subdued">{dealContactPhone(deal)}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-admin-border bg-white px-6 py-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-          <Kanban className="mx-auto mb-3 h-10 w-10 text-admin-border" />
-          <p className="text-[13px] text-admin-text-secondary">No pipelines yet. Create one to get started.</p>
-          <button type="button" className={`${primaryBtn} mt-4`} onClick={() => setShowPipelineModal(true)}>
-            <Plus className="h-4 w-4" /> New pipeline
-          </button>
-        </div>
-      )}
 
       <Modal isOpen={showPipelineModal} onClose={() => setShowPipelineModal(false)} title="Create pipeline">
-        <div className="space-y-4">
+        <div className="pl-dialog space-y-4">
           <Input label="Pipeline name" value={pipelineForm.name} onChange={(e) => setPipelineForm({ ...pipelineForm, name: e.target.value })} required />
           <div>
             <label className="mb-2 block text-[13px] font-medium text-admin-text">Stages</label>
             {pipelineForm.stages.map((s, i) => (
               <div key={i} className="mb-2 flex items-center gap-2">
-                <GripHorizontal className="h-4 w-4 text-admin-text-subdued" />
-                <span className="flex-1 rounded-lg border border-admin-border bg-[#f6f6f7] px-3 py-1.5 text-[13px] text-admin-text">{s}</span>
-                <button type="button" onClick={() => removeStage(i)} className="text-admin-text-subdued hover:text-red-600">
+
+                <span className="pl-stage-field">{s}</span>
+                <button type="button" onClick={() => removeStage(i)} className="pl-dialog-remove" aria-label={`Remove stage ${s}`}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
             <div className="mt-2 flex gap-2">
-              <Input value={newStage} onChange={(e) => setNewStage(e.target.value)} placeholder="New stage name" className="!flex-1" />
+              <Input aria-label="New stage name" value={newStage} onChange={(e) => setNewStage(e.target.value)} placeholder="New stage name" className="!flex-1" />
               <button type="button" className={secondaryBtn} onClick={addStage}>Add</button>
             </div>
           </div>
@@ -435,7 +382,7 @@ export default function PipelinesPage() {
       <Modal isOpen={showDealModal} onClose={() => { setShowDealModal(false); setEditingDeal(null); }} title={editingDeal ? 'Edit deal' : 'Add deal'}>
         <div className="space-y-4">
           <Input label="Title" value={dealForm.title} onChange={(e) => setDealForm({ ...dealForm, title: e.target.value })} required />
-          <Input label="Value (₹)" type="number" value={dealForm.value} onChange={(e) => setDealForm({ ...dealForm, value: e.target.value })} />
+          <Input label={`Value (${currency})`} type="number" value={dealForm.value} onChange={(e) => setDealForm({ ...dealForm, value: e.target.value })} />
           <div>
             <label className="mb-1 block text-[13px] font-medium text-admin-text">Stage</label>
             <select
@@ -467,6 +414,6 @@ export default function PipelinesPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </main>
   );
 }

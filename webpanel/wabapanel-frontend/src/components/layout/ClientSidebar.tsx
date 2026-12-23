@@ -12,13 +12,14 @@ import {
   Megaphone, Wallet, Palette, Brain, Plug, Sparkles, PiggyBank, Shield,
   Puzzle, LifeBuoy, QrCode, History, PhoneCall,   Paintbrush, Store, List, Scale, Stethoscope, ClipboardList, Pill, GraduationCap, LayoutGrid,
   Building2, Briefcase, Hotel, Scissors, Plane, Globe,
-} from 'lucide-react';
+} from '@/components/layout/DashboardIconPacks';
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
 import { showNavBusy } from '@/stores/busyStore';
 import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { useDashboardNavigation } from './dashboard-navigation';
 import {
   ADMIN_SIDEBAR_COLLAPSED_WIDTH,
   ADMIN_SIDEBAR_WIDTH,
@@ -556,6 +557,8 @@ export default function ClientSidebar() {
   }, [pathname]);
   const currentHref = pathname + search;
 
+  const { logout, user, features, isLoading: authLoading, isAuthenticated } = useAuthStore();
+  const [position] = useDashboardNavigation(user?._id);
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
   // Wrappers stay open independently — several groups can be expanded at once.
   const [expandedGroups, setExpandedGroups] = useState<NavGroup[]>(NAV_GROUP_ORDER);
@@ -574,9 +577,11 @@ export default function ClientSidebar() {
   }, []);
 
   useEffect(() => {
-    const w = desktopOpen ? `${ADMIN_SIDEBAR_WIDTH}px` : `${ADMIN_SIDEBAR_COLLAPSED_WIDTH}px`;
+    const w = position==='bottom' ? '0px' : desktopOpen ? `${ADMIN_SIDEBAR_WIDTH}px` : `${ADMIN_SIDEBAR_COLLAPSED_WIDTH}px`;
     document.documentElement.style.setProperty('--client-sidebar-w', w);
-  }, [desktopOpen]);
+  }, [desktopOpen,position]);
+  useEffect(()=>{document.body.dataset.dashboardNavigation=position;setMobileOpen(false);return ()=>{delete document.body.dataset.dashboardNavigation;};},[position]);
+  useEffect(()=>{if(!mobileOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileOpen(false);};window.addEventListener('keydown',onKey);return ()=>window.removeEventListener('keydown',onKey);},[mobileOpen]);
 
   const toggleDesktop = useCallback(() => {
     setDesktopOpen((prev) => {
@@ -610,7 +615,7 @@ export default function ClientSidebar() {
   }, [toggleDesktop]);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const { logout, user, features, isLoading: authLoading, isAuthenticated } = useAuthStore();
+
   const { t } = useI18n();
   const [isImpersonating, setIsImpersonating] = useState(false);
   useEffect(() => { setIsImpersonating(!!localStorage.getItem('adminToken')); }, []);
@@ -829,7 +834,7 @@ export default function ClientSidebar() {
     }
   }, [pathname]);
 
-  const collapsed = !desktopOpen;
+  const collapsed = position !== 'bottom' && !mobileOpen && !desktopOpen;
 
   const expandSidebar = useCallback(() => {
     setDesktopOpen(true);
@@ -843,7 +848,7 @@ export default function ClientSidebar() {
 
   const sidebar = (
     <div
-      className={`flex h-full flex-col transition-[width] duration-300 ease-in-out ${
+      className={`dashboard-sidebar-content flex h-full flex-col transition-[width] duration-300 ease-in-out ${
         collapsed ? 'w-[72px]' : 'w-[248px]'
       }`}
     >
@@ -1092,43 +1097,32 @@ export default function ClientSidebar() {
     </div>
   );
 
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setMobileOpen(!mobileOpen)}
-        className="lg:hidden fixed top-[4.25rem] left-3 z-[1110] rounded-xl border border-white/50 bg-white/55 p-2 text-[#0f3d2e] shadow-sm backdrop-blur-xl"
-      >
-        {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-      </button>
-
-      {/* Spacer keeps main content offset; the real rail is portaled to <body>. */}
-      <div
-        className="hidden shrink-0 transition-[width] duration-300 ease-in-out lg:block"
-        style={{ width: desktopOpen ? ADMIN_SIDEBAR_WIDTH : ADMIN_SIDEBAR_COLLAPSED_WIDTH }}
-        aria-hidden
-      />
-
-      {portalReady
-        ? createPortal(
-            <>
-              {mobileOpen && (
-                <div
-                  className="lg:hidden fixed inset-0 top-14 z-[1090] bg-black/50"
-                  onClick={() => setMobileOpen(false)}
-                />
-              )}
-              <aside
-                className={`${adminSidebarAsideClass} w-[248px] ${
-                  mobileOpen ? 'translate-x-0' : 'max-lg:-translate-x-full'
-                } ${desktopOpen ? 'lg:w-[248px]' : 'lg:w-[72px]'}`}
-              >
-                {sidebar}
-              </aside>
-            </>,
-            document.body
-          )
-        : null}
-    </>
-  );
+  const dockShortcuts = (() => {
+    const all = filteredNav.flatMap(section => section.comingSoon ? [] : [
+      ...(section.children?.length ? [] : section.href ? [{label:section.label,href:section.href,icon:section.icon}] : []),
+      ...(section.children || []),
+    ]);
+    const preferred = ['/client/dashboard','/client/chat','/client/pipelines','/client/analytics'];
+    const chosen: typeof all = [];
+    for(const path of preferred) {
+      const match=all.find(item=>item.href===path||item.href.startsWith(path+'?'));
+      if(match&&!chosen.some(x=>x.href===match.href))chosen.push(match);
+    }
+    for(const entry of all) { if(chosen.length>=4)break;if(!chosen.some(x=>x.href===entry.href))chosen.push(entry); }
+    return chosen;
+  })();
+  return <>
+    {position!=='bottom'&&<button type="button" onClick={()=>setMobileOpen(v=>!v)} aria-label="Toggle navigation" aria-expanded={mobileOpen} className="dashboard-mobile-nav lg:hidden fixed top-[4.25rem] left-3 z-[1110] rounded-xl border border-white/50 bg-white/55 p-2 text-[#0f3d2e] shadow-sm backdrop-blur-xl">{mobileOpen?<X className="w-5 h-5"/>:<Menu className="w-5 h-5"/>}</button>}
+    {position!=='bottom'&&<div className="dashboard-sidebar-spacer hidden shrink-0 transition-[width] duration-300 ease-in-out lg:block" style={{width:desktopOpen?ADMIN_SIDEBAR_WIDTH:ADMIN_SIDEBAR_COLLAPSED_WIDTH}} aria-hidden/>}
+    {portalReady?createPortal(<>
+      {mobileOpen&&<button aria-label="Close navigation" type="button" className={position==='bottom'?'dashboard-dock-overlay':'lg:hidden fixed inset-0 top-14 z-[1090] bg-black/50'} onClick={closeMobile}/>}
+      {position==='bottom'?<>
+        <div className="dashboard-bottom-dock" role="navigation" aria-label="Workspace shortcuts">
+          {dockShortcuts.map(item=><Link key={item.href} href={item.href} onClick={()=>{showNavBusy(item.href);closeMobile();setSearch(item.href.includes('?')?item.href.slice(item.href.indexOf('?')):'');}} aria-current={hrefMatches(currentHref,item.href)?'page':undefined} title={t(item.label)} className="dashboard-dock-item"><span>{item.icon}</span><small>{t(item.label).replace('WhatsApp QR Inbox','Inbox').replace('WhatsApp Inbox','Inbox')}</small></Link>)}
+          <button type="button" className="dashboard-dock-item" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)} aria-label="All workspace tools"><span>{mobileOpen?<X/>:<LayoutGrid/>}</span><small>{mobileOpen?'Close':'More'}</small></button>
+        </div>
+        {mobileOpen&&<aside className="client-orbitly-aside dashboard-bottom-drawer" aria-label="All workspace tools"><div className="dashboard-drawer-heading"><strong>Workspace tools</strong><button type="button" onClick={closeMobile} aria-label="Close navigation"><X className="h-5 w-5"/></button></div>{sidebar}</aside>}
+      </>:<aside className={adminSidebarAsideClass+' dashboard-side-rail w-[248px] '+(mobileOpen?'translate-x-0':'max-lg:-translate-x-full')+(desktopOpen?' lg:w-[248px]':' lg:w-[72px]')} data-position={position} data-mobile-open={mobileOpen}>{sidebar}</aside>}
+    </>,document.body):null}
+  </>;
 }

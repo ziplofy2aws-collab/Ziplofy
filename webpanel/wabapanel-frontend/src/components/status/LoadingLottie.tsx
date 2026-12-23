@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { DotLottie } from '@lottiefiles/dotlottie-web';
 import { getLoadingAnimationData } from '@/lib/loadingAnimation';
+import { createThemedLoadingAnimation, getDashboardLoaderPalette, subscribeToDashboardLoaderPalette } from '@/lib/themedLoadingAnimation';
 
 // Warm WASM the moment this module is imported (before first paint of loader).
 try {
@@ -19,7 +20,8 @@ type LoadingLottieProps = {
 
 /** Instant embedded Lottie — no fetch, no fade gate, WASM preloaded at import. */
 export default function LoadingLottie({ className = '', style }: LoadingLottieProps) {
-  const data = useMemo(() => getLoadingAnimationData(), []);
+  const palette = useSyncExternalStore(subscribeToDashboardLoaderPalette, getDashboardLoaderPalette, () => '');
+  const data = useMemo(() => palette ? createThemedLoadingAnimation(palette) : getLoadingAnimationData(), [palette]);
 
   return (
     <div className={`relative ${className}`.trim()} style={style}>

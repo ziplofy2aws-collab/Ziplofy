@@ -1,17 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { crmApi } from '@/lib/api';
 import {
   Users, CheckCircle2, XCircle, Trophy, IndianRupee, Package,
   MessageCircle, RefreshCw, Milestone, Tags, UserRound, Layers, LayoutDashboard,
 } from 'lucide-react';
-import {
-  adminContentColumnClass,
-  dashboardCardShell,
-  dashboardStatValueClassFor,
-} from '@/components/layout/dashboard-ui';
+import { StageFlow, InsightStats, InsightTrend, InsightRank, InsightGauge } from '@/components/analytics/CrmInsights';
 
 interface Breakdown { _id: string; name: string; color?: string; count: number }
 interface DashboardData {
@@ -22,7 +18,7 @@ interface DashboardData {
   series: { date: string; count: number }[];
 }
 
-const fmt = (d: Date) => d.toISOString().slice(0, 10);
+const fmt = (d: Date) => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
 
 function presetRange(key: string): { from: string; to: string } {
   const now = new Date();
@@ -48,26 +44,22 @@ const PRESETS: { k: string; label: string }[] = [
   { k: 'all', label: 'All time' },
 ];
 
-const secondaryBtn =
-  'inline-flex items-center gap-1.5 rounded-lg border border-admin-border bg-white px-3 py-1.5 text-[13px] font-medium text-admin-text transition-colors hover:bg-[#f6f6f7] disabled:cursor-not-allowed disabled:opacity-40';
-
-const fieldClass =
-  'rounded-lg border border-admin-border bg-white px-3 py-1.5 text-[13px] text-admin-text focus:outline-none focus:ring-2 focus:ring-admin-border';
-
 export default function LeadDashboardPage() {
   const router = useRouter();
   const [preset, setPreset] = useState('30d');
   const [from, setFrom] = useState(presetRange('30d').from);
   const [to, setTo] = useState(presetRange('30d').to);
   const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const request = useRef(0);
 
   const load = useCallback(() => {
+    const current = ++request.current;
     setLoading(true);
     crmApi.dashboard({ from: from || undefined, to: to || undefined })
-      .then(r => setData(r.data.data))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
+      .then(r => {if(current===request.current)setData(r.data.data);})
+      .catch(() => {if(current===request.current)setData(null);})
+      .finally(() => {if(current===request.current)setLoading(false);});
   }, [from, to]);
 
   useEffect(() => { load(); }, [load]);
@@ -86,164 +78,34 @@ export default function LeadDashboardPage() {
     router.push(`/client/call-center?${p.toString()}`);
   };
 
-  const maxSeries = useMemo(() => Math.max(1, ...(data?.series || []).map(s => s.count)), [data]);
 
+  const formatMoney = (v: number) => new Intl.NumberFormat('en-IN', {style:'currency',currency:'INR',maximumFractionDigits:0}).format(v);
+  const mapRows = (rows: Breakdown[]) => rows.map(r=>({id:r._id,name:r.name,count:r.count}));
   const cards = data ? [
-    { label: 'Total Leads', value: data.totalLeads, icon: <Users className="h-4 w-4" />, onClick: () => drill({}) },
-    { label: 'Open Leads', value: data.openLeads, icon: <MessageCircle className="h-4 w-4" />, onClick: () => drill({}) },
-    { label: 'Closed', value: data.closedTotal, icon: <XCircle className="h-4 w-4" />, onClick: () => drill({}) },
-    { label: 'Won', value: data.wonCount, icon: <Trophy className="h-4 w-4" />, onClick: () => drill({}) },
-    { label: 'Deal Value', value: `₹${data.totalValue.toLocaleString('en-IN')}`, icon: <IndianRupee className="h-4 w-4" /> },
-    { label: 'Items Ordered', value: data.totalItems, icon: <Package className="h-4 w-4" /> },
-    { label: 'Messages In', value: data.msgIn, icon: <CheckCircle2 className="h-4 w-4" /> },
-    { label: 'Messages Out', value: data.msgOut, icon: <CheckCircle2 className="h-4 w-4" /> },
+    {label:'Total leads',value:data.totalLeads,icon:<Users/>,onClick:()=>drill({})},
+    {label:'Open leads',value:data.openLeads,icon:<MessageCircle/>,onClick:()=>drill({tab:'leads'})},
+    {label:'Closed leads',value:data.closedTotal,icon:<CheckCircle2/>,onClick:()=>drill({tab:'closed'})},
+    {label:'Won leads',value:data.wonCount,icon:<Trophy/>,progress: data.closedTotal ? data.wonCount/data.closedTotal*100 : undefined, detail: data.closedTotal ? `${Math.round(data.wonCount/data.closedTotal*100)}% of closed leads` : 'No closed leads'},
+    {label:'Deal value',value:formatMoney(data.totalValue),icon:<IndianRupee/>},
+    {label:'Items ordered',value:data.totalItems,icon:<Package/>},
+    {label:'Messages received',value:data.msgIn,icon:<MessageCircle/>},
+    {label:'Messages sent',value:data.msgOut,icon:<MessageCircle/>},
   ] : [];
-
   return (
-    <div className={`${adminContentColumnClass} space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <LayoutDashboard className="h-5 w-5 shrink-0 text-admin-text-secondary" aria-hidden />
-            <h1 className="text-[20px] font-semibold tracking-tight text-admin-text">Lead Dashboard</h1>
-          </div>
-          <p className="mt-1 text-[13px] text-admin-text-secondary">
-            A manager overview — click any card to drill into the leads
-          </p>
+    <main className="ci-scope ci-lead-dashboard">
+      <header className="ci-heading"><div><h1>Lead dashboard</h1><p>Monitor lead activity, sales opportunities and team performance.</p></div><div className="ci-actions"><button type="button" className="ci-button" onClick={()=>drill({})}>View report</button><button type="button" onClick={load} disabled={loading} className="ci-button"><RefreshCw size={16} className={loading?'animate-spin':''}/> Refresh</button></div></header>
+      <div className="ci-toolbar"><div className="ci-filter" aria-label="Date range">{PRESETS.map(p=><button key={p.k} type="button" onClick={()=>applyPreset(p.k)} aria-pressed={preset===p.k}>{p.label}</button>)}</div><div className="ci-date-range"><input type="date" aria-label="Start date" value={from} onChange={e=>{setFrom(e.target.value);setPreset('custom');}}/><span>to</span><input type="date" aria-label="End date" value={to} onChange={e=>{setTo(e.target.value);setPreset('custom');}}/></div></div>
+      {loading ? <div className="ci-panel ci-empty" role="status">Loading lead insights…</div> : !data ? <div className="ci-panel ci-empty" role="status"><div>Lead insights could not load. <button type="button" onClick={load} className="ci-button">Retry</button></div></div> : <>
+        <InsightStats items={cards}/>
+        <div className="ci-analytics-grid ci-lead-grid">
+          <section className="ci-panel ci-lead-flow"><div className="ci-panel-head"><div><h2>Lead distribution</h2><p>Stage assignments · select a stage to view leads</p></div><Milestone size={18}/></div><StageFlow rows={mapRows(data.stageBreakdown || [])} label="Stage entries" onSelect={id=>drill({stage:id})}/></section>
+          <section className="ci-panel ci-lead-trend"><div className="ci-panel-head"><div><h2>New leads over time</h2><p>New lead activity in the selected date range</p></div><LayoutDashboard size={17}/></div><InsightTrend series={data.series || []}/></section>
+          <section className="ci-panel ci-lead-conversion"><div className="ci-panel-head"><div><h2>Lead conversion</h2><p>Won share of closed leads</p></div><Trophy size={18}/></div><InsightGauge value={data.wonCount} total={data.closedTotal} label="Win rate" caption={data.wonCount+" of "+data.closedTotal+" closed leads"}/></section><section className="ci-panel"><div className="ci-panel-head"><div><h2>Labels, products &amp; services</h2><p>Lead assignments by label</p></div><Tags size={18}/></div><InsightRank rows={mapRows(data.labelBreakdown || [])} onSelect={id=>drill({tag:id})}/></section>
+          <section className="ci-panel"><div className="ci-panel-head"><div><h2>Agent performance</h2><p>Leads assigned to each team member</p></div><UserRound size={18}/></div><InsightRank rows={mapRows([...(data.agentBreakdown||[]),...(data.unassigned?[{_id:'__none__',name:'Unassigned',count:data.unassigned}]:[])])} onSelect={id=>drill({agent:id})}/></section>
+          <section className="ci-panel"><div className="ci-panel-head"><div><h2>Close reasons</h2><p>Outcomes for closed leads</p></div><Layers size={18}/></div><InsightRank rows={(data.closeReasons||[]).map(c=>({id:c.reason,name:c.reason.replace(/_/g,' ').replace(/^./,v=>v.toUpperCase()),count:c.count}))}/></section>
+          <section className="ci-panel"><div className="ci-panel-head"><div><h2>Message activity</h2><p>Inbound and outbound messages</p></div><MessageCircle size={18}/></div><InsightRank rows={[{id:'in',name:'Received',count:data.msgIn},{id:'out',name:'Sent',count:data.msgOut}]}/></section>
         </div>
-        <button type="button" onClick={load} disabled={loading} className={secondaryBtn}>
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {PRESETS.map(p => (
-          <button
-            key={p.k}
-            type="button"
-            onClick={() => applyPreset(p.k)}
-            className={`rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${
-              preset === p.k
-                ? 'border-admin-text bg-admin-text text-white'
-                : 'border-admin-border bg-white text-admin-text hover:bg-[#f6f6f7]'
-            }`}
-          >
-            {p.label}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-1.5">
-          <input
-            type="date"
-            value={from}
-            onChange={e => { setFrom(e.target.value); setPreset('custom'); }}
-            className={fieldClass}
-          />
-          <span className="text-[13px] text-admin-text-subdued">to</span>
-          <input
-            type="date"
-            value={to}
-            onChange={e => { setTo(e.target.value); setPreset('custom'); }}
-            className={fieldClass}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cards.map(c => (
-          <button
-            key={c.label}
-            type="button"
-            onClick={c.onClick}
-            disabled={!c.onClick}
-            className={`${dashboardCardShell} text-left ${
-              c.onClick ? 'cursor-pointer hover:border-admin-text/20' : 'cursor-default'
-            }`}
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-admin-border bg-[#f6f6f7] text-admin-text-secondary">
-              {c.icon}
-            </div>
-            <div className={dashboardStatValueClassFor(c.value)}>{c.value}</div>
-            <div className="mt-0.5 text-[12px] text-admin-text-secondary">{c.label}</div>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <BreakdownCard title="By Stage" icon={<Milestone className="h-4 w-4" />} rows={data?.stageBreakdown || []}
-          onRow={(id) => drill({ stage: id })} />
-        <BreakdownCard title="By Label / Product / Service" icon={<Tags className="h-4 w-4" />} rows={data?.labelBreakdown || []}
-          onRow={(id) => drill({ tag: id })} />
-        <BreakdownCard title="By Agent" icon={<UserRound className="h-4 w-4" />}
-          rows={[...(data?.agentBreakdown || []), ...(data && data.unassigned ? [{ _id: '__none__', name: 'Unassigned', count: data.unassigned }] : [])]}
-          onRow={(id) => drill({ agent: id })} />
-        <div className={dashboardCardShell}>
-          <div className="mb-3 flex items-center gap-2 border-b border-admin-border bg-[#f6f6f7] -mx-4 -mt-4 rounded-t-xl px-4 py-2.5 text-[13px] font-semibold text-admin-text">
-            <Layers className="h-4 w-4 text-admin-text-secondary" /> Close Reasons
-          </div>
-          {(data?.closeReasons || []).length === 0 ? (
-            <div className="text-[13px] text-admin-text-subdued">No closed leads in this range.</div>
-          ) : (
-            <div className="space-y-2">
-              {data!.closeReasons.map(c => (
-                <div key={c.reason} className="flex items-center justify-between text-[13px]">
-                  <span className="capitalize text-admin-text-secondary">{c.reason.replace(/_/g, ' ')}</span>
-                  <span className="font-semibold tabular-nums text-admin-text">{c.count}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className={dashboardCardShell}>
-        <div className="mb-3 border-b border-admin-border bg-[#f6f6f7] -mx-4 -mt-4 rounded-t-xl px-4 py-2.5 text-[13px] font-semibold text-admin-text">
-          New leads over time
-        </div>
-        {(data?.series || []).length === 0 ? (
-          <div className="text-[13px] text-admin-text-subdued">No data in this range.</div>
-        ) : (
-          <div className="flex h-40 items-end gap-1 overflow-x-auto">
-            {data!.series.map(s => (
-              <div key={s.date} className="flex shrink-0 flex-col items-center justify-end" style={{ width: 22 }} title={`${s.date}: ${s.count}`}>
-                <div className="w-4 rounded-t bg-admin-text" style={{ height: `${(s.count / maxSeries) * 100}%` }} />
-                <div className="mt-1 origin-left rotate-45 whitespace-nowrap text-[8px] text-admin-text-subdued">{s.date.slice(5)}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function BreakdownCard({ title, icon, rows, onRow }: { title: string; icon: React.ReactNode; rows: Breakdown[]; onRow: (id: string) => void }) {
-  const max = Math.max(1, ...rows.map(r => r.count));
-  return (
-    <div className={dashboardCardShell}>
-      <div className="mb-3 flex items-center gap-2 border-b border-admin-border bg-[#f6f6f7] -mx-4 -mt-4 rounded-t-xl px-4 py-2.5 text-[13px] font-semibold text-admin-text">
-        <span className="text-admin-text-secondary">{icon}</span> {title}
-      </div>
-      {rows.length === 0 ? (
-        <div className="text-[13px] text-admin-text-subdued">No data in this range.</div>
-      ) : (
-        <div className="space-y-2">
-          {rows.map(r => (
-            <button key={r._id} type="button" onClick={() => onRow(r._id)} className="group w-full text-left">
-              <div className="mb-0.5 flex items-center justify-between text-[13px]">
-                <span className="flex items-center gap-1.5 truncate text-admin-text-secondary group-hover:text-admin-text">
-                  {r.color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: r.color }} />}
-                  <span className="truncate">{r.name}</span>
-                </span>
-                <span className="ml-2 shrink-0 font-semibold tabular-nums text-admin-text">{r.count}</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-[#f6f6f7]">
-                <div className="h-full rounded-full" style={{ width: `${(r.count / max) * 100}%`, background: r.color || '#303030' }} />
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      </>}
+    </main>
   );
 }

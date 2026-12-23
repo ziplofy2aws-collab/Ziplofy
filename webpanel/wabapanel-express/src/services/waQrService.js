@@ -21,6 +21,71 @@ function getState(workspaceId) {
   return sessions.get(id);
 }
 
+// Background photo refresh for authorized QR inbox contacts. Keep failures
+// retryable and send progressive updates; a slow request must not stall the list.
+const { lookupQrAvatar, avatarDue } = require('./waQrAvatar');
+function queueContactAvatars(workspaceId, contacts) {
+  const state = sessions.get(String(workspaceId));
+  if (!state || state.status !== 'connected' || !state.sock) return;
+  state.avatarQueue ||= new Map();
+  // Reverse the known LID-to-phone mapping only; never guess a contact ID.
+  const lids = new Map(Object.entries(state.lidMap || {}).map(([lid, pn]) => [String(pn).split(':')[0].split('@')[0], lid]));
+  for (const contact of contacts) {
+    if (state.avatarQueue.size >= 60) break;
+    if (!contact?._id || !avatarDue(contact)) continue;
+    const phone = String(contact.phone || '');
+    const jid = /^\d+(?:-\d+)?@g\.us$/.test(phone) ? phone : /^\d{7,16}$/.test(phone) ? phone + '@s.whatsapp.net' : '';
+    if (!jid) continue;
+    const id = String(contact._id);
+    const lid = lids.get(phone);
+    if (state.avatarCurrent !== id && !state.avatarQueue.has(id)) state.avatarQueue.set(id, { contact, jid, lid });
+  }
+  if (state.avatarWorking || !state.avatarQueue.size) return;
+  state.avatarWorking = true;
+  const socket = state.sock;
+  void (async () => {
+    const Contact = require('../models/Contact');
+    let changed = false, pending = 0, lastNotify = 0;
+    const counts = { cached: 0, remote: 0, unavailable: 0, retry: 0 };
+    const notify = () => {
+      if (changed && global.io) global.io.to('workspace:' + workspaceId).emit('inbox_avatars_updated');
+      changed = false;
+      pending = 0;
+      lastNotify = Date.now();
+    };
+    try {
+      while (state.avatarQueue.size && state.status === 'connected' && state.sock === socket) {
+        const [id, { contact, jid, lid }] = state.avatarQueue.entries().next().value;
+        state.avatarQueue.delete(id);
+        state.avatarCurrent = id;
+        const result = await lookupQrAvatar(socket, jid, lid);
+        if (state.status !== 'connected' || state.sock !== socket) break;
+        const set = { qrAvatarCheckedAt: new Date(), qrAvatarStatus: result.status };
+        // The QR cache is separate from manually uploaded and other-channel photos.
+        if (result.status !== 'retry') set.qrAvatar = result.avatar || '';
+        try {
+          await Contact.updateOne({ _id: contact._id, workspace: workspaceId }, { $set: set }, { timestamps: false });
+          counts[result.status]++;
+          if (Object.prototype.hasOwnProperty.call(set, 'qrAvatar') && set.qrAvatar !== contact.qrAvatar) {
+            changed = true;
+            pending++;
+          }
+        } catch { /* retry on next list load */ }
+        state.avatarCurrent = null;
+        if (changed && (pending >= 3 || Date.now() - lastNotify >= 4000)) notify();
+        await new Promise(resolve => setTimeout(resolve, 800));
+      }
+    } finally {
+      state.avatarCurrent = null;
+      state.avatarWorking = false;
+      state.avatarQueue.clear();
+      notify();
+      // Aggregate diagnostics only: never log contact identifiers or photo URLs.
+      console.log('[waQr] avatar refresh:', JSON.stringify(counts));
+    }
+  })().catch(() => {});
+}
+
 function dayCap(warmupStartedAt) {
   if (!warmupStartedAt) return WARMUP_CAPS[0];
   const days = Math.floor((Date.now() - new Date(warmupStartedAt).getTime()) / 86400000);
@@ -408,13 +473,7 @@ async function handleIncoming(workspaceId, m, state) {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 
-  // WhatsApp profile photo (DP): only Web/QR exposes it. Fetch once when missing.
-  if (!isGroup && !contact.avatar && state.sock) {
-    try {
-      const ppUrl = await state.sock.profilePictureUrl(`${phone}@s.whatsapp.net`, 'image').catch(() => null);
-      if (ppUrl) { contact.avatar = ppUrl; await contact.save(); }
-    } catch (e) { /* noop */ }
-  }
+  queueContactAvatars(workspaceId, [contact]);
 
   const convUpdate = {
     $set: { lastMessage: text || `[${mediaType}]`, lastMessageAt: new Date(), status: 'active' },
@@ -707,4 +766,4 @@ async function sendReaction(workspaceId, phone, targetId, emoji, fromMe) {
   return state.sock.sendMessage(jid, { react: { text: emoji || '', key: { remoteJid: jid, fromMe: !!fromMe, id: targetId } } });
 }
 
-module.exports = { startSession, sendMessage, sendReaction, subscribePresence, getStatus, disconnect, restoreAll, syncSession, setDailyLimit };
+module.exports = { queueContactAvatars, startSession, sendMessage, sendReaction, subscribePresence, getStatus, disconnect, restoreAll, syncSession, setDailyLimit };

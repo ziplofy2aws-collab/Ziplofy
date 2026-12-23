@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {
   MessageSquare, Send, CheckCheck, Eye, AlertCircle, Users, WifiOff, Wallet,
   Megaphone, LayoutTemplate, Phone, Calendar, ShoppingBag, Zap, Clock, TrendingUp, BellRing,
-} from 'lucide-react';
+} from '@/components/layout/DashboardIconPacks';
 import Badge from '@/components/ui/Badge';
 import { dashboardApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';

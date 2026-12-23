@@ -4,6 +4,7 @@ import Script from 'next/script';
 import { usePathname, useRouter } from 'next/navigation';
 import ClientSidebar from '@/components/layout/ClientSidebar';
 import Header from '@/components/layout/Header';
+import DashboardOffers from '@/components/layout/DashboardOffers';
 import CallProvider from '@/contexts/CallProvider';
 import { I18nProvider } from '@/lib/i18n';
 import PageHelp from '@/components/PageHelp';
@@ -18,6 +19,9 @@ import AuthPageBackdrop, { BrandMark } from '@/components/status/AuthPageBackdro
 import PageTransition from '@/components/transitions/PageTransition';
 import { FlowButton } from '@/components/ui/flow-button';
 import DashboardBusyBridge from '@/components/status/DashboardBusyBridge';
+import './dashboard-themes.css';
+import './dashboard-offers.css';
+import './dashboard-navigation.css';
 
 // Pages a locked (no active subscription) user may still visit — most
 // importantly the plans page, so they can pay and unlock the panel.
@@ -282,9 +286,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
         <div className="client-orbitly-shell flex h-screen flex-col overflow-hidden antialiased text-admin-text">
           <Header variant="shopify" />
-          <div className="relative flex min-h-0 flex-1 pt-14">
+          <div className="dashboard-shell-layout relative flex min-h-0 flex-1 pt-14">
             <ClientSidebar />
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <DashboardOffers />
               <AnnouncementBanner />
               <main className="client-orbitly-main min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
                 <PageTransition>{showPaywall ? <SubscriptionPaywall reason={subscription?.reason} /> : children}</PageTransition>

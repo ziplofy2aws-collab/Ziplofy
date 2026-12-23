@@ -9,6 +9,8 @@ import {
 import { crmApi, noteApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { adminContentColumnClass, dashboardCardShell } from '@/components/layout/dashboard-ui';
+import { InsightStats, InsightRank } from '@/components/analytics/CrmInsights';
+import { avatarInitials } from '../chat/inbox-avatar';
 
 const primaryBtn =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-admin-text px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1a1a1a] disabled:cursor-not-allowed disabled:opacity-50';
@@ -61,7 +63,7 @@ const kindMeta: Record<string, { label: string; icon: JSX.Element; cls: string }
 };
 
 const fmtDate = (d: string | number) => new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const fmtMoney = (n: number) => '₹' + (n || 0).toLocaleString('en-IN');
+const fmtMoney = (n: number) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n || 0);
 
 function eventText(e: TimelineEvent): string {
   const d = e.data as Record<string, string | number | boolean>;
@@ -200,12 +202,11 @@ export default function CrmPage() {
   ] : [];
 
   return (
-    <div className={`${adminContentColumnClass} space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={`${adminContentColumnClass} ci-scope ci-crm`}>
+      <div className="ci-heading">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 shrink-0 text-admin-text-secondary" aria-hidden />
-            <h1 className="text-[20px] font-semibold tracking-tight text-admin-text">CRM 360°</h1>
+          <div>
+            <h1>CRM 360°</h1>
           </div>
           <p className="mt-1 text-[13px] text-admin-text-secondary">
             Every contact&apos;s messages, calls, notes, deals, appointments &amp; orders — in one place
@@ -221,27 +222,16 @@ export default function CrmPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {cards.map(c => (
-          <button
-            key={c.label}
-            type="button"
-            onClick={c.onClick}
-            className={`${dashboardCardShell} !p-3 flex items-center gap-3 text-left cursor-pointer`}
-          >
-            <div className={`p-2 rounded-lg ${c.cls}`}>{c.icon}</div>
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-admin-text truncate">{c.value}</div>
-              <div className="text-xs text-admin-text-secondary truncate">{c.label}</div>
-            </div>
-          </button>
-        ))}
-      </div>
+      <InsightStats items={cards.map(c=>({label:c.label,value:c.label==="Open Deals"?summary?.openDeals:c.label==="Won Deals"?summary?.wonDeals:c.value,detail:c.label==="Open Deals"?fmtMoney(summary?.openValue||0):c.label==="Won Deals"?fmtMoney(summary?.wonValue||0):undefined,icon:c.icon,onClick:c.onClick}))}/>
+      {summary && <div className="ci-analytics-grid ci-crm-summary">
+        <section className="ci-panel"><div className="ci-panel-head"><div><h2>Deal portfolio</h2><p>Open and won opportunities</p></div><Kanban size={18}/></div><InsightRank rows={[{id:'open',name:'Open deals',count:summary.openDeals},{id:'won',name:'Won deals',count:summary.wonDeals}]} onSelect={()=>router.push('/client/pipelines')}/></section>
+        <section className="ci-panel"><div className="ci-panel-head"><div><h2>Follow-up priority</h2><p>Contacts requiring attention</p></div><Bell size={18}/></div><InsightRank rows={[{id:'today',name:'Due today',count:summary.dueToday},{id:'overdue',name:'Overdue',count:summary.overdue}]} onSelect={id=>openFollowups(id==='today'?'today':'overdue')}/></section>
+      </div>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="ci-crm-workspace grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Contact list */}
-        <div className="rounded-xl border border-admin-border bg-white overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.06),0_1px_3px_rgba(16,24,40,0.04)]">
-          <div className="p-3 border-b border-admin-border">
+        <div className="ci-contact-panel rounded-xl border border-admin-border bg-white overflow-hidden">
+          <div className="p-3 border-b border-admin-border"><h2 className="ci-section-title mb-2">Contacts</h2>
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-admin-text-subdued" />
               <input
@@ -263,9 +253,9 @@ export default function CrmPage() {
                   key={c._id}
                   type="button"
                   onClick={() => setSelected(c._id)}
-                  className={`w-full text-left p-3 hover:bg-[#f6f6f7] ${selected === c._id ? 'bg-[#f1f1f1]' : ''}`}
+                  className="ci-contact-row" aria-pressed={selected===c._id}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <span className="ci-contact-avatar" aria-hidden="true">{avatarInitials(c.name||c.phone||"?")}</span><div className="ci-contact-copy"><div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-sm text-admin-text truncate">{c.name || c.phone}</span>
                     {c.lastActivity?.t ? <span className="text-[10px] text-admin-text-subdued shrink-0">{fmtDate(c.lastActivity.t)}</span> : null}
                   </div>
@@ -278,7 +268,7 @@ export default function CrmPage() {
                         </span>
                       ))}
                     </div>
-                  )}
+                  )}</div>
                 </button>
               ))}
             {!loadingList && listPage < listPages && (
@@ -295,17 +285,17 @@ export default function CrmPage() {
         </div>
 
         {/* Timeline */}
-        <div className="lg:col-span-2 rounded-xl border border-admin-border bg-white overflow-hidden shadow-[0_1px_2px_rgba(16,24,40,0.06),0_1px_3px_rgba(16,24,40,0.04)]">
+        <div className="ci-timeline-panel lg:col-span-2 rounded-xl border border-admin-border bg-white overflow-hidden">
           {!selected ? (
-            <div className="p-12 text-center text-admin-text-subdued">
-              <Users className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <div className="ci-contact-empty p-12 text-center text-admin-text-subdued">
+              <div className="ci-empty-icon"><Users size={24}/></div>
               <p className="text-sm">Select a contact to see their complete 360° history</p>
             </div>
           ) : loadingTl || !timeline ? (
             <div className="p-12 text-center text-sm text-admin-text-subdued">Loading timeline…</div>
           ) : (
             <div>
-              <div className="p-4 border-b border-admin-border flex flex-wrap items-center justify-between gap-2">
+              <div className="ci-contact-header p-4 border-b border-admin-border flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-semibold text-admin-text">{timeline.contact.name || timeline.contact.phone}</div>
                   <div className="text-xs text-admin-text-secondary">{timeline.contact.phone}{timeline.contact.email ? ` · ${timeline.contact.email}` : ''}</div>
@@ -345,7 +335,7 @@ export default function CrmPage() {
                 </div>
               )}
 
-              <div className="px-4 pt-3 flex flex-wrap gap-1">
+              <div className="ci-timeline-filters px-4 pt-3 flex flex-wrap gap-1">
                 {[['all', `All (${timeline.events.length})`],
                   ['message', `Messages (${timeline.stats.messages})`],
                   ['call', `Calls (${timeline.stats.calls})`],
@@ -356,7 +346,7 @@ export default function CrmPage() {
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setFilter(k)}
+                    onClick={() => setFilter(k)} aria-pressed={filter===k}
                     className={`px-2.5 py-1 text-xs rounded-lg ${
                       filter === k
                         ? 'bg-admin-text text-white'
@@ -368,16 +358,16 @@ export default function CrmPage() {
                 ))}
               </div>
 
-              <div className="p-4 max-h-[52vh] overflow-y-auto space-y-3">
+              <div className="ci-timeline p-4 max-h-[52vh] overflow-y-auto space-y-3">
                 {filteredEvents.length === 0 ? <div className="text-center text-sm text-admin-text-subdued py-8">No activity yet</div> :
                   filteredEvents.map((e, i) => {
                     const m = kindMeta[e.kind] || kindMeta.note;
                     return (
-                      <div key={i} className="flex gap-3">
-                        <div className={`p-1.5 rounded-lg h-fit ${m.cls}`}>{m.icon}</div>
+                      <div key={i} className="ci-timeline-event flex gap-3">
+                        <div className="ci-event-icon">{m.icon}</div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${m.cls}`}>{m.label}</span>
+                            <span className="ci-event-label">{m.label}</span>
                             <span className="text-[10px] text-admin-text-subdued">{fmtDate(e.at)}</span>
                           </div>
                           <p className="text-sm text-admin-text break-words mt-0.5">{eventText(e)}</p>

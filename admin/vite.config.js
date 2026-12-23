@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import crypto from 'node:crypto'
 
@@ -13,20 +13,24 @@ import crypto from 'node:crypto'
 const repoRequire = createRequire(resolve(__dirname, '../codiic-server/package.json'))
 const { MongoClient } = repoRequire('mongodb')
 
-const prodEnv = (file) =>
-  Object.fromEntries(
-    readFileSync(resolve(__dirname, file), 'utf8')
+const prodEnv = (file) => {
+  const full = resolve(__dirname, file)
+  if (!existsSync(full)) return {}
+  return Object.fromEntries(
+    readFileSync(full, 'utf8')
       .split('\n')
       .filter((l) => /^[A-Z_]+=/.test(l))
       .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()] })
   )
+}
 const codiicEnv = prodEnv('../codiic-server/.env.production')
-const wabaUri = prodEnv('../webpanel/wabapanel-express/.env.production').MONGODB_URI
-const PROD_MONGO = wabaUri.replace(/mongodb\.net\/[^?]*/, 'mongodb.net/test')
-const SECRET = codiicEnv.ACCESS_TOKEN_SECRET
+const wabaUri = prodEnv('../webpanel/wabapanel-express/.env.production').MONGODB_URI || ''
+const PROD_MONGO = wabaUri ? wabaUri.replace(/mongodb\.net\/[^?]*/, 'mongodb.net/test') : ''
+const SECRET = codiicEnv.ACCESS_TOKEN_SECRET || ''
 
 let mongo
 async function prodUser(email) {
+  if (!PROD_MONGO) throw new Error('PROD_MONGO is not configured')
   mongo = mongo || await new MongoClient(PROD_MONGO).connect()
   const db = mongo.db('test')
   const user = await db.collection('users').findOne({ email: String(email || '').toLowerCase() })
@@ -64,6 +68,7 @@ export default defineConfig({
         changeOrigin: true,
         secure: true,
         bypass(req, res) {
+          if (!PROD_MONGO || !SECRET) return undefined
           const isVerify = req.method === 'POST' && req.url === '/api/auth/admin/verify-otp'
           const isResend = req.method === 'POST' && req.url === '/api/auth/admin/resend-otp'
           if (!isVerify && !isResend) return undefined

@@ -132,11 +132,11 @@ export default function PageHelp() {
   return (
     <>
       <button onClick={() => setOpen(!open)} title="Page guide"
-        className="fixed bottom-5 right-5 z-40 w-10 h-10 rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 flex items-center justify-center">
+        className="dashboard-page-help fixed bottom-5 right-5 z-40 w-10 h-10 rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 flex items-center justify-center">
         <HelpCircle className="w-5 h-5" />
       </button>
       {open && (
-        <div className="fixed bottom-20 right-5 z-40 w-80 bg-white dark:bg-gray-800 rounded-xl shadow-2xl ring-1 ring-gray-200 dark:ring-gray-700 p-4">
+        <div className="dashboard-page-help-panel fixed bottom-20 right-5 z-40 w-80 bg-white dark:bg-gray-800 rounded-xl shadow-2xl ring-1 ring-gray-200 dark:ring-gray-700 p-4">
           <div className="flex items-center justify-between mb-2">
             <h4 className="font-semibold text-gray-800 dark:text-gray-100 text-sm">How {help.title} works</h4>
             <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /></button>

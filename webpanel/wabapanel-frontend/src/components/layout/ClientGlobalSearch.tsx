@@ -17,7 +17,7 @@ import {
   MessageSquare,
   Search,
   Sparkles,
-} from 'lucide-react';
+} from '@/components/layout/DashboardIconPacks';
 import { useAuthStore } from '@/stores/authStore';
 import * as busyStore from '@/stores/busyStore';
 import { useI18n } from '@/lib/i18n';
@@ -221,8 +221,8 @@ export default function ClientGlobalSearch({
   };
 
   const searchInput = (
-    <div className="group relative rounded-full bg-[#00896F] p-[3px] shadow-[0_6px_18px_rgba(0,137,111,0.28)] transition-shadow duration-200 focus-within:shadow-[0_8px_22px_rgba(0,137,111,0.38)]">
-      <div className="relative rounded-full bg-[#f7fbf8] transition-colors group-focus-within:bg-white">
+    <div className="dashboard-global-search-frame group relative w-full min-w-0 rounded-full transition-shadow duration-200">
+      <div className="dashboard-global-search-inner relative min-w-0 rounded-full transition-colors">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a9a93] group-focus-within:text-[#00896F]" />
         <input
           ref={inputRef}

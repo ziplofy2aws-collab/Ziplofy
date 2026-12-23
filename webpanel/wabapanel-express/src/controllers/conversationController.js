@@ -62,7 +62,7 @@ const getConversations = async (req, res) => {
     const [total, conversations] = await Promise.all([
       Conversation.countDocuments(query),
       Conversation.find(query)
-        .populate({ path: 'contact', select: 'name phone avatar profileName leadScore tags badges stage stages', populate: [{ path: 'tags', select: 'name color' }, { path: 'badges', select: 'name color icon' }, { path: 'stage', select: 'name color' }, { path: 'stages', select: 'name color' }] })
+        .populate({ path: 'contact', select: 'name phone email avatar qrAvatar qrAvatarStatus qrAvatarCheckedAt isGroup profileName leadScore tags badges stage stages', populate: [{ path: 'tags', select: 'name color' }, { path: 'badges', select: 'name color icon' }, { path: 'stage', select: 'name color' }, { path: 'stages', select: 'name color' }] })
         .populate('assignedAgent', 'name avatar')
         .sort({ pinnedAt: -1, updatedAt: -1 })
         .skip((pageNum - 1) * limitNum)
@@ -70,6 +70,22 @@ const getConversations = async (req, res) => {
         .lean(),
     ]);
 
+    // Only contacts in the authorized result page; best-effort asynchronous lookup.
+    try {
+      const qrContacts = conversations.filter(c => c.channel === 'whatsapp_qr' && c.contact).map(c => ({ ...c.contact }));
+      if (qrContacts.length) require('../services/waQrService').queueContactAvatars(req.workspace._id, qrContacts);
+    } catch { /* avatar refresh never affects the response */ }
+    for (const conv of conversations) {
+      if (!conv.contact) continue;
+      const { qrAvatar, qrAvatarStatus, qrAvatarCheckedAt } = conv.contact;
+      if (conv.channel === "whatsapp_qr") {
+        if (qrAvatar) conv.contact.avatar = qrAvatar;
+        else if (qrAvatarStatus === "unavailable" && /(?:whatsapp\.net|whatsapp\.com|fbcdn\.net)/i.test(conv.contact.avatar || "")) conv.contact.avatar = "";
+      }
+      delete conv.contact.qrAvatar;
+      delete conv.contact.qrAvatarStatus;
+      delete conv.contact.qrAvatarCheckedAt;
+    }
     sendPaginated(res, conversations, total, pageNum, limitNum);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

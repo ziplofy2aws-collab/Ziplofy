@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DotLottieReact } from '@lottiefiles/dotlottie-react';
-import { getLoadingAnimationData } from '@/lib/loadingAnimation';
+import LoadingLottie from './LoadingLottie';
 import { useBusyStore } from '@/stores/busyStore';
 
 type ActionBusyOverlayProps = {
@@ -22,7 +21,6 @@ export default function ActionBusyOverlay({
   const [mounted, setMounted] = useState(false);
   const count = useBusyStore((s) => s.count);
   const storeLabel = useBusyStore((s) => s.label);
-  const data = useMemo(() => getLoadingAnimationData(), []);
 
   const open = Boolean(openProp) || count > 0;
   const label = labelProp || storeLabel || 'Loading';
@@ -67,21 +65,11 @@ export default function ActionBusyOverlay({
       }}
     >
       <div
-        className="absolute inset-0 bg-white/40 backdrop-blur-[3px]"
+        className="dashboard-busy-veil absolute inset-0 bg-white/40 backdrop-blur-[3px]"
         style={{ WebkitBackdropFilter: 'blur(3px)' }}
         aria-hidden
       />
-      <div className="relative h-32 w-32 sm:h-44 sm:w-44">
-        <DotLottieReact
-          data={data}
-          loop
-          autoplay
-          speed={0.55}
-          className="h-full w-full"
-          style={{ width: '100%', height: '100%' }}
-          layout={{ fit: 'contain', align: [0.5, 0.5] }}
-        />
-      </div>
+      <LoadingLottie className="h-32 w-32 sm:h-44 sm:w-44" />
     </div>,
     document.body
   );

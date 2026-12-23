@@ -10,8 +10,11 @@ import {
   Zap, LayoutTemplate, ClipboardList, Bot, Check as CheckIcon, PiggyBank, Plus,
   Download , StickyNote, Trash2, Bell, Pencil, IndianRupee, Tag as TagIcon, Share2, Calendar, ShoppingBag, CheckSquare, Mail, GitBranch, MapPin, Pin,
   ChevronDown, ChevronRight, ChevronLeft, Sparkles, Receipt, Power, GripVertical, Flame,
-  Maximize2, Minimize2,
+  Maximize2, Minimize2, Users,
 } from 'lucide-react';
+import { FaInstagram as Instagram } from 'react-icons/fa';
+import { avatarPalette, avatarInitials } from './inbox-avatar';
+import './inbox.css';
 import WhatsAppPhonePreview from '@/components/WhatsAppPhonePreview';
 import { conversationApi, teamApi, noteApi, paymentLinkApi, formApi, tagApi, contactApi, catalogApi, integrationApi, workspaceApi, waqrApi, pipelineApi, aiSettingsApi, crmApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
@@ -98,23 +101,25 @@ const getContactAvatar = (conv: Conversation): string => {
 
 // Shows the customer's WhatsApp profile photo (DP) when available (Web/QR),
 // otherwise the name initial. Broken/expired photo URLs fall back gracefully.
-const ContactAvatar = ({ conv, gradient = false, size = 40 }: { conv: Conversation; gradient?: boolean; size?: number }) => {
-  const [err, setErr] = useState(false);
+const ContactAvatar = ({ conv, size = 42 }: { conv: Conversation; size?: number }) => {
+  const [failedUrl, setFailedUrl] = useState('');
   const url = getContactAvatar(conv);
-  const dim = { width: size, height: size };
-  if (url && !err) {
-    return <img src={url} alt="" onError={() => setErr(true)} style={dim} className="rounded-full object-cover shrink-0" />;
+  const dim = { width: size, height: size, fontSize: Math.round(size * .33) };
+  const [start, end, ink] = avatarPalette(getContactId(conv) || getContactPhone(conv) || getContactName(conv));
+  const group = (typeof conv.contact === 'object' && conv.contact && (conv.contact as { isGroup?: boolean }).isGroup) || getContactPhone(conv).endsWith('@g.us');
+  if (url && url !== failedUrl) {
+    return <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} style={dim} className="codiic-inbox-avatar object-cover" />;
   }
   return (
-    <div style={dim} className={`rounded-full flex items-center justify-center shrink-0 ${gradient ? 'bg-admin-text text-white font-semibold text-sm' : 'bg-[#f1f1f1] text-admin-text font-medium'}`}>
-      {getContactInitial(conv)}
+    <div aria-hidden="true" style={{ ...dim, background: `linear-gradient(140deg, ${start}, ${end})`, color: ink }} className="codiic-inbox-avatar">
+      {group ? <Users size={Math.round(size * .44)} strokeWidth={1.9} /> : getContactInitial(conv)}
     </div>
   );
 };
 
 const getContactInitial = (conv: Conversation): string => {
   const name = getContactName(conv);
-  return name.charAt(0).toUpperCase();
+  return avatarInitials(name);
 };
 
 function ChatPageInner() {
@@ -1236,7 +1241,7 @@ function ChatPageInner() {
         const exists = prev.some((c) => c._id === convId);
         if (exists) {
           return prev.map((c) =>
-            c._id === convId ? { ...c, lastMessage: msg, unreadCount: c._id === selectedConv?._id ? 0 : msg.direction === 'inbound' ? (c.unreadCount || 0) + 1 : (c.unreadCount || 0), updatedAt: new Date().toISOString() } : c
+            c._id === convId ? { ...c, lastMessage: msg, lastMessageAt: new Date().toISOString(), unreadCount: c._id === selectedConv?._id ? 0 : msg.direction === 'inbound' ? (c.unreadCount || 0) + 1 : (c.unreadCount || 0), updatedAt: new Date().toISOString() } : c
           );
         }
         known = false;
@@ -1315,6 +1320,33 @@ function ChatPageInner() {
       }
     };
 
+    let avatarRefreshCancelled = false;
+    let avatarRefreshInFlight = false;
+    const onAvatarsUpdated = async () => {
+      if (avatarRefreshInFlight || avatarRefreshCancelled || document.visibilityState === "hidden") return;
+      if (channelFilter !== 'all' && channelFilter !== 'whatsapp_qr') return;
+      avatarRefreshInFlight = true;
+      try {
+        const res = await conversationApi.list({
+          limit: Math.min(200, Math.max(20, convPageRef.current * 20)),
+          status: filter === 'resolved' ? 'closed' : filter === 'active' ? 'active' : undefined,
+          filter: ['unread', 'assigned', 'unassigned'].includes(filter) ? filter : undefined,
+          lead: leadFilter !== 'all' ? leadFilter : undefined,
+          channel: channelFilter !== 'all' ? channelFilter : undefined,
+        } as Record<string, string | number | undefined>);
+        if (avatarRefreshCancelled) return;
+        const fresh = new Map<string, Conversation>((res.data.data || []).map((c: Conversation) => [c._id, c]));
+        const mergeAvatar = (c: Conversation): Conversation => {
+          const updated = fresh.get(c._id)?.contact;
+          if (!updated || typeof updated !== 'object' || !c.contact || typeof c.contact !== 'object') return c;
+          return c.contact.avatar === updated.avatar ? c : { ...c, contact: { ...c.contact, avatar: updated.avatar } };
+        };
+        setConversations(prev => prev.map(mergeAvatar));
+        setSelectedConv(prev => prev ? mergeAvatar(prev) : prev);
+      } catch { /* refresh on next open */ } finally { avatarRefreshInFlight = false; }
+    };
+    const avatarPoll = channelFilter === 'whatsapp_qr' || channelFilter === 'all' ? window.setInterval(onAvatarsUpdated, 30000) : undefined;
+    socket.on('inbox_avatars_updated', onAvatarsUpdated);
     socket.on('waqr:presence', onPresence);
     socket.on('message_reaction', onMessageReaction);
     socket.on('message_status', onMessageStatus);
@@ -1324,6 +1356,9 @@ function ChatPageInner() {
     socket.on('agent_stopped_typing', onAgentStoppedTyping);
 
     return () => {
+      avatarRefreshCancelled = true;
+      if (avatarPoll !== undefined) window.clearInterval(avatarPoll);
+      socket.off('inbox_avatars_updated', onAvatarsUpdated);
       socket.off('waqr:presence', onPresence);
       socket.off('message_reaction', onMessageReaction);
       socket.off('message_status', onMessageStatus);
@@ -1332,7 +1367,7 @@ function ChatPageInner() {
       socket.off('agent_typing', onAgentTyping);
       socket.off('agent_stopped_typing', onAgentStoppedTyping);
     };
-  }, [selectedConv]);
+  }, [selectedConv, channelFilter, filter, leadFilter, currentWorkspace?._id]);
 
   const handleSend = async () => {
     if (sendLockRef.current || !messageText.trim() || !selectedConv) return;
@@ -2041,20 +2076,25 @@ function ChatPageInner() {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('wa-immersive');
-    const aside = document.body.querySelector('aside');
-    const headerEl = document.body.querySelector('header');
-    // Hovering either edge reveals sidebar + navbar together, docking the chat
-    // inside them; moving back into the chat hides both again.
+    // Reveal the selected edge without changing the saved sidebar width. The
+    // actual chrome and chat insets use the same CSS variables.
     const onMove = (e: MouseEvent) => {
-      const b = document.body.classList;
-      if (e.clientX <= 14 || e.clientY <= 12) {
-        if (!b.contains('wa-peek')) {
-          b.add('wa-peek');
-          // Expand the sidebar so it reveals fully labeled, like normal mode.
-          window.dispatchEvent(new CustomEvent('client-sidebar-toggle', { detail: { open: true, source: 'wa-peek' } }));
-        }
-      } else if (e.clientX > 280 && e.clientY > 80 && !aside?.matches(':hover') && !headerEl?.matches(':hover')) {
-        b.remove('wa-peek');
+      const body=document.body;
+      const position=body.dataset.dashboardNavigation || 'left';
+      const edge=position==='right'?e.clientX>=window.innerWidth-14:
+        position==='bottom'?e.clientY>=window.innerHeight-14:e.clientX<=14;
+      const overChrome=e.target instanceof Element && !!e.target.closest(
+        '.client-orbitly-header,.dashboard-bottom-dock,.dashboard-bottom-drawer,.dashboard-dock-overlay,.dashboard-side-rail'
+      );
+      if(edge || e.clientY<=12) {
+        body.classList.add('wa-peek');
+      } else if(body.classList.contains('wa-peek') && !overChrome && !body.querySelector('.dashboard-bottom-drawer')) {
+        // During the slide, reserve the selected edge so pointer motion does
+        // not flicker the chrome or expose it above the message composer.
+        const width=position==='bottom'?0:(body.querySelector('.dashboard-side-rail')?.getBoundingClientRect().width || 0);
+        const inRailArea=window.innerWidth>=1024 && (position==='right'?e.clientX>=window.innerWidth-width:position==='left'?e.clientX<=width:false);
+        const inDockArea=position==='bottom'&&e.clientY>=window.innerHeight-(body.querySelector('.dashboard-bottom-dock')?.getBoundingClientRect().height||70);
+        if(e.clientY>56&&!inRailArea&&!inDockArea)body.classList.remove('wa-peek');
       }
     };
     window.addEventListener('mousemove', onMove);
@@ -2101,7 +2141,7 @@ function ChatPageInner() {
   };
 
   const getConversationPreview = (conv: Conversation) => {
-    const text = conv.lastMessage?.text || '';
+    const text = typeof conv.lastMessage === 'string' ? conv.lastMessage : conv.lastMessage?.text || '';
     if (text.startsWith('Campaign:')) return text;
     if (conv.lastMessage?.type === 'template') return `Template: ${text}`;
     if (conv.lastMessage?.type === 'image') return 'Image';
@@ -2126,7 +2166,8 @@ function ChatPageInner() {
     {inboxFullscreen ? <div className="h-[calc(100vh-7rem)] w-full" aria-hidden /> : null}
     <div
       ref={chatShellRef}
-      className={`flex min-h-0 overflow-hidden bg-white transition-[border-radius,box-shadow] duration-200 ease-out ${
+      style={{ "--inbox-accent": inboxTheme?.accent || "#00896f" } as React.CSSProperties}
+      className={`codiic-inbox flex min-h-0 overflow-hidden bg-white transition-[border-radius,box-shadow] duration-200 ease-out ${
         listResizing ? 'select-none' : ''
       } ${
         inboxFullscreen
@@ -2137,7 +2178,7 @@ function ChatPageInner() {
     >
       {/* Conversation List — branded inbox: full-screen list ↔ full-screen chat */}
       <div
-        className={`relative flex min-h-0 flex-col overflow-hidden border-r transition-[width,opacity] duration-200 ease-out ${
+        className={`codiic-inbox-list relative flex min-h-0 flex-col overflow-hidden border-r transition-[width,opacity] duration-200 ease-out ${
           isInboxChannelView ? `${inboxTheme!.softBorder} bg-white` : 'border-admin-border'
         } ${
           selectedConv
@@ -2147,17 +2188,17 @@ function ChatPageInner() {
         style={{ ['--chat-list-w' as string]: `${listWidth}px` }}
       >
         {isInboxChannelView && inboxTheme && (
-          <div className={`flex items-center justify-between gap-2 px-3 py-1.5 text-white shrink-0 ${inboxTheme.barBg}`}>
+          <div className={`codiic-inbox-channelbar flex items-center justify-between gap-2 px-3 py-1.5 text-white shrink-0 ${inboxTheme.barBg}`}>
             <div className="flex items-center gap-2 min-w-0">
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white/15 shrink-0 text-[13px] font-bold">
                 {channelFilter.startsWith('whatsapp') ? (
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden>
                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51l-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
                   </svg>
-                ) : channelFilter === 'instagram' ? 'IG'
-                  : channelFilter === 'facebook' ? 'f'
-                  : channelFilter.startsWith('telegram') ? 'TG'
-                  : channelFilter === 'email' ? '✉' : '•'}
+                ) : channelFilter === 'instagram' ? <Instagram size={17} />
+                  : channelFilter === 'facebook' ? <MessageSquare size={17} />
+                  : channelFilter.startsWith('telegram') ? <Send size={17} />
+                  : channelFilter === 'email' ? <Mail size={17} /> : <MessageSquare size={17} />}
               </div>
               <div className="min-w-0">
                 <p className="text-[13px] font-semibold leading-tight truncate">{inboxTheme.title}</p>
@@ -2165,8 +2206,8 @@ function ChatPageInner() {
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap">
-                {notConnected ? 'Not connected' : 'Connected ✓'}
+              <span className="codiic-inbox-status rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap" data-state={channelConn === null ? "checking" : notConnected ? "offline" : "online"}>
+                {channelConn === null ? "Checking" : notConnected ? "Disconnected" : "Connected"}
               </span>
               <button
                 type="button"
@@ -2181,10 +2222,10 @@ function ChatPageInner() {
           </div>
         )}
         {/* Compact sticky header — keeps ≥6 chats visible */}
-        <div className={`shrink-0 space-y-1 border-b px-2.5 py-1.5 min-w-0 ${isInboxChannelView && inboxTheme ? `${inboxTheme.softBorder} ${inboxTheme.softBg}` : 'border-admin-border bg-white'}`}>
-          <div className="flex items-center gap-2 min-w-0">
+        <div className={`codiic-inbox-toolbar shrink-0 space-y-1 border-b px-2.5 py-1.5 min-w-0 ${isInboxChannelView && inboxTheme ? `${inboxTheme.softBorder} ${inboxTheme.softBg}` : 'border-admin-border bg-white'}`}>
+          <div className="codiic-inbox-toolbar-main flex items-center gap-2 min-w-0">
             <h2 className={`shrink-0 text-[13px] font-semibold tracking-tight ${isInboxChannelView && inboxTheme ? inboxTheme.titleText : 'text-admin-text'}`}>{inboxTitle}</h2>
-            <div className="relative min-w-0 flex-1">
+            <div className="codiic-inbox-search relative min-w-0 flex-1">
               <Search className={`absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${isInboxChannelView && inboxTheme ? inboxTheme.mutedText : 'text-admin-text-subdued'}`} />
               <input
                 type="text"
@@ -2194,7 +2235,7 @@ function ChatPageInner() {
                 className={`w-full pl-8 pr-2.5 py-1 text-[12px] focus:outline-none focus:ring-2 ${isInboxChannelView && inboxTheme ? `rounded-lg border-0 bg-white ${inboxTheme.titleText} placeholder:opacity-60 ${inboxTheme.searchRing}` : 'rounded-lg border border-admin-border bg-[#f6f6f7] focus:ring-[#005bd3]/30'}`}
               />
             </div>
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="codiic-inbox-actions flex shrink-0 items-center gap-1">
               <span
                 className={`text-[11px] px-1.5 py-0.5 rounded-full font-semibold ${isInboxChannelView ? 'bg-white' : 'bg-[#f1f1f1] text-admin-text'}`}
                 style={isInboxChannelView && inboxTheme ? { color: inboxTheme.accent } : undefined}
@@ -2263,7 +2304,7 @@ function ChatPageInner() {
             </div>
           )}
           {/* One horizontal filter slider: labels · stages · status · sort · lead */}
-          <div className="-mx-0.5 flex items-center gap-1 overflow-x-auto overscroll-x-contain px-0.5 scrollbar-hide touch-pan-x">
+          <div className="codiic-inbox-filters -mx-0.5 flex items-center gap-1 overflow-x-auto overscroll-x-contain px-0.5 touch-pan-x">
             <TagIcon className="w-3 h-3 text-admin-text-subdued shrink-0" />
             <select value={labelFilter} onChange={e => setLabelFilter(e.target.value)}
               className={`shrink-0 max-w-[7.5rem] px-2 py-0.5 border rounded-full text-[11px] bg-white ${isInboxChannelView ? 'border-[#d1d7db] text-[#54656f]' : 'border-admin-border text-admin-text-secondary'}`}>
@@ -2282,7 +2323,7 @@ function ChatPageInner() {
               <button
                 key={f}
                 type="button"
-                onClick={() => setFilter(f)}
+                data-inbox-filter="primary" onClick={() => setFilter(f)} aria-pressed={filter === f}
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition ${filter === f ? (isInboxChannelView && inboxTheme ? inboxTheme.pillOn : 'bg-admin-text text-white') : (isInboxChannelView ? 'bg-white text-[#54656f] hover:bg-[#e9edef]' : 'bg-[#f1f1f1] text-admin-text-secondary hover:bg-[#e8e8e8]')}`}
               >
                 {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -2309,7 +2350,7 @@ function ChatPageInner() {
               <button
                 key={v}
                 type="button"
-                onClick={() => setLeadFilter(v)}
+                data-inbox-filter="lead" onClick={() => setLeadFilter(v)} aria-pressed={leadFilter === v}
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition ${leadFilter === v ? (v === 'hot' ? 'bg-red-600 text-white' : v === 'warm' ? 'bg-orange-500 text-white' : v === 'cold' ? 'bg-blue-600 text-white' : (isInboxChannelView && inboxTheme ? inboxTheme.pillOn : 'bg-admin-text text-white')) : (isInboxChannelView ? 'bg-white text-[#54656f] hover:bg-[#e9edef]' : 'bg-[#f1f1f1] text-admin-text-secondary hover:bg-[#e8e8e8]')}`}
               >
                 {icon ? <Flame className="w-2.5 h-2.5" /> : null}
@@ -2321,7 +2362,7 @@ function ChatPageInner() {
 
         {/* Chats slide up / down */}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] scroll-smooth p-2"
+          className="codiic-inbox-rows min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y [-webkit-overflow-scrolling:touch] scroll-smooth p-2"
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasMoreConvs && !convsLoadingMore && !loadingConvs) {
@@ -2338,10 +2379,11 @@ function ChatPageInner() {
             </div>
           ) : (
             filteredConversations.map((conv) => (
-              <div key={conv._id} className="relative group mb-1">
+              <div key={conv._id} className="codiic-inbox-row-wrap relative group mb-1">
               <button
                 onClick={() => { if (bulkMode) { setBulkSelected(prev => { const n = new Set(prev); if (n.has(conv._id)) n.delete(conv._id); else n.add(conv._id); return n; }); } else { loadMessages(conv); } }}
-                className={`w-full text-left rounded-xl transition-colors ${isInboxChannelView && inboxTheme ? `px-3 py-2 ${inboxTheme.rowHover}` : 'p-4 hover:bg-[#f6f6f7]'} ${selectedConv?._id === conv._id ? (isInboxChannelView && inboxTheme ? inboxTheme.rowActive : 'bg-[#f1f1f1]') : ''} ${bulkSelected.has(conv._id) ? 'bg-blue-50' : ''}`}
+                data-active={selectedConv?._id === conv._id || bulkSelected.has(conv._id)} data-unread={conv.unreadCount > 0}
+                className={`codiic-inbox-row w-full text-left rounded-xl transition-colors ${isInboxChannelView && inboxTheme ? `px-3 py-2 ${inboxTheme.rowHover}` : 'p-4 hover:bg-[#f6f6f7]'} ${selectedConv?._id === conv._id ? (isInboxChannelView && inboxTheme ? inboxTheme.rowActive : 'bg-[#f1f1f1]') : ''} ${bulkSelected.has(conv._id) ? 'bg-blue-50' : ''}`}
               >
                 <div className={`flex items-center ${isInboxChannelView ? 'gap-2.5' : 'gap-3'}`}>
                   {bulkMode && (
@@ -2349,10 +2391,10 @@ function ChatPageInner() {
                       {bulkSelected.has(conv._id) && <Check className="w-2.5 h-2.5" />}
                     </div>
                   )}
-                  <ContactAvatar conv={conv} size={isInboxChannelView ? 32 : 40} />
+                  <ContactAvatar conv={conv} size={42} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <p className={`min-w-0 flex-1 truncate text-[13px] font-medium leading-tight ${hasReminder(conv) ? 'text-red-600' : (isInboxChannelView && inboxTheme ? inboxTheme.titleText : 'text-admin-text')}`}>
+                      <p data-reminder={hasReminder(conv)} className={`codiic-inbox-name min-w-0 flex-1 truncate text-[13px] font-medium leading-tight ${hasReminder(conv) ? 'text-red-600' : (isInboxChannelView && inboxTheme ? inboxTheme.titleText : 'text-admin-text')}`}>
                         {hasReminder(conv) && <Bell className="w-3 h-3 inline mr-1 text-red-500" />}
                         {getContactName(conv)}
                       </p>
@@ -2371,12 +2413,12 @@ function ChatPageInner() {
                       {!isInboxChannelView && (conv as { channel?: string }).channel === 'telegram_personal' ? <span className="shrink-0 text-[10px] px-1 py-0.5 rounded bg-sky-100 text-sky-700">TG-P</span> : null}
                       {!isInboxChannelView && (conv as { channel?: string }).channel === 'email' ? <span className="shrink-0 text-[10px] px-1 py-0.5 rounded bg-orange-100 text-orange-700">Email</span> : null}
                       <span
-                        className={`text-[11px] shrink-0 ml-auto ${isInboxChannelView && inboxTheme ? (conv.unreadCount > 0 ? 'font-semibold' : inboxTheme.mutedText) : 'text-admin-text-subdued'}`}
+                        className={`codiic-inbox-time text-[11px] shrink-0 ml-auto ${isInboxChannelView && inboxTheme ? (conv.unreadCount > 0 ? 'font-semibold' : inboxTheme.mutedText) : 'text-admin-text-subdued'}`}
                         style={isInboxChannelView && inboxTheme && conv.unreadCount > 0 ? { color: inboxTheme.accent } : undefined}
-                      >{fmtListTime(conv.updatedAt)}</span>
+                      >{fmtListTime((conv as Conversation & { lastMessageAt?: string }).lastMessageAt || conv.updatedAt)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <p className={`text-[11px] truncate leading-tight ${isInboxChannelView && inboxTheme ? inboxTheme.mutedText : 'text-admin-text-secondary'}`}>{getConversationPreview(conv)}</p>
+                      <p className={`codiic-inbox-preview text-[11px] truncate leading-tight ${isInboxChannelView && inboxTheme ? inboxTheme.mutedText : 'text-admin-text-secondary'}`}>{getConversationPreview(conv)}</p>
                       {conv.unreadCount > 0 && (
                         <span className={`${isInboxChannelView && inboxTheme ? inboxTheme.unread : 'bg-admin-text'} text-white text-[10px] rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center font-semibold shrink-0`}>{conv.unreadCount}</span>
                       )}
@@ -2404,7 +2446,7 @@ function ChatPageInner() {
                 <button
                   onClick={(e) => { e.stopPropagation(); togglePin(conv); }}
                   title={(conv as { pinnedAt?: string }).pinnedAt ? 'Unpin chat' : 'Pin chat to top'}
-                  className="absolute top-1/2 -translate-y-1/2 right-1.5 p-1 rounded-full bg-white shadow border border-gray-100 text-admin-text-secondary opacity-0 group-hover:opacity-100 hover:bg-[#f6f6f7] transition-opacity"
+                  className="codiic-inbox-pin absolute top-1/2 -translate-y-1/2 right-1.5 p-1 rounded-full bg-white shadow border border-gray-100 text-admin-text-secondary opacity-0 group-hover:opacity-100 hover:bg-[#f6f6f7] transition-opacity"
                 >
                   <Pin className="w-3 h-3" fill={(conv as { pinnedAt?: string }).pinnedAt ? 'currentColor' : 'none'} />
                 </button>
@@ -2448,9 +2490,9 @@ function ChatPageInner() {
 
       {/* Chat Area */}
       {selectedConv ? (
-        <div className="flex min-w-0 flex-1 flex-col animate-[orbitly-pop_160ms_ease-out]">
+        <div className="codiic-inbox-thread flex min-w-0 flex-1 flex-col animate-[orbitly-pop_160ms_ease-out]">
           {/* Chat header */}
-          <div className={`border-b relative z-20 overflow-visible ${threadTheme ? `${threadTheme.softBorder} ${threadTheme.softBg}` : 'border-admin-border bg-white'}`}>
+          <div className={`codiic-inbox-thread-header border-b relative z-20 overflow-visible ${threadTheme ? `${threadTheme.softBorder} ${threadTheme.softBg}` : 'border-admin-border bg-white'}`}>
             {/* Row 1: Contact info + quick utility icons */}
             <div className="px-3 py-2 sm:px-4 flex items-center justify-between gap-2">
               <div className="flex min-w-0 max-w-[46%] flex-1 items-center gap-2 sm:max-w-[42%] sm:gap-3 lg:max-w-[36%]">
@@ -2467,7 +2509,7 @@ function ChatPageInner() {
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-                <ContactAvatar conv={selectedConv} gradient size={36} />
+                <ContactAvatar conv={selectedConv} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className={`text-sm font-semibold truncate ${threadTheme ? threadTheme.titleText : 'text-admin-text'}`}>{getContactName(selectedConv)}</p>
@@ -2491,7 +2533,7 @@ function ChatPageInner() {
                 </div>
               </div>
               {/* One-line toolbar: Chat AI + Stage / Labels / Pay / Notes / Search / Export */}
-              <div className="flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain scrollbar-hide">
+              <div className="codiic-thread-tools flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain scrollbar-hide">
               <div className="ml-auto flex items-center gap-1.5">
                 {isMsgChat && (
                 <button
@@ -2922,7 +2964,7 @@ function ChatPageInner() {
                 loadOlderMessages();
               }
             }}
-            className={`flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-2 ${isWaThread ? 'bg-[#efeae2]' : threadTheme ? '' : 'bg-[#f1f1f1] space-y-3'}`}
+            className={`codiic-inbox-canvas flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-2 ${isWaThread ? 'bg-[#efeae2]' : threadTheme ? '' : 'bg-[#f1f1f1] space-y-3'}`}
             style={
               isWaThread
                 ? { backgroundImage: WA_DOODLE }
@@ -3248,18 +3290,17 @@ function ChatPageInner() {
         </div>
       ) : (
         <div
-          className={`flex-1 items-center justify-center ${
+          className={`codiic-inbox-empty flex-1 items-center justify-center ${
             isInboxChannelView ? 'hidden md:flex' : 'hidden md:flex bg-[#f1f1f1]'
           }`}
           style={isInboxChannelView && inboxTheme ? { backgroundColor: inboxTheme.canvasBg } : undefined}
         >
-          <div className="text-center">
-            <MessageSquare className="w-16 h-16 text-admin-border mx-auto mb-4" />
+          <div className="codiic-inbox-empty-inner text-center"><div className="codiic-inbox-empty-art"><MessageSquare size={34} strokeWidth={1.6} /><span><Send size={17} strokeWidth={2} /></span></div>
             <h3 className="text-[15px] font-semibold text-admin-text">
               Select a conversation
             </h3>
             <p className="mt-1 text-[13px] text-admin-text-secondary">
-              Choose a conversation from the sidebar to begin chatting or send a new message
+              Choose a chat from the list or start a new conversation.
             </p>
           </div>
         </div>
@@ -3278,7 +3319,7 @@ function ChatPageInner() {
             <div className="flex-1 overflow-y-auto space-y-1">
               {conversations.filter(c => !forwardSearch || getContactName(c).toLowerCase().includes(forwardSearch.toLowerCase()) || getContactPhone(c).includes(forwardSearch)).map(c => (
                 <button key={c._id} onClick={() => handleForwardMessage(c._id)} className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-[#f6f6f7] text-left">
-                  <div className="w-8 h-8 rounded-full bg-[#f1f1f1] flex items-center justify-center text-admin-text text-sm font-semibold">{getContactInitial(c)}</div>
+                  <ContactAvatar conv={c} size={36} />
                   <div className="min-w-0 flex-1"><p className="text-sm font-medium text-admin-text truncate">{getContactName(c)}</p><p className="text-xs text-admin-text-secondary">{getContactSubtitle(c)}</p></div>
                 </button>
               ))}

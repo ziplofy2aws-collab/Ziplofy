@@ -15,8 +15,9 @@ import {
   Store,
   PanelLeftClose,
   PanelLeftOpen,
-} from "lucide-react";
+} from "@/components/layout/DashboardIconPacks";
 import { displayPersonName, CODIIC_LOGO } from "@/lib/brand";
+import { Check } from "lucide-react";
 import useBranding from "@/lib/useBranding";
 import { GATEWAY_LOGOUT_URL, useAuthStore } from "@/stores/authStore";
 import { useStoreStore } from "@/stores/storeStore";
@@ -32,6 +33,8 @@ import {
   workspaceAvatarClass,
 } from "./admin-header";
 import ClientGlobalSearch from "./ClientGlobalSearch";
+import DashboardThemePicker from "./DashboardThemePicker";
+import { useDashboardNavigation } from "./dashboard-navigation";
 import AppFormModal, { appModalFieldClass, appModalLabelClass } from "@/components/ui/AppFormModal";
 
 function roleDisplay(role?: string | null) {
@@ -95,6 +98,7 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
   const [showPlan, setShowPlan] = useState(false);
   const planRef = useRef<HTMLDivElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [navigationPosition] = useDashboardNavigation(user?._id);
 
   useEffect(() => {
     try {
@@ -209,18 +213,13 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
   const userRole = roleDisplay((user as { role?: string } | null)?.role);
   const planLabel = "Free plan";
 
-  if (shopify) {
-    return (
-      <>
-      <header className={adminHeaderClass}>
-        <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 sm:gap-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,440px)_minmax(0,1fr)] md:px-4">
-          {/* Brand — logo + Free plan dropdown */}
-          <div className="relative z-[1] flex min-w-0 items-center justify-start gap-2">
-            <button
+  const sidebarToggle = (
+    <button
               type="button"
-              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-transparent text-[#101828] transition-colors hover:border-[#e8efe9] hover:bg-[#f4faf5] lg:inline-flex"
-              title={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
-              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
+              className="dashboard-sidebar-toggle hidden h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-transparent text-[#101828] transition-colors hover:border-[#e8efe9] hover:bg-[#f4faf5] lg:inline-flex"
+              title={sidebarOpen ? 'Collapse '+navigationPosition+' sidebar' : 'Open '+navigationPosition+' sidebar'}
+              aria-label={sidebarOpen ? 'Collapse '+navigationPosition+' sidebar' : 'Open '+navigationPosition+' sidebar'}
+              aria-expanded={sidebarOpen}
               onClick={() => {
                 const next = !sidebarOpen;
                 setSidebarOpen(next);
@@ -238,6 +237,16 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                 <PanelLeftOpen className="h-[16px] w-[16px]" strokeWidth={1.75} />
               )}
             </button>
+  );
+
+  if (shopify) {
+    return (
+      <>
+      <header className={adminHeaderClass}>
+        <div className="dashboard-header-grid grid h-full items-center">
+          {/* Brand — logo + Free plan dropdown */}
+          <div className="dashboard-header-brand relative z-[1] flex min-w-0 items-center justify-start gap-2">
+            {navigationPosition === 'left' && sidebarToggle}
             <Link
               href="/client/dashboard"
               className="inline-flex shrink-0 items-center rounded-[10px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b7e4c0]"
@@ -247,10 +256,10 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
               <img
                 src={branding.logo || CODIIC_LOGO}
                 alt={branding.name || "Codiic"}
-                className="h-auto w-28 max-w-full object-contain sm:w-36"
+                className="dashboard-header-logo h-auto max-w-full object-contain"
               />
             </Link>
-            <div className="relative hidden sm:block" ref={planRef}>
+            <div className="relative hidden xl:block" ref={planRef}>
               <button
                 type="button"
                 onClick={() => setShowPlan(!showPlan)}
@@ -311,12 +320,13 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
           </div>
 
           {/* Centered global search (Ctrl + K) */}
-          <div className="relative z-0 flex w-full min-w-0 justify-center overflow-visible md:max-w-[440px]">
+          <div className="dashboard-header-search-slot relative z-0 flex w-full min-w-0 justify-self-center justify-center overflow-visible">
             <ClientGlobalSearch mobileIconOnly className="min-w-0 max-w-full" />
           </div>
 
           {/* Language · compact profile · notifications */}
-          <div className="relative z-[1210] flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
+          <div className="dashboard-header-actions relative z-[1210] flex min-w-0 shrink-0 items-center justify-end">
+            <DashboardThemePicker userId={user?._id} />
             {!isAdmin && (
               <div className="relative" ref={langRef}>
                 <button
@@ -326,7 +336,7 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                   className={adminHeaderControlClass}
                 >
                   <Globe className="h-4 w-4 text-[#6b7a74]" />
-                  <span className="hidden lg:inline">
+                  <span className="hidden xl:inline">
                     {(LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0]).name}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5 text-[#6b7a74]" />
@@ -357,48 +367,48 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                 onClick={() => setShowWsDropdown(!showWsDropdown)}
                 className={`${adminHeaderControlClass} gap-2 pl-1.5 pr-2`}
                 aria-label="Account menu"
+                aria-expanded={showWsDropdown}
+                aria-controls="dashboard-account-menu"
               >
                 <div className={workspaceAvatarClass}>
                   {getInitials(displayPersonName(user?.name) || profileLabel)}
                 </div>
-                <div className="hidden min-w-0 text-left md:block">
-                  <div className="max-w-[128px] truncate text-[13px] font-semibold leading-tight text-[#101828]">
+                <div className="hidden min-w-0 text-left xl:block">
+                  <div className="max-w-[104px] truncate text-[13px] font-semibold leading-tight text-[#101828]">
                     {displayPersonName(user?.name) || activeStore?.storeName || profileLabel}
                   </div>
-                  <div className="max-w-[128px] truncate text-[10px] font-medium leading-tight text-[#8a9a93]">
+                  <div className="max-w-[104px] truncate text-[10px] font-medium leading-tight text-[#8a9a93]">
                     {userRole}
                   </div>
                 </div>
                 <ChevronDown className="hidden h-3.5 w-3.5 text-[#6b7a74] sm:block" />
               </button>
               {showWsDropdown && (
-                <div className={`${adminHeaderDropdownClass} w-64 animate-[orbitly-pop_140ms_ease-out]`}>
-                  <div className="border-b border-[#e8efe9]/80 px-3 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className={workspaceAvatarClass}>
+                <div id="dashboard-account-menu" role="dialog" aria-label="Account and stores" className="dashboard-account-menu animate-[orbitly-pop_140ms_ease-out]" onKeyDown={(event) => { if (event.key === 'Escape') { setShowWsDropdown(false); wsRef.current?.querySelector('button')?.focus(); } }}>
+                  <div className="dashboard-account-profile">
+                    <div className="dashboard-account-avatar">
                         {getInitials(displayPersonName(user?.name) || profileLabel)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-semibold text-[#101828]">
+                    </div>
+                    <div className="dashboard-account-profile-copy">
+                        <div className="dashboard-account-name">
                           {displayPersonName(user?.name) || profileLabel}
                         </div>
-                        <div className="truncate text-[11px] text-[#8a9a93]">
+                        <div className="dashboard-account-meta">
                           {userRole}
                           {currentWorkspace?.name
-                            ? ` · ${displayPersonName(currentWorkspace.name)}`
+                            ? ` \u00b7 ${displayPersonName(currentWorkspace.name)}`
                             : ""}
                         </div>
-                      </div>
                     </div>
                   </div>
 
-                  {showWallet && (
-                    <div className="border-b border-[#e8efe9]/80 py-1">
+                  {showWallet && (showWalletRow || canManageStores) && (
+                    <div className="dashboard-account-content">
                       {showWalletRow ? (
                         <Link
                           href="/client/billing"
                           onClick={() => setShowWsDropdown(false)}
-                          className={adminHeaderDropdownItemClass()}
+                          className="dashboard-account-row"
                         >
                           <Wallet className="h-4 w-4 shrink-0 text-[#616161]" />
                           <span className="min-w-0 flex-1 truncate">Wallet</span>
@@ -409,11 +419,8 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                       ) : null}
                       {canManageStores ? (
                         <>
-                          {stores.length > 0 ? (
-                            <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[#8a8a8a]">
-                              Stores
-                            </div>
-                          ) : null}
+                          <div className="dashboard-account-section-title">Stores <span>{stores.length}</span></div>
+                          <div className="dashboard-account-stores" role="group" aria-label="Switch store">
                           {stores.map((s) => (
                             <button
                               key={s._id}
@@ -422,23 +429,29 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                                 setActiveStoreId(s._id);
                                 setShowWsDropdown(false);
                               }}
-                              className={adminHeaderDropdownItemClass(s._id === activeStore?._id)}
+                              className="dashboard-account-store dashboard-account-row"
+                              aria-pressed={s._id === activeStore?._id}
+                              title={s.storeName}
                             >
-                              <Store className="h-4 w-4 shrink-0 text-[#616161]" />
-                              <span className="min-w-0 flex-1 truncate text-left">{s.storeName}</span>
+                              <span className="dashboard-account-store-icon"><Store className="h-4 w-4" /></span>
+                              <span className="dashboard-account-store-copy">
+                              <span className="dashboard-account-store-name">{s.storeName}</span>
                               {s.subdomain?.subdomain ? (
-                                <span className="max-w-[90px] truncate text-[11px] text-[#8a8a8a]">
+                                <span className="dashboard-account-store-domain">
                                   {s.subdomain.subdomain}
                                 </span>
                               ) : null}
+                              </span>
+                              {s._id === activeStore?._id && <span className="dashboard-account-selected" title="Active store"><Check className="h-3.5 w-3.5" strokeWidth={2.7} /></span>}
                             </button>
                           ))}
+                          </div>
                           <button
                             type="button"
                             onClick={openCreateStoreModal}
-                            className={adminHeaderDropdownItemClass()}
+                            className="dashboard-account-row dashboard-account-create"
                           >
-                            <Plus className="h-4 w-4 shrink-0 text-[#616161]" />
+                            <span className="dashboard-account-action-icon"><Plus className="h-4 w-4" /></span>
                             <span>Create new store</span>
                           </button>
                         </>
@@ -446,17 +459,17 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                     </div>
                   )}
 
-                  <div className="py-1">
+                  <div className="dashboard-account-footer">
                     <button
                       type="button"
                       onClick={() => {
                         setShowWsDropdown(false);
                         logout(isAdmin ? undefined : GATEWAY_LOGOUT_URL);
                       }}
-                      className={`${adminHeaderDropdownItemClass()} text-red-600 hover:bg-red-50 hover:text-red-700`}
+                      className="dashboard-account-row dashboard-account-logout"
                     >
-                      <LogOut className="h-4 w-4 shrink-0" />
-                      <span>Logout</span>
+                      <span className="dashboard-account-action-icon"><LogOut className="h-4 w-4" /></span>
+                      <span>Log out</span>
                     </button>
                   </div>
                 </div>
@@ -520,6 +533,7 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
                 </div>
               )}
             </div>
+            {navigationPosition === 'right' && sidebarToggle}
           </div>
         </div>
       </header>
