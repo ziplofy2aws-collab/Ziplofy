@@ -309,7 +309,7 @@ export function defaultExpandedTreeIds(
 function panelToPreviewNodeId(panel: Panel): string {
   if (panel.kind === 'layout') return `layout:${panel.sectionId}`;
   if (panel.kind === 'layout-block') return `sections.${panel.sectionId}.blocks.${panel.blockId}`;
-  if (panel.kind === 'section') return `layout:${panel.sectionId}`;
+  if (panel.kind === 'section') return `template:${panel.templateId}:${panel.sectionId}`;
   if (panel.kind === 'section-block') {
     return `templates.${panel.templateId}.sections.${panel.sectionId}.blocks.${panel.blockId}`;
   }

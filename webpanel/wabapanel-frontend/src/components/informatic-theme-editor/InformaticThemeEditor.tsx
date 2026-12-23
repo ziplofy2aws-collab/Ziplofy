@@ -196,11 +196,15 @@ export default function InformaticThemeEditor() {
   const [siteNonce, setSiteNonce] = useState(0);
   const siteBridgeRef = useRef<InformaticSiteBridgePost | null>(null);
   const siteEditsRef = useRef<{
-    texts: { path: string; section: string; match: string; text: string }[];
-    images: { path: string; section: string; match: string; image: string }[];
-    menus: { path: string; section: string; items: { label: string; url: string }[] }[];
+    texts: { path: string; section: string; block?: string; match: string; text: string }[];
+    images: { path: string; section: string; block?: string; match: string; image: string }[];
+    menus: { path: string; section: string; block?: string; items: { label: string; url: string }[] }[];
   }>({ texts: [], images: [], menus: [] });
   const sitePreviewActiveRef = useRef(false);
+  // The template the *currently loaded* preview file belongs to. Updated
+  // synchronously in handleSiteReady — `pageId` state lags one render, which
+  // matters for the `binds` message the bridge sends right after `map`.
+  const siteTemplateIdRef = useRef<string>('index');
 
   useEffect(() => {
     setSidebarWidth(readStoredSidebarWidth());
@@ -299,17 +303,18 @@ export default function InformaticThemeEditor() {
     if (!sitePreviewActiveRef.current) return;
     const post = siteBridgeRef.current;
     const section = siteSectionFromPath(path);
+    const block = siteBlockFromPath(path);
     const menuItems = menuItemsFromValue(nextValue);
     if (menuItems) {
       siteEditsRef.current.menus = [
         ...siteEditsRef.current.menus.filter((m) => m.path !== path),
-        { path, section, items: menuItems },
+        { path, section, block, items: menuItems },
       ];
-      post?.({ type: 'set-menu', path, section, items: menuItems });
+      post?.({ type: 'set-menu', path, section, block, items: menuItems });
       return;
     }
     if (typeof prevValue !== 'string' || typeof nextValue !== 'string') return;
-    if (!prevValue || prevValue === nextValue) return;
+    if (prevValue === nextValue) return;
     const isImage =
       /\.(png|jpe?g|webp|gif|avif|svg|mp4)(\?|#|$)/i.test(prevValue) ||
       /\.(png|jpe?g|webp|gif|avif|svg|mp4)(\?|#|$)/i.test(nextValue);
@@ -317,15 +322,15 @@ export default function InformaticThemeEditor() {
       const match = decodeURIComponent(prevValue.split('?')[0].split('/').pop() || '');
       siteEditsRef.current.images = [
         ...siteEditsRef.current.images.filter((i) => i.path !== path),
-        { path, section, match, image: nextValue },
+        { path, section, block, match, image: nextValue },
       ];
-      post?.({ type: 'set-image', path, section, match, src: nextValue });
+      post?.({ type: 'set-image', path, section, block, match, src: nextValue });
     } else {
       siteEditsRef.current.texts = [
         ...siteEditsRef.current.texts.filter((t) => t.path !== path),
-        { path, section, match: prevValue, text: nextValue },
+        { path, section, block, match: prevValue, text: nextValue },
       ];
-      post?.({ type: 'set-text', path, section, match: prevValue, text: nextValue });
+      post?.({ type: 'set-text', path, section, block, match: prevValue, text: nextValue });
     }
   }, []);
 
@@ -353,11 +358,12 @@ export default function InformaticThemeEditor() {
         }));
         const itemsPath = menuItemsPathFromMenuFieldPath(menuFieldPath);
         const section = siteSectionFromPath(itemsPath);
+        const block = siteBlockFromPath(itemsPath);
         siteEditsRef.current.menus = [
           ...siteEditsRef.current.menus.filter((m) => m.path !== itemsPath),
-          { path: itemsPath, section, items: navItems },
+          { path: itemsPath, section, block, items: navItems },
         ];
-        siteBridgeRef.current?.({ type: 'set-menu', path: itemsPath, section, items: navItems });
+        siteBridgeRef.current?.({ type: 'set-menu', path: itemsPath, section, block, items: navItems });
       }
     },
     []
@@ -478,19 +484,27 @@ export default function InformaticThemeEditor() {
   // Element map for the iframe bridge: every editable field's config path →
   // its current display value, tagged onto the matching DOM node so selects,
   // reveals, and live edits hit exact elements instead of fuzzy text.
-  const buildSiteMapItems = useCallback(() => {
+  const buildSiteMapItems = useCallback((templateId?: string) => {
+    const secs =
+      templateId && templateId !== pageId
+        ? listTemplateSectionsForEditor(config, schema, templateId)
+        : templateSections;
     const items: {
       path: string;
       section: string;
       block?: string;
+      blockIdx?: number;
       kind: 'text' | 'image' | 'menu';
       match: string;
       alt?: string;
+      count?: number;
+      sibMatch?: string;
     }[] = [];
     const addFields = (
       fields: EditorFieldDef[] | undefined,
       sectionId: string,
-      blockId?: string
+      blockId?: string,
+      blockIdx?: number
     ) => {
       for (const f of fields || []) {
         if (!f?.path) continue;
@@ -503,14 +517,14 @@ export default function InformaticThemeEditor() {
           const itemsPath = menuItemsPathFromMenuFieldPath(f.path);
           const menu = menuItemsFromValue(getConfigPath(config, itemsPath));
           if (menu) {
-            items.push({ path: itemsPath, section: sectionId, block: blockId, kind: 'menu', match: menu[0].label });
+            items.push({ path: itemsPath, section: sectionId, block: blockId, blockIdx, kind: 'menu', match: menu[0].label, count: menu.length });
           }
           continue;
         }
         if (Array.isArray(v)) {
           const menu = menuItemsFromValue(v);
           if (menu) {
-            items.push({ path: f.path, section: sectionId, block: blockId, kind: 'menu', match: menu[0].label });
+            items.push({ path: f.path, section: sectionId, block: blockId, blockIdx, kind: 'menu', match: menu[0].label, count: menu.length });
           }
           continue;
         }
@@ -526,57 +540,168 @@ export default function InformaticThemeEditor() {
             ? 'image'
             : 'text';
         if (kind === 'text' && v.trim().length < 2) continue;
+        // URL fields pair with the sibling *Label field's anchor — pass its
+        // expected text so the bridge picks the right same-href anchor.
+        const sibMatch = /(url|link|href)$/i.test(lastSeg)
+          ? String(
+              getConfigPath(
+                config,
+                f.path.replace(/(url|link|href)$/i, 'label')
+              ) || ''
+            ).trim()
+          : '';
         items.push({
           path: f.path,
           section: sectionId,
           block: blockId,
+          blockIdx,
           kind,
           match: v,
           alt: typeof dv === 'string' && dv !== v ? dv : undefined,
+          sibMatch: sibMatch || undefined,
         });
       }
     };
-    for (const sec of templateSections) {
+    for (const sec of secs) {
       addFields(sec.settingsFields, sec.id);
-      for (const b of sec.blocks || []) addFields(b.settingsFields, sec.id, b.id);
+      (sec.blocks || []).forEach((b, i) => addFields(b.settingsFields, sec.id, b.id, i));
     }
     for (const [layoutId, entry] of layoutEntries) {
       addFields(entry?.settingsFields, layoutId);
-      for (const b of entry?.blocks || []) addFields(b.settingsFields, layoutId, b.id);
+      (entry?.blocks || []).forEach((b, i) => addFields(b.settingsFields, layoutId, b.id, i));
     }
     return items;
-  }, [config, defaultConfig, templateSections, layoutEntries]);
+  }, [config, defaultConfig, templateSections, layoutEntries, schema, pageId]);
+
+  // Saved-config deltas vs the pack defaults. The server-side preview bakes
+  // in a subset of these; replaying the full diff over the bridge keeps the
+  // preview faithful for fields it can't patch — menu items (arrays), social
+  // URLs (href attrs), and any other saved value it doesn't know about.
+  const buildSavedDeltaEdits = useCallback((templateId?: string) => {
+    const secs =
+      templateId && templateId !== pageId
+        ? listTemplateSectionsForEditor(config, schema, templateId)
+        : templateSections;
+    const texts: { path: string; section: string; block?: string; match: string; text: string }[] = [];
+    const images: { path: string; section: string; block?: string; match: string; image: string }[] = [];
+    const menus: { path: string; section: string; block?: string; items: { label: string; url: string }[] }[] = [];
+    const visit = (fields: EditorFieldDef[] | undefined, sectionId: string, blockId?: string) => {
+      for (const f of fields || []) {
+        if (!f?.path) continue;
+        const v = getConfigPath(config, f.path);
+        const dv = getConfigPath(defaultConfig, f.path);
+        const menuPath = /\.menu(Name)?$/.test(f.path)
+          ? menuItemsPathFromMenuFieldPath(f.path)
+          : Array.isArray(v)
+            ? f.path
+            : null;
+        if (menuPath) {
+          const items = menuItemsFromValue(getConfigPath(config, menuPath));
+          const dItems = menuItemsFromValue(getConfigPath(defaultConfig, menuPath));
+          if (items && JSON.stringify(items) !== JSON.stringify(dItems)) {
+            menus.push({ path: menuPath, section: sectionId, block: blockId, items });
+          }
+          continue;
+        }
+        if (typeof v !== 'string' || typeof dv !== 'string' || v === dv) continue;
+        if (f.type && f.type !== 'text') continue;
+        const lastSeg = f.path.split('.').pop() || '';
+        const isImage =
+          f.widget === 'image' ||
+          f.type === 'image' ||
+          /image|media|avatar|icon|poster|thumb|banner|photo|picture|^logo(url|src)$/i.test(lastSeg);
+        if (!v.trim()) continue;
+        if (isImage) {
+          images.push({
+            path: f.path,
+            section: sectionId,
+            block: blockId,
+            match: decodeURIComponent(dv.split('?')[0].split('/').pop() || ''),
+            image: v,
+          });
+        } else {
+          texts.push({ path: f.path, section: sectionId, block: blockId, match: dv, text: v });
+        }
+      }
+    };
+    for (const sec of secs) {
+      visit(sec.settingsFields, sec.id);
+      for (const b of sec.blocks || []) visit(b.settingsFields, sec.id, b.id);
+    }
+    for (const [layoutId, entry] of layoutEntries) {
+      visit(entry?.settingsFields, layoutId);
+      for (const b of entry?.blocks || []) visit(b.settingsFields, layoutId, b.id);
+    }
+    return { texts, images, menus };
+  }, [config, defaultConfig, templateSections, layoutEntries, schema, pageId]);
 
   // Re-apply the session's unsaved edits after each iframe page load so
   // navigation inside the preview doesn't lose live changes, and re-tag the
   // element map for the newly loaded page.
   const handleSiteReady = useCallback(
     (file: string) => {
-      setSiteFile(file || 'index.html');
+      const loadedFile = file || 'index.html';
+      setSiteFile(loadedFile);
+      // The loaded file determines which template the sidebar/map must target —
+      // navigating inside the iframe (or a stale picker selection) would
+      // otherwise keep posting the previous template's map onto this page and
+      // mis-tag look-alike sections (e.g. index `hero` onto `pkg-hero`).
+      const fileTemplateId = loadedFile.replace(/\.html?$/i, '') || 'index';
+      siteTemplateIdRef.current = fileTemplateId;
+      if (fileTemplateId !== pageId) {
+        setPageId(fileTemplateId as InformaticPreviewPageId);
+        setPagePickerValue({
+          kind: 'template',
+          templateId: fileTemplateId as InformaticPreviewPageId,
+        });
+        setSelectedNodeId(null);
+        setSettingsSheetOpen(false);
+        setPanel({ kind: 'layout', sectionId: 'header' });
+      }
       const post = siteBridgeRef.current;
       if (!post) return;
-      const mapItems = buildSiteMapItems();
+      const mapItems = buildSiteMapItems(fileTemplateId);
       if (mapItems.length) post({ type: 'map', items: mapItems });
+      const deltas = buildSavedDeltaEdits(fileTemplateId);
+      if (deltas.texts.length) post({ type: 'apply-texts', items: deltas.texts });
+      for (const menu of deltas.menus) {
+        post({ type: 'set-menu', path: menu.path, section: menu.section, block: menu.block, items: menu.items });
+      }
+      for (const img of deltas.images) {
+        post({ type: 'set-image', path: img.path, section: img.section, block: img.block, match: img.match, src: img.image });
+      }
       const { texts, images, menus } = siteEditsRef.current;
       if (texts.length) post({ type: 'apply-texts', items: texts });
       for (const menu of menus) {
-        post({ type: 'set-menu', path: menu.path, section: menu.section, items: menu.items });
+        post({ type: 'set-menu', path: menu.path, section: menu.section, block: menu.block, items: menu.items });
       }
       for (const img of images) {
-        post({ type: 'set-image', path: img.path, section: img.section, match: img.match, src: img.image });
+        post({ type: 'set-image', path: img.path, section: img.section, block: img.block, match: img.match, src: img.image });
       }
       // Re-mark the currently selected section so the selection rectangle
-      // survives page loads/navigations.
+      // survives page loads/navigations. When the file switch just moved us
+      // to another template the panel was reset to the layout header.
+      const effectivePanel: Panel =
+        fileTemplateId !== pageId ? { kind: 'layout', sectionId: 'header' } : panel;
       const sectionId =
-        panel.kind === 'section' ||
-        panel.kind === 'section-block' ||
-        panel.kind === 'layout' ||
-        panel.kind === 'layout-block'
-          ? panel.sectionId
+        effectivePanel.kind === 'section' ||
+        effectivePanel.kind === 'section-block' ||
+        effectivePanel.kind === 'layout' ||
+        effectivePanel.kind === 'layout-block'
+          ? effectivePanel.sectionId
           : null;
-      post({ type: 'reveal', id: sectionId || '', section: sectionId || '' });
+      const blockId =
+        effectivePanel.kind === 'section-block' || effectivePanel.kind === 'layout-block'
+          ? effectivePanel.blockId
+          : null;
+      post({
+        type: 'reveal',
+        id: sectionId || '',
+        section: sectionId || '',
+        block: blockId || '',
+      });
     },
-    [buildSiteMapItems, panel]
+    [buildSiteMapItems, buildSavedDeltaEdits, panel, pageId]
   );
 
   useEffect(() => {
@@ -748,6 +873,133 @@ export default function InformaticThemeEditor() {
   // the clicked element's tagged config section/block (data-inf-section /
   // data-inf-block, set by the element map), plus a semantic landmark
   // (header/footer/nav) when nothing was tagged yet.
+  // The bridge reports each tagged element's original DOM text/src back as a
+  // "bind". Persisting it under config.editorBindings lets saved edits apply
+  // to elements whose fields never existed in the pack defaults.
+  const handleSiteBinds = useCallback(
+    (
+      items: {
+        path: string;
+        match?: string;
+        kind?: string;
+        section?: string;
+        label?: string;
+        items?: { label: string; url: string }[];
+        fields?: { role: string; match: string }[];
+      }[]
+    ) => {
+      if (!items.length) return;
+      // The loaded file's template — `pageId` state can lag one render here.
+      const tid = siteTemplateIdRef.current;
+      const secs =
+        tid !== pageId
+          ? listTemplateSectionsForEditor(config, schema, tid)
+          : templateSections;
+      // Resolve real config paths for schema-less menu lists up front so the
+      // map re-post stays outside the (possibly double-invoked) updater.
+      const menuSeeds = items
+        .filter((b) => b.kind === 'menuItems' && b.section && Array.isArray(b.items) && b.items.length)
+        .map((b) => {
+          const isTemplate = secs.some((s) => s.id === b.section);
+          const isLayout = layoutEntries.some(([id]) => id === b.section);
+          const realPath = isTemplate
+            ? `templates.${tid}.sections.${b.section}.settings.items`
+            : isLayout
+              ? `sections.${b.section}.settings.items`
+              : null;
+          return realPath
+            ? {
+                realPath,
+                section: b.section!,
+                // The items editor uses `href`; the bridge accepts both keys.
+                items: b.items!.map((i) => ({ label: i.label, href: i.url })),
+              }
+            : null;
+        })
+        .filter(
+          (x): x is { realPath: string; section: string; items: { label: string; href: string }[] } =>
+            Boolean(x)
+        );
+      // Whole sections the schema never models (static-only page content) get
+      // seeded into config so they appear in the tree with real field paths.
+      const sectionSeeds = items
+        .filter((b) => b.kind === 'autoSection' && b.section && b.fields?.length)
+        .map((b) => ({
+          sectionId: b.section!,
+          label: b.label || b.section!,
+          fields: b.fields!.map((f) => ({
+            role: f.role,
+            match: f.match,
+            path: `templates.${tid}.sections.${b.section}.settings.${f.role}`,
+          })),
+        }));
+
+      setConfig((prev) => {
+        let next = prev;
+        const binds = { ...((prev.editorBindings as Record<string, unknown>) || {}) };
+        let changed = false;
+        for (const b of items) {
+          if (b.path && b.match && binds[b.path] !== b.match) {
+            binds[b.path] = b.match;
+            changed = true;
+          }
+        }
+        for (const seed of menuSeeds) {
+          binds[seed.realPath] = seed.items;
+          changed = true;
+          if (!Array.isArray(getConfigPath(next, seed.realPath))) {
+            next = setConfigPath(next, seed.realPath, seed.items);
+          }
+        }
+        for (const seed of sectionSeeds) {
+          const secPath = `templates.${tid}.sections.${seed.sectionId}`;
+          if (!getConfigPath(next, secPath)) {
+            const settings: Record<string, unknown> = {};
+            for (const f of seed.fields) settings[f.role] = f.match;
+            next = setConfigPath(next, secPath, {
+              id: seed.sectionId,
+              type: 'content',
+              enabled: true,
+              settings,
+            });
+            const order =
+              (getConfigPath(next, `templates.${tid}.section_order`) as string[] | undefined) || [];
+            next = setConfigPath(next, `templates.${tid}.section_order`, [...order, seed.sectionId]);
+            changed = true;
+          }
+          for (const f of seed.fields) {
+            if (f.match && binds[f.path] !== f.match) {
+              binds[f.path] = f.match;
+              changed = true;
+            }
+          }
+        }
+        return changed ? { ...next, editorBindings: binds } : next;
+      });
+      const remap: Record<string, unknown>[] = [
+        ...menuSeeds.map((s) => ({
+          path: s.realPath,
+          section: s.section,
+          kind: 'menu',
+          match: s.items[0].label,
+          count: s.items.length,
+        })),
+        ...sectionSeeds.flatMap((s) =>
+          s.fields.map((f) => ({
+            path: f.path,
+            section: s.sectionId,
+            kind: f.role === 'mediaImageUrl' ? 'image' : 'text',
+            match: f.match,
+          }))
+        ),
+      ];
+      if (remap.length) {
+        siteBridgeRef.current?.({ type: 'map', items: remap });
+      }
+    },
+    [templateSections, layoutEntries, pageId, config, schema]
+  );
+
   const handleSiteSelect = useCallback(
     (sel: InformaticSiteSelection) => {
       const sectionId =
@@ -1196,6 +1448,7 @@ export default function InformaticThemeEditor() {
                   onReady={handleSiteReady}
                   onPages={setSitePages}
                   onSelect={handleSiteSelect}
+                  onBinds={handleSiteBinds}
                   bridgeRef={siteBridgeRef}
                 />
               ) : (

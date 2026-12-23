@@ -1099,11 +1099,43 @@ const updateClientIndustry = async (req, res) => {
     }
 
     const industry = String(req.body.industry || '').trim();
-    // Empty industry = user deselected — allowed, clears all sector workspaces.
-    if (industry && !SERVICE_INDUSTRY_IDS.has(industry)) {
+    const currentIndustry = String(user.featureOverrides?.industry || '').trim();
+    // Industry is locked once selected — no deselect, no switching.
+    if (currentIndustry && industry !== currentIndustry) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your business sector is locked once selected and cannot be changed',
+      });
+    }
+    if (!industry) {
+      return res.status(400).json({
+        success: false,
+        message: 'A business sector is required — pick one instead of removing it',
+      });
+    }
+    if (!SERVICE_INDUSTRY_IDS.has(industry)) {
       return res.status(400).json({
         success: false,
         message: 'Choose a valid service-sector business',
+      });
+    }
+    // Re-selecting the same locked sector is an idempotent no-op.
+    if (currentIndustry === industry) {
+      const features = await getOwnerFeatures(user._id);
+      const selected = Array.isArray(user.featureOverrides?.selectedModules)
+        ? user.featureOverrides.selectedModules
+        : [];
+      return res.json({
+        success: true,
+        data: {
+          ...publicCatalog(industry, selected),
+          features,
+          featureOverrides: {
+            selectedModules: selected,
+            industry,
+            profileComplete: Boolean(user.featureOverrides?.profileComplete),
+          },
+        },
       });
     }
 

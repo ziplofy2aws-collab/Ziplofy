@@ -683,20 +683,77 @@ const IMAGE_SETTING_RE = /image|img|photo|picture|avatar|logo|poster|media/i;
 const looksLikeImageRef = (v) =>
   /\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i.test(String(v || '')) ||
   /^https?:\/\//i.test(String(v || ''));
+const looksLikeUrl = (v) =>
+  /^(https?:|mailto:|tel:|\/|#)/i.test(String(v || '')) ||
+  /\.html?(?:[?#].*)?$/i.test(String(v || ''));
 
 /**
  * Diff saved config against the pack defaults and collect content edits the
- * user made in the editor (headings/titles/labels + swapped images).
+ * user made in the editor (headings/titles/labels + swapped images + menus +
+ * link/social URL fields).
  */
 function collectContentOverrides(defaultCfg, saved) {
-  const out = { texts: [], images: [] };
+  const out = { texts: [], images: [], links: [] };
   if (!saved) return out;
   const seen = new Set();
-  const visit = (dObj, sObj) => {
+  const visitMenuItems = (dItems, sItems) => {
+    if (!Array.isArray(dItems) || !Array.isArray(sItems)) return;
+    for (let i = 0; i < Math.min(dItems.length, sItems.length); i++) {
+      const dIt = dItems[i];
+      const sIt = sItems[i];
+      if (!dIt || !sIt) continue;
+      const dLabel = String(dIt.label || '').trim();
+      const sLabel = String(sIt.label || '').trim();
+      if (dLabel && sLabel && dLabel !== sLabel && !seen.has(`t:menu:${dLabel}`)) {
+        seen.add(`t:menu:${dLabel}`);
+        out.texts.push({ match: dLabel, text: sLabel });
+      }
+      const dUrl = String(dIt.url || dIt.href || '').trim();
+      const sUrl = String(sIt.url || sIt.href || '').trim();
+      if (dUrl && sUrl && dUrl !== sUrl && !seen.has(`l:menu:${dUrl}`)) {
+        seen.add(`l:menu:${dUrl}`);
+        out.links.push({ match: dUrl, url: sUrl });
+      }
+    }
+  };
+  const bindings =
+    saved && saved.editorBindings && typeof saved.editorBindings === 'object'
+      ? saved.editorBindings
+      : {};
+  const visit = (dObj, sObj, pathPrefix) => {
     if (!dObj || !sObj) return;
     for (const [k, sv] of Object.entries(sObj)) {
-      if (typeof sv !== 'string' || !sv.trim()) continue;
       const dv = dObj[k];
+      const fullPath = pathPrefix ? `${pathPrefix}.${k}` : k;
+      if (Array.isArray(sv) && /items|links|menu/i.test(k)) {
+        // For bridge-seeded lists the "defaults" live in editorBindings.
+        const dItems = Array.isArray(dv) ? dv : bindings[fullPath];
+        visitMenuItems(dItems, sv);
+        continue;
+      }
+      if (typeof sv !== 'string' || !sv.trim()) continue;
+      // Field synthesized by the editor for content the pack never modeled —
+      // its DOM match was reported back by the bridge into editorBindings.
+      if ((dv === undefined || dv === null || dv === '') && bindings[fullPath]) {
+        const bind = String(bindings[fullPath] || '').trim();
+        const key = k.toLowerCase();
+        if (!bind || bind === sv) continue;
+        if (IMAGE_SETTING_RE.test(key) && looksLikeImageRef(sv)) {
+          if (!seen.has(`i:b:${fullPath}`)) {
+            seen.add(`i:b:${fullPath}`);
+            out.images.push({ match: bind, src: sv });
+          }
+        } else if (looksLikeUrl(bind) && looksLikeUrl(sv)) {
+          if (!seen.has(`l:b:${fullPath}`)) {
+            seen.add(`l:b:${fullPath}`);
+            out.links.push({ match: bind, url: sv });
+          }
+        } else if (!seen.has(`t:b:${fullPath}`)) {
+          seen.add(`t:b:${fullPath}`);
+          out.texts.push({ match: bind, text: sv });
+        }
+        continue;
+      }
       if (typeof dv !== 'string' || !dv.trim() || dv === sv) continue;
       const key = k.toLowerCase();
       const sig = `${key}:${dv}`;
@@ -708,28 +765,31 @@ function collectContentOverrides(defaultCfg, saved) {
           seen.add(`i:${sig}`);
           out.images.push({ match: dv, src: sv });
         }
+      } else if (looksLikeUrl(dv) && looksLikeUrl(sv) && !seen.has(`l:${sig}`)) {
+        seen.add(`l:${sig}`);
+        out.links.push({ match: dv, url: sv });
       }
     }
   };
-  const walkSections = (dSecs, sSecs) => {
-    if (!dSecs || !sSecs) return;
+  const walkSections = (dSecs, sSecs, prefix) => {
+    if (!sSecs) return;
     for (const [sid, sSec] of Object.entries(sSecs)) {
-      const dSec = dSecs[sid];
-      if (!dSec) continue;
-      visit(dSec.settings || {}, sSec.settings || {});
-      const dBlocks = dSec.blocks || {};
+      const dSec = (dSecs || {})[sid];
+      const secPrefix = `${prefix}.${sid}.settings`;
+      visit(dSec?.settings || {}, sSec.settings || {}, secPrefix);
+      const dBlocks = dSec?.blocks || {};
       const sBlocks = sSec.blocks || {};
       for (const [bid, sBlock] of Object.entries(sBlocks)) {
-        visit(dBlocks[bid]?.settings || {}, sBlock.settings || {});
+        visit(dBlocks[bid]?.settings || {}, sBlock.settings || {}, `${prefix}.${sid}.blocks.${bid}.settings`);
       }
     }
   };
   const dTpl = defaultCfg?.templates || {};
   const sTpl = saved.templates || {};
   for (const [tid, sT] of Object.entries(sTpl)) {
-    walkSections(dTpl[tid]?.sections || {}, sT.sections || {});
+    walkSections(dTpl[tid]?.sections || {}, sT.sections || {}, `templates.${tid}.sections`);
   }
-  walkSections(defaultCfg?.sections || {}, saved.sections || {});
+  walkSections(defaultCfg?.sections || {}, saved.sections || {}, 'sections');
   // Layout blocks can also sit directly under layout settings in some packs.
   return out;
 }
@@ -845,6 +905,11 @@ function applyContentOverrides(html, overrides) {
     if (!base) continue;
     const re = new RegExp(`(\\b(?:src|poster|href|data-src)=["'])[^"']*${escapeRegExp(base)}([^"']*["'])`, 'i');
     if (re.test(out)) out = out.replace(re, `$1${toStoreMediaProxyUrl(src)}$2`);
+  }
+  for (const { match, url } of overrides.links || []) {
+    if (!match || !url) continue;
+    const re = new RegExp(`(href=["'])${escapeRegExp(match)}(["'])`, 'i');
+    if (re.test(out)) out = out.replace(re, `$1${url}$2`);
   }
   return out;
 }
@@ -997,17 +1062,39 @@ const EDITOR_BRIDGE_SNIPPET = `<script>(function(){
 if (window.__informaticSiteBridge) return; window.__informaticSiteBridge = true;
 var inspector = false;
 function post(m){ try { window.parent && window.parent.postMessage(Object.assign({__informaticSite:true}, m), '*'); } catch (e) {} }
-function norm(s){ return String(s||'').replace(/\\s+/g,' ').trim(); }
+function norm(s){
+  // Collapse whitespace AND unify typographic punctuation — theme copy uses
+  // curly quotes/dashes while config values often use plain ASCII.
+  return String(s||'')
+    .replace(/[\\u2018\\u2019\\u02BC]/g, "'")
+    .replace(/[\\u201C\\u201D]/g, '"')
+    .replace(/[\\u2013\\u2014]/g, '-')
+    .replace(/\\s+/g,' ').trim();
+}
+/* textContent glues words split by <br>/<em> ("Passion<br>for" →
+ * "Passionfor") — walk child nodes and keep element boundaries as spaces. */
+function spacedText(el){
+  var t = '';
+  for (var i = 0; i < el.childNodes.length; i++) {
+    var n = el.childNodes[i];
+    t += n.nodeType === 3 ? n.nodeValue : ' ' + (n.textContent || '');
+  }
+  return norm(t);
+}
 function fileName(){ return location.pathname.split('/').pop() || 'index.html'; }
+/* The config section an element belongs to: prefer the enclosing <section>;
+ * otherwise the nearest landmark/id'd container — never an inner <ul>/<article>
+ * that would fragment the section's scope. */
 function sectionOf(el){
-  var n = el;
+  var n = el, found = null;
   while (n && n !== document.body && n !== document.documentElement) {
     var tag = n.tagName ? n.tagName.toLowerCase() : '';
-    if (/^(section|header|footer|main|nav|article|aside|form|ul|table)$/.test(tag)) return n;
-    if (n.id && !/^(root|app|main-menu|menu)$/i.test(n.id)) return n;
+    if (tag === 'section') return n;
+    if (!found && /^(header|footer|main|nav|article|aside|form)$/.test(tag)) found = n;
+    if (!found && n.id && !/^(root|app|main-menu|menu)$/i.test(n.id)) found = n;
     n = n.parentElement;
   }
-  return null;
+  return found;
 }
 function headingOf(el){
   var h = el && el.querySelector ? el.querySelector('h1,h2,h3,h4,[class*="title"],[class*="heading"]') : null;
@@ -1058,6 +1145,9 @@ function findByText(text, scope, skipTagged){
     if (skipTagged && tagged) continue;
     if (!best && tc.indexOf(t) === 0 && tc.length < t.length + 60) best = el;
     else if (!best && tc.indexOf(t) >= 0 && tc.length < t.length * 4 + 80) best = el;
+    // Field value may concatenate siblings ("Bali Indonesia" = name + region)
+    // — an element whose own text is a value prefix is still its best target.
+    else if (!best && tc.length >= 4 && t.indexOf(tc) === 0) best = el;
   }
   return best || bestTagged;
 }
@@ -1065,15 +1155,16 @@ function findByText(text, scope, skipTagged){
  * markup still lands on the right element by structural role. */
 var FIELD_ROLE_SEL = [
   [/eyebrow|kicker|overline|tagline|badge/i, 'small,[class*="eyebrow"],[class*="kicker"],[class*="overline"],[class*="badge"]'],
+  // sub-heading roles BEFORE heading — 'subheading' contains 'heading'
+  [/subheading|subtitle|lede|caption|description|summary|blurb|body|text/i, '[class*="sub"],[class*="desc"],[class*="text"],[class*="lede"],[class*="caption"],[class*="tagline"],[class*="blurb"],[class*="body"],p'],
   [/heading|title|headline/i, 'h1,h2,h3,[class*="title"],[class*="heading"],[class*="headline"]'],
-  [/subheading|subtitle|description|lede|caption|text|body/i, '[class*="sub"],[class*="desc"],[class*="text"],[class*="lede"],[class*="caption"],p'],
   [/cta|button|action/i, 'a[class*="btn"],a[class*="cta"],button,[class*="btn"],[class*="cta"]'],
-  [/link|url|href/i, 'a[href]'],
   [/label/i, 'a[class*="btn"],[class*="btn"],[class*="cta"],label,[class*="link"]'],
-  [/blurb|summary|about|quote/i, '[class*="tagline"],[class*="blurb"],[class*="about"],[class*="quote"],p'],
-  [/name|author/i, '[class*="name"],[class*="author"],strong,b'],
+  [/link|url|href/i, 'a[href]'],
+  [/name|author/i, '[class*="name"],[class*="author"]'],
   [/price|cost|amount/i, '[class*="price"],[class*="cost"],[class*="amount"]'],
   [/duration|days|nights|date/i, '[class*="duration"],[class*="days"],time,[class*="date"]'],
+  [/location|place|region|country/i, '[class*="loc"],[class*="place"],[class*="region"],[class*="country"]'],
 ];
 function roleSelector(path){
   var key = String(path || '').split('.').pop() || '';
@@ -1094,15 +1185,19 @@ function findUntagged(scope, selector){
 /* URL-valued fields (socials, links) match anchors by href, not text. */
 function findLinkEl(match, scope){
   var u = String(match || '').trim();
-  if (!/^https?:\\/\\//i.test(u) && !/^mailto:|^tel:/i.test(u)) return null;
+  var isAbs = /^https?:\\/\\//i.test(u) || /^mailto:|^tel:/i.test(u);
+  var isRel = !isAbs && /^(\\/|#|[a-z0-9_-]+\\.html)/i.test(u) && u.length > 1;
+  if (!isAbs && !isRel) return null;
   var els = (scope || document).querySelectorAll('a[href]');
   var host = '';
-  try { host = new URL(u).host || ''; } catch (e) {}
+  if (isAbs) { try { host = new URL(u).host || ''; } catch (e) {} }
   var taggedHit = null;
   for (var i = 0; i < els.length; i++) {
     var h = els[i].getAttribute('href') || '';
-    var hit = h === u || (h.length > 3 && u.indexOf(h) === 0) ||
-              (host && h.indexOf(host) >= 0);
+    var hit = h === u ||
+              (isAbs && ((h.length > 3 && u.indexOf(h) === 0) || (host && h.indexOf(host) >= 0))) ||
+              (isRel && (h === u || h.split('?')[0] === u.split('?')[0] ||
+                h.split('/').pop() === u.split('/').pop()));
     if (!hit) continue;
     if (!els[i].hasAttribute('data-inf-path')) return els[i];
     if (!taggedHit) taggedHit = els[i];
@@ -1113,14 +1208,77 @@ function findLinkEl(match, scope){
  * role-matched untagged element → any untagged text element → tagged exact
  * match last. */
 function findFieldEl(it, scope){
-  var el = findByText(it.match, scope, true) || findByText(it.alt, scope, true) ||
-           findLinkEl(it.match, scope) || findLinkEl(it.alt, scope);
+  // Url fields pair with the sibling Label field's anchor (primaryUrl ↔
+  // primaryLabel) — href alone can't tell same-href CTAs apart.
+  var isUrlField = /(url|link|href)$/i.test(String(it.path || '').split('.').pop() || '');
+  var sib = isUrlField ? byPath(String(it.path).replace(/(url|link|href)$/i, 'Label')) : null;
+  // The sibling label's expected text identifies the right anchor among
+  // several sharing the same href.
+  var sibAnchor = null;
+  if (isUrlField && it.sibMatch) {
+    var as = (scope || document).querySelectorAll('a[href]');
+    for (var ai = 0; ai < as.length; ai++) {
+      if (spacedText(as[ai]).indexOf(String(it.sibMatch)) !== -1) { sibAnchor = as[ai]; break; }
+    }
+  }
+  // When a sibling-label hint exists, only that anchor is a valid target —
+  // an href match alone could steal a different CTA sharing the URL.
+  var el = sib || sibAnchor ||
+           (isUrlField && it.sibMatch ? null :
+             (findByText(it.match, scope, true) || findByText(it.alt, scope, true) ||
+              findLinkEl(it.match, scope) || findLinkEl(it.alt, scope)));
   if (el && !el.hasAttribute('data-inf-path')) return el;
+  // URL-valued fields: only href/text matches are trustworthy — a generic
+  // role fallback would tag an unrelated anchor that then gets its href
+  // overwritten.
+  var mv = String(it.match || it.alt || '').trim();
+  if (/^(https?:\\/\\/|mailto:|tel:|\\/|#|[a-z0-9_-]+\\.html)/i.test(mv)) {
+    return sib || sibAnchor || el || null;
+  }
   var rs = roleSelector(it.path);
   return (rs && findUntagged(scope, rs)) || el;
 }
 /* Nearest repeated-card/container ancestor — the DOM region a block's
  * fields live in, so block selects tag the whole card not one leaf. */
+/* Named blocks (logo, menu, brand, social, legal…) resolve semantically —
+ * positional nth-card mapping is only for anonymous f1..f6 card ids. */
+var BLOCK_HINTS = {
+  logo: '[class*="brand"],[class*="logo"],[id*="logo"],[id*="brand"]',
+  brand: '[class*="brand"],[class*="logo"]',
+  menu: 'nav,[class*="menu"],[class*="nav__"],[id*="menu"]',
+  nav: 'nav,[class*="nav__"],[id*="nav"]',
+  cta: '[class*="cta"],[class*="btn"]',
+  social: '[class*="social"],[id*="social"]',
+  legal: '[class*="legal"],[class*="policy"],[id*="legal"]',
+  announcement: '[class*="announce"],[id*="announce"],[class*="topbar"]',
+  search: '[class*="search"],[id*="search"]',
+  cart: '[class*="cart"],[id*="cart"]',
+  account: '[class*="account"],[class*="user"],[id*="account"]'
+};
+function blockSemanticEl(blockId, scope){
+  var s = String(blockId || '').toLowerCase().replace(/[^a-z]/g, '');
+  for (var key in BLOCK_HINTS) {
+    if (s !== key && s.indexOf(key) !== 0) continue;
+    var hit = (scope || document).querySelector(BLOCK_HINTS[key]);
+    if (hit) return hit;
+  }
+  return null;
+}
+/* Positional block scope: the nth outermost card-ish element inside a
+ * section — f1→card1, f2→card2 — before any data-inf-block tags exist. */
+function blockByIndex(scope, idx){
+  if (!scope || idx == null || idx < 0) return null;
+  var els = scope.querySelectorAll('article,li,figure,[class*="card"],[class*="slide"],[class*="-item"],[class*="item-"],[class*="-col"],[class*="col-"]');
+  var tops = [];
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i], skip = false;
+    for (var j = 0; j < tops.length; j++) {
+      if (tops[j].contains(el)) { skip = true; break; }
+    }
+    if (!skip) tops.push(el);
+  }
+  return tops[idx] || null;
+}
 function blockScopeEl(el){
   return (el.closest && el.closest('a,article,li,figure,[class*="card"],[class*="-item"],[class*="item-"],[class*="slide"],td')) || el;
 }
@@ -1146,8 +1304,18 @@ function semanticScope(sec){
   var esc = s.replace(/[^a-z0-9_-]/g, '');
   if (!esc) return null;
   try {
-    return document.querySelector('section#' + esc + ',section[id*="' + esc + '"],section[class*="' + esc + '"]') ||
-           document.querySelector('[id="' + esc + '"],[id*="' + esc + '"],[class*="' + esc + '"],[data-section="' + esc + '"]');
+    var hit =
+      document.querySelector('section#' + esc + ',section[id*="' + esc + '"],section[class*="' + esc + '"]') ||
+      document.querySelector('[id="' + esc + '"],[id*="' + esc + '"],[class*="' + esc + '"],[data-section="' + esc + '"]');
+    if (hit) return hit;
+    // Whole-page sections (page_main, page_main_2, content, …) have no element
+    // named after the section id — scope to the first section inside <main>
+    // (the page hero). Sibling sections get auto-discovered separately.
+    if (/main|content|body|^page/.test(s)) {
+      var mn = document.querySelector('main');
+      return (mn && (mn.querySelector(':scope > section') || mn.querySelector('section'))) || mn;
+    }
+    return null;
   } catch (e) { return null; }
 }
 /* Tag a section element unless it's a landmark that semantically belongs to
@@ -1170,9 +1338,18 @@ function bySection(sec){
   try { return document.querySelector('[data-inf-section="' + String(sec).replace(/"/g,'') + '"]'); }
   catch (e) { return null; }
 }
-function byBlock(b){
+function byBlock(b, scope){
   if (!b) return null;
-  try { return document.querySelector('[data-inf-block="' + String(b).replace(/"/g,'') + '"]'); }
+  var sel = '[data-inf-block="' + String(b).replace(/"/g,'') + '"]';
+  try {
+    // Block ids repeat across sections (f1..f6) — a scoped lookup must never
+    // escape the owning section or it will steal another section's block.
+    if (scope) {
+      if (scope.getAttribute && scope.getAttribute('data-inf-block') === String(b)) return scope;
+      return scope.querySelector(sel);
+    }
+    return document.querySelector(sel);
+  }
   catch (e) { return null; }
 }
 function findImageEl(match, scope){
@@ -1211,10 +1388,21 @@ function findImageEl(match, scope){
   } catch (e) {}
   return taggedHit;
 }
-function firstMediaEl(scope){
-  var els = (scope || document).querySelectorAll('img[src],[style*="background"],[class*="bg-"],[class*="-bg"],[class*="image"],[class*="media"],[class*="mark"],video,source,svg');
-  for (var i = 0; i < els.length; i++) {
-    if (!els[i].hasAttribute('data-inf-path')) return els[i];
+/* First available media element in scope. prefer icon puts icon-ish
+ * elements first so an icon field claims the card's icon slot (arrow svg)
+ * instead of fighting mediaImageUrl for the primary photo. */
+function firstMediaEl(scope, prefer){
+  // Real media elements before class-named containers — otherwise a wrapping
+  // div.media / div.-bg gets claimed ahead of the <img> inside it.
+  var selImg = 'img[src],img[srcset],source[srcset],video,picture';
+  var selBg = '[style*="background"],[class*="bg-"],[class*="-bg"],[class*="image"],[class*="media"]';
+  var selIcon = 'svg,[class*="icon"],[class*="arrow"],[class*="mark"],[class*="badge"]';
+  var order = prefer === 'icon' ? [selIcon, selImg, selBg] : [selImg, selIcon, selBg];
+  for (var k = 0; k < order.length; k++) {
+    var els = (scope || document).querySelectorAll(order[k]);
+    for (var i = 0; i < els.length; i++) {
+      if (!els[i].hasAttribute('data-inf-path')) return els[i];
+    }
   }
   return null;
 }
@@ -1240,6 +1428,19 @@ function setImageEl(el, src){
     el.style.backgroundImage = 'url("' + src + '")';
   }
 }
+/* Editing an element another field owns corrupts that field — reject. */
+function foreignOwned(el, path){
+  if (!el || !path) return false;
+  var claimed = el.getAttribute && el.getAttribute('data-inf-path');
+  if (!claimed || claimed === path || claimed.indexOf('__auto:') === 0) return false;
+  // label↔url field pairs legitimately share one anchor (e.g. primaryLabel /
+  // primaryUrl on the same CTA) — don't treat the sibling claim as foreign.
+  if (el.tagName === 'A') {
+    var strip = function(p){ return String(p).replace(/(label|url|link|href|text)$/i, ''); };
+    if (strip(claimed) === strip(path)) return false;
+  }
+  return true;
+}
 /* Write a field value: URLs go to href on anchors, everything else to text. */
 function applyFieldValue(el, value){
   if (!el) return;
@@ -1257,41 +1458,106 @@ function findMenuEl(match, scope){
 }
 /* Replace only an anchor's text, preserving inner icons (chevron svgs). */
 function setLinkText(a, label){
+  // Prefer the anchor's own label element (chips often wrap the label in a
+  // span so icons/decorations can sit beside it).
+  var labelEl =
+    a.querySelector('[class*="label"],[class*="text"],[class*="title"]') ||
+    (function(){
+      var spans = a.querySelectorAll('span');
+      for (var i = 0; i < spans.length; i++) if (hasOwnText(spans[i])) return spans[i];
+      return null;
+    })();
+  if (labelEl) {
+    labelEl.textContent = label;
+    return;
+  }
   for (var i = a.childNodes.length - 1; i >= 0; i--) {
     if (a.childNodes[i].nodeType === 3) a.removeChild(a.childNodes[i]);
   }
   a.insertBefore(document.createTextNode(label + ' '), a.firstChild);
 }
+/* Strip a dropdown li down to a plain item — removes the submenu markup,
+ * chevron icon and dropdown classes so a flat item renders flat. */
+function flattenMenuItem(li){
+  if (!li) return;
+  var a = li.querySelector(':scope > a') || li.querySelector('a');
+  var hadDropdown =
+    /dropdown/i.test(li.className || '') || Boolean(li.querySelector('ul'));
+  var kids = Array.prototype.slice.call(li.children);
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i] !== a && kids[i].parentNode === li) li.removeChild(kids[i]);
+  }
+  // Only strip chevron svgs when the item actually had a submenu — chip icons
+  // and other decorations inside plain items must survive.
+  if (a && hadDropdown) {
+    var svgs = a.querySelectorAll('svg');
+    for (var j = 0; j < svgs.length; j++) svgs[j].parentNode.removeChild(svgs[j]);
+  }
+  li.className = String(li.className || '').replace(/\\S*dropdown\\S*/g, '').trim();
+}
 function rebuildMenu(list, items){
   if (!list) return;
-  var anchors = list.querySelectorAll('a');
-  for (var i = 0; i < anchors.length; i++) {
+  // Editable menu items only — skip utility entries (mobile-only actions etc.).
+  var tops = Array.prototype.slice.call(list.children).filter(function(c){
+    return c.tagName === 'LI' && !/--mobile/.test(c.className || '');
+  });
+  var topAnchors = tops.map(function(li){ return li.querySelector(':scope > a') || li.querySelector('a'); }).filter(Boolean);
+  if (items.length <= topAnchors.length) {
+    // Flat render: one item per top-level entry; leftover items removed whole.
+    for (var i = 0; i < tops.length; i++) {
+      var it = items[i];
+      if (it && it.label) {
+        flattenMenuItem(tops[i]);
+        var a = tops[i].querySelector(':scope > a') || tops[i].querySelector('a');
+        if (a) { setLinkText(a, it.label); if (it.url) a.setAttribute('href', it.url); }
+      } else {
+        list.removeChild(tops[i]);
+      }
+    }
+    return;
+  }
+  // Doc-order pairing: item i -> editable anchor i (parents, then their children).
+  // Anchors beyond the items list are left untouched — themes often render more
+  // links than the editable menu field models.
+  var anchors = [];
+  for (var t = 0; t < tops.length; t++) {
+    var sub = tops[t].querySelectorAll('a');
+    for (var s = 0; s < sub.length; s++) anchors.push(sub[s]);
+  }
+  for (var i = 0; i < anchors.length && i < items.length; i++) {
     var it = items[i];
     if (it && it.label) {
       setLinkText(anchors[i], it.label);
       if (it.url) anchors[i].setAttribute('href', it.url);
-    } else {
-      var li = anchors[i].closest('li');
-      if (li && li.parentNode) li.parentNode.removeChild(li);
     }
   }
+  // Positions that the menu field originally modeled but which now exceed the
+  // items list (i.e. the user deleted entries) get removed; anchors beyond the
+  // modeled count are theme chrome the field never owned — leave them alone.
+  var modeled = parseInt(list.getAttribute('data-inf-menu-count') || '0', 10);
+  for (var r = items.length; r < modeled && r < anchors.length; r++) {
+    var rli = anchors[r].closest('li');
+    if (rli && rli.parentNode) rli.parentNode.removeChild(rli);
+  }
   for (var j = anchors.length; j < items.length; j++) {
-    var tops = list.children;
     var proto = tops.length ? tops[tops.length - 1] : null;
     if (!proto) break;
     var clone = proto.cloneNode(true);
-    var ca = clone.querySelector('a');
-    if (ca) { setLinkText(ca, items[j].label || ''); if (items[j].url) ca.setAttribute('href', items[j].url); }
     var dd = clone.querySelector('ul'); if (dd) dd.parentNode.removeChild(dd);
     clone.className = String(clone.className || '').replace(/\\S*dropdown\\S*/g, '').trim();
+    flattenMenuItem(clone);
+    var ca = clone.querySelector('a');
+    if (ca) { setLinkText(ca, items[j].label || ''); if (items[j].url) ca.setAttribute('href', items[j].url); }
     list.appendChild(clone);
   }
 }
 function menuScopeList(d){
-  var el = byPath(d.path);
-  var list = el && el.tagName === 'UL' ? el : null;
-  if (!list) {
-    var scope = bySection(d.section) || semanticScope(d.section);
+  var scope = bySection(d.section) || semanticScope(d.section);
+  var el = byPath(d.path) || (d.block && byBlock(d.block, scope));
+  var list = el && (el.tagName === 'UL' || el.tagName === 'OL')
+    ? el
+    : (el && el.querySelector ? el.querySelector('ul,ol') : null);
+  if (!list && scope) {
     var uls = scope.querySelectorAll ? scope.querySelectorAll('ul') : [];
     var best = 0;
     for (var i = 0; i < uls.length; i++) {
@@ -1315,7 +1581,9 @@ window.addEventListener('message', function(ev){
   if (!d || d.__informaticEditor !== true) return;
   if (d.type === 'inspector') { inspector = !!d.enabled; if (!inspector) highlight(null); }
   else if (d.type === 'reveal') {
-    var el = byBlock(d.block) || bySection(d.section) || byPath(d.path) ||
+    var rSec = bySection(d.section) || semanticScope(d.section);
+    var blockEl = d.block ? byBlock(d.block, rSec) : null;
+    var el = byPath(d.path) || blockEl || rSec ||
              (d.id && document.getElementById(d.id)) ||
              (d.tag && document.getElementsByTagName(d.tag)[0]) ||
              findByText(d.text);
@@ -1323,60 +1591,214 @@ window.addEventListener('message', function(ev){
       var ss = semanticScope(d.section || d.id || '');
       if (ss && ss !== document) el = ss;
     }
-    highlight(el ? (sectionOf(el) || el) : null);
+    // A block-level reveal highlights the block itself; a field/section
+    // reveal highlights the enclosing section for context.
+    highlight(el === blockEl ? el : (el ? (sectionOf(el) || el) : null));
   }
   else if (d.type === 'map') {
     var mapItems = d.items || [];
+    var binds = [];
+    // The element's own DOM truth (text or media ref) — reported back so the
+    // editor can persist edits for fields the theme config never modeled.
+    var elBindMatch = function(el){
+      if (!el) return '';
+      var tag = (el.tagName || '').toUpperCase();
+      if (tag === 'IMG' || tag === 'SOURCE') {
+        var raw = el.getAttribute('src') || el.getAttribute('srcset') || '';
+        return decodeURIComponent(String(raw).split('?')[0].split(/[,\\s]/)[0].split('/').pop() || '');
+      }
+      if (tag === 'A') {
+        var href = el.getAttribute('href') || '';
+        return spacedText(el).slice(0, 120) || href;
+      }
+      var bg = el.style && el.style.backgroundImage;
+      if (bg && bg !== 'none') {
+        var m2 = String(bg).match(/url\\(["']?([^"')]+)/);
+        if (m2) return decodeURIComponent(m2[1].split('?')[0].split('/').pop() || '');
+      }
+      return spacedText(el).slice(0, 120);
+    };
     // pass 1 — text + menu fields (establishes data-inf-section regions)
     mapItems.forEach(function(it){
       if (!it || !it.path || it.kind === 'image') return;
-      var scope = bySection(it.section) || semanticScope(it.section) ||
-                  (it.block && byBlock(it.block));
-      if (!scope) return;
+      var secScope = bySection(it.section) || semanticScope(it.section);
+      if (!secScope && !(it.block && byBlock(it.block, bySection(it.section)))) return;
+      var bScope = it.block && (byBlock(it.block, secScope) || blockSemanticEl(it.block, secScope) || blockByIndex(secScope, it.blockIdx));
+      var scope = bScope || secScope;
       var el = it.kind === 'menu' ? findMenuEl(it.match, scope) : findFieldEl(it, scope);
+      if (!el && bScope) {
+        // Block-scoped search failed — widen to the section once, but keep
+        // the block tag tied to whatever actually resolved.
+        el = it.kind === 'menu' ? findMenuEl(it.match, secScope) : findFieldEl(it, secScope);
+      }
+      if (!el && /main|content|body|^page/i.test(it.section)) {
+        // Whole-page section scoped to the first <main> section — its fields
+        // (e.g. CTA label/url) may live in a sibling DOM section.
+        var mn = document.querySelector('main');
+        if (mn && mn !== secScope) {
+          el = it.kind === 'menu' ? findMenuEl(it.match, mn) : findFieldEl(it, mn);
+        }
+      }
       if (!el) return;
+      // Never evict another field's claim — first claim wins. Auto-tagged
+      // discovery paths ('__auto:*') yield to the real field path.
+      var claimed = el.getAttribute('data-inf-path');
+      if (claimed && claimed !== it.path && claimed.indexOf('__auto:') !== 0) return;
       el.setAttribute('data-inf-path', it.path);
+      var bm = elBindMatch(el);
+      if (bm && bm !== it.match) binds.push({ path: it.path, match: bm });
+      if (it.kind === 'menu' && typeof it.count === 'number') {
+        el.setAttribute('data-inf-menu-count', String(it.count));
+      }
       if (it.block) {
-        var bc = it.kind === 'menu' ? el : blockScopeEl(el);
+        var bc = it.kind === 'menu' ? el : (bScope || blockScopeEl(el));
         bc.setAttribute('data-inf-block', it.block);
       }
-      tagSection(sectionOf(el) || el, it.section);
+      // Prefer the resolved scope when it's a landmark (e.g. <main> for
+      // page-content sections) so bySection() keeps the whole region —
+      // tagging the inner <section> would shrink the scope for later fields.
+      var secTag = secScope && /^(MAIN|SECTION|HEADER|FOOTER|NAV|ASIDE)$/.test(secScope.tagName)
+        ? secScope : (sectionOf(el) || el);
+      tagSection(secTag, it.section);
     });
-    // pass 2 — images scoped inside their (now tagged) section so empty
-    // fields and duplicated file names still land on the right element
-    mapItems.forEach(function(it){
-      if (!it || !it.path || it.kind !== 'image') return;
-      var bScope = it.block && byBlock(it.block);
-      var scope = bScope || bySection(it.section) || semanticScope(it.section);
+    // pass 2 — images scoped inside their (now tagged) section. Fields with a
+    // real match value resolve first; empty fields get leftovers afterwards.
+    var imgItems = mapItems.filter(function(it){ return it && it.path && it.kind === 'image'; });
+    var withMatch = imgItems.filter(function(it){ return String(it.match || it.alt || '').trim().length > 1; });
+    var withoutMatch = imgItems.filter(function(it){ return String(it.match || it.alt || '').trim().length <= 1; });
+    withMatch.concat(withoutMatch).forEach(function(it){
+      var secScope = bySection(it.section) || semanticScope(it.section);
+      var bScope = it.block && (byBlock(it.block, secScope) || blockSemanticEl(it.block, secScope) || blockByIndex(secScope, it.blockIdx));
+      var scope = bScope || secScope;
       if (!scope) return;
-      var el = findImageEl(it.match, scope) || findImageEl(it.alt, scope) || firstMediaEl(scope);
-      if (!el && bScope && scope !== bScope) el = firstMediaEl(bScope);
+      var prefer = /icon|logo|avatar|badge/i.test(it.path.split('.').pop()) ? 'icon' : 'img';
+      var el = findImageEl(it.match, scope) || findImageEl(it.alt, scope) ||
+               firstMediaEl(scope, prefer);
+      if (!el && bScope && secScope && scope !== secScope) {
+        el = findImageEl(it.match, secScope) || findImageEl(it.alt, secScope);
+      }
+      if (!el && /main|content|body|^page/i.test(it.section)) {
+        var mn2 = document.querySelector('main');
+        if (mn2 && mn2 !== secScope) {
+          el = findImageEl(it.match, mn2) || findImageEl(it.alt, mn2);
+        }
+      }
       if (!el) return;
+      var claimed2 = el.getAttribute('data-inf-path');
+      if (claimed2 && claimed2 !== it.path && claimed2.indexOf('__auto:') !== 0) return;
       el.setAttribute('data-inf-path', it.path);
-      if (it.block) blockScopeEl(el).setAttribute('data-inf-block', it.block);
-      tagSection(sectionOf(el) || el, it.section);
+      var bm2 = elBindMatch(el);
+      if (bm2 && bm2 !== it.match) binds.push({ path: it.path, match: bm2 });
+      if (it.block) (bScope || blockScopeEl(el)).setAttribute('data-inf-block', it.block);
+      var secTag2 = secScope && /^(MAIN|SECTION|HEADER|FOOTER|NAV|ASIDE)$/.test(secScope.tagName)
+        ? secScope : (sectionOf(el) || el);
+      tagSection(secTag2, it.section);
     });
+    // Discover chip/nav lists the schema never modeled (experience grids etc):
+    // an untagged ul/ol with 2+ labelled items inside a tagged section gets a
+    // sentinel path + a menuItems bind so the editor can expose a real field.
+    var seenSecs = {};
+    mapItems.forEach(function(it){ if (it && it.section) seenSecs[it.section] = 1; });
+    Object.keys(seenSecs).forEach(function(sid){
+      var scope = bySection(sid);
+      if (!scope || !scope.querySelectorAll) return;
+      var uls = scope.querySelectorAll('ul,ol');
+      for (var i = 0; i < uls.length; i++) {
+        var ul = uls[i];
+        if (ul.hasAttribute('data-inf-path')) continue;
+        var lis = Array.prototype.slice.call(ul.children).filter(function(c){ return c.tagName === 'LI'; });
+        var items = lis.map(function(li){
+          var a = li.querySelector('a');
+          return { label: spacedText(a || li), url: a ? (a.getAttribute('href') || '') : '' };
+        }).filter(function(x){ return x.label; });
+        if (items.length < 2 || !items.some(function(x){ return x.url; })) continue;
+        ul.setAttribute('data-inf-path', '__auto:items:' + sid);
+        ul.setAttribute('data-inf-menu-count', String(items.length));
+        binds.push({ path: sid + '.settings.items', kind: 'menuItems', section: sid, items: items });
+        break;
+      }
+    });
+    // Discover whole <section>s the schema never modeled (static-only pages
+    // like About/Packages render sections that have no config counterpart).
+    // Each gets reported once with its dominant elements so the editor can
+    // synthesize real settings fields and re-map them onto the DOM.
+    var firstTxtEl = function(scope, sel, skip){
+      var els = scope.querySelectorAll(sel);
+      for (var k = 0; k < els.length; k++) {
+        if (skip && skip.indexOf(els[k]) !== -1) continue;
+        if (!els[k].hasAttribute('data-inf-path') && hasOwnText(els[k])) return els[k];
+      }
+      return null;
+    };
+    var secEls = document.querySelectorAll('main > section, body > section');
+    for (var si = 0; si < secEls.length; si++) {
+      var sec = secEls[si];
+      if (sec.hasAttribute('data-inf-section')) continue;
+      if (sec.closest('[data-inf-section]')) continue;
+      var secId =
+        sec.id || String(sec.getAttribute('class') || '').trim().split(/\s+/)[0];
+      if (!secId) continue;
+      var fields = [];
+      var eb = firstTxtEl(sec, 'small,[class*="eyebrow"],[class*="kicker"],[class*="overline"]');
+      var h = firstTxtEl(sec, 'h1,h2,h3,[class*="title"],[class*="heading"]', [eb]);
+      var p = firstTxtEl(sec, '[class*="sub"],[class*="desc"],[class*="text"],[class*="lede"],p', [eb, h]);
+      var a = firstTxtEl(sec, 'a[href]', [eb, h, p]);
+      var im = sec.querySelector('img:not([data-inf-path]),video:not([data-inf-path])');
+      if (eb && eb !== h) fields.push({ role: 'eyebrow', match: spacedText(eb).slice(0, 120) });
+      if (h) fields.push({ role: 'heading', match: spacedText(h).slice(0, 120) });
+      if (p) fields.push({ role: 'subheading', match: spacedText(p).slice(0, 120) });
+      if (a) {
+        fields.push({ role: 'linkLabel', match: spacedText(a).slice(0, 120) });
+        fields.push({ role: 'linkUrl', match: a.getAttribute('href') || '' });
+      }
+      if (im) {
+        var isrc = (im.getAttribute('src') || '').split('?')[0].split('/').pop();
+        if (isrc) fields.push({ role: 'mediaImageUrl', match: decodeURIComponent(isrc) });
+      }
+      if (!fields.length) continue;
+      binds.push({
+        kind: 'autoSection',
+        section: secId,
+        label: sec.getAttribute('data-section-label') || secId,
+        fields: fields,
+      });
+    }
+    if (binds.length) post({ type: 'binds', items: binds });
   }
   else if (d.type === 'list-pages') { post({type:'pages', pages:collectPages(), file:fileName()}); }
   else if (d.type === 'set-text') {
-    var el2 = byPath(d.path) || findByText(d.match, bySection(d.section), true) || findByText(d.match, null, true) ||
-              findLinkEl(d.match, bySection(d.section));
-    applyFieldValue(el2, d.text);
+    var sec2 = bySection(d.section) || semanticScope(d.section);
+    var bSc2 = d.block && (byBlock(d.block, sec2) || blockSemanticEl(d.block, sec2));
+    var scope2t = bSc2 || sec2;
+    var sib2 = /(url|link|href)$/i.test(String(d.path || '').split('.').pop() || '')
+      ? byPath(String(d.path).replace(/(url|link|href)$/i, 'Label')) : null;
+    var el2 = byPath(d.path) || sib2 || findByText(d.match, scope2t, true) || findByText(d.match, null, true) ||
+              findLinkEl(d.match, scope2t);
+    if (!foreignOwned(el2, d.path)) applyFieldValue(el2, d.text);
   }
   else if (d.type === 'apply-texts') {
     (d.items || []).forEach(function(it){
-      var el3 = byPath(it.path) || findByText(it.match, bySection(it.section), true) || findByText(it.match, null, true) ||
-                findLinkEl(it.match, bySection(it.section));
-      applyFieldValue(el3, it.text);
+      var sec3 = bySection(it.section) || semanticScope(it.section);
+      var bSc3 = it.block && (byBlock(it.block, sec3) || blockSemanticEl(it.block, sec3));
+      var scope3 = bSc3 || sec3;
+      var sib3 = /(url|link|href)$/i.test(String(it.path || '').split('.').pop() || '')
+        ? byPath(String(it.path).replace(/(url|link|href)$/i, 'Label')) : null;
+      var el3 = byPath(it.path) || sib3 || findByText(it.match, scope3, true) || findByText(it.match, null, true) ||
+                findLinkEl(it.match, scope3);
+      if (!foreignOwned(el3, it.path)) applyFieldValue(el3, it.text);
     });
   }
   else if (d.type === 'set-menu') {
-    rebuildMenu(menuScopeList(d), d.items || []);
+    var menuList = menuScopeList(d);
+    if (!foreignOwned(menuList, d.path)) rebuildMenu(menuList, d.items || []);
   }
   else if (d.type === 'set-image') {
     var scope2 = bySection(d.section) || semanticScope(d.section);
-    var el4 = byPath(d.path) || findImageEl(d.match, scope2) || findImageEl(d.match) || firstMediaEl(scope2);
-    setImageEl(el4, d.src || d.image);
+    var bSc4 = d.block && (byBlock(d.block, scope2) || blockSemanticEl(d.block, scope2));
+    var scope4 = bSc4 || scope2;
+    var prefer4 = /icon|logo|avatar|badge/i.test(String(d.path || '').split('.').pop()) ? 'icon' : 'img';
+    var el4 = byPath(d.path) || findImageEl(d.match, scope4) || firstMediaEl(scope4, prefer4);
+    if (!foreignOwned(el4, d.path)) setImageEl(el4, d.src || d.image);
   }
 });
 document.addEventListener('click', function(ev){
@@ -1406,6 +1828,14 @@ document.addEventListener('click', function(ev){
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', function(){ post({type:'ready', file:fileName()}); });
 } else { post({type:'ready', file:fileName()}); }
+/* Debug surface for editor troubleshooting (used by tests/tooling). */
+window.__infDebug = {
+  findByText: findByText, findFieldEl: findFieldEl, findImageEl: findImageEl,
+  findMenuEl: findMenuEl, findLinkEl: findLinkEl, findUntagged: findUntagged,
+  firstMediaEl: firstMediaEl, semanticScope: semanticScope, bySection: bySection,
+  byBlock: byBlock, byPath: byPath, sectionOf: sectionOf, blockScopeEl: blockScopeEl,
+  blockByIndex: blockByIndex, roleSelector: roleSelector, hasOwnText: hasOwnText
+};
 })();</script>`;
 
 function injectEditorBridge(html) {
