@@ -109,15 +109,135 @@ export function listTemplateSectionsForEditor(
     const schemaSection = schemaTemplate?.sections?.find((s) => s.id === sectionId);
     const catalogEntry = catalogForType(schema, type);
 
-    const settingsFields =
+    let settingsFields =
       schemaSection?.settingsFields?.length
         ? schemaSection.settingsFields
         : remapCatalogSettingsFields(catalogEntry?.settingsFields, templateId, sectionId);
 
+    // Synthesize fields for rendered content the pack schema never models so
+    // it stays editable in the real-DOM preview. The bridge resolves these by
+    // role/element search inside the section.
+    const settings = getConfigPath(
+      config,
+      `templates.${templateId}.sections.${sectionId}.settings`
+    ) as Record<string, unknown> | undefined;
+    const prefix = `templates.${templateId}.sections.${sectionId}.settings`;
+
+    // Sections discovered in the DOM that have no schema entry (static pages)
+    // get their fields synthesized from the seeded config settings keys.
+    if (!schemaSection && !catalogEntry && settings) {
+      const covered = new Set(
+        settingsFields.map((f) => String(f?.path || '').split('.').pop() || '')
+      );
+      for (const key of Object.keys(settings)) {
+        if (/^(id|type|enabled|dataSource|variant|label)$/i.test(key) || covered.has(key))
+          continue;
+        const v = settings[key];
+        const isMenu = Array.isArray(v);
+        const isImage =
+          !isMenu &&
+          (/image|media|avatar|icon|poster|thumb|banner|photo|picture|logo/i.test(key) ||
+            /\.(png|jpe?g|webp|gif|svg|avif)(\?|$)/i.test(String(v ?? '')));
+        if (!isMenu && typeof v !== 'string') continue;
+        settingsFields = [
+          ...settingsFields,
+          {
+            path: `${prefix}.${key}`,
+            type: 'text',
+            label: key
+              .replace(/([a-z])([A-Z])/g, '$1 $2')
+              .replace(/[-_]+/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase()),
+            group: 'Content',
+            sidebar: true,
+            widget: isMenu ? 'menu' : isImage ? 'image' : 'styled-text',
+          },
+        ];
+      }
+    }
+    const fieldKey = (f?: EditorFieldDef) =>
+      String(f?.path || '').split('.').pop() || '';
+    const allFields = [
+      ...settingsFields,
+      ...(schemaSection?.blocks || []).flatMap((b) => b.settingsFields || []),
+    ];
+    if (!allFields.some((f) => /eyebrow|kicker|overline/i.test(fieldKey(f)))) {
+      // Prepended so it claims the eyebrow before a concatenated body value
+      // can steal it.
+      settingsFields = [
+        {
+          path: `${prefix}.eyebrow`,
+          type: 'text',
+          label: 'Eyebrow',
+          group: 'Content',
+          sidebar: true,
+          widget: 'styled-text',
+        },
+        ...settingsFields,
+      ];
+    }
+    if (settings?.dataSource) {
+      const hasFilledImage = allFields.some(
+        (f) => f?.widget === 'image' && String(getConfigPath(config, f.path) || '').trim()
+      );
+      if (!hasFilledImage) {
+        settingsFields = [
+          ...settingsFields,
+          {
+            path: `${prefix}.mediaImageUrl`,
+            type: 'text',
+            label: 'Image',
+            group: 'Content',
+            sidebar: true,
+            widget: 'image',
+          },
+        ];
+      }
+    }
+    if (!allFields.some((f) => /link|url|cta/i.test(fieldKey(f)))) {
+      settingsFields = [
+        ...settingsFields,
+        {
+          path: `${prefix}.linkLabel`,
+          type: 'text',
+          label: 'Link label',
+          group: 'Content',
+          sidebar: true,
+          widget: 'styled-text',
+        },
+      ];
+    }
+    // Chip/nav lists discovered by the bridge get seeded into config — surface
+    // them as an items editor once present.
+    const itemsValue = getConfigPath(config, `${prefix}.items`);
+    if (
+      Array.isArray(itemsValue) &&
+      itemsValue.length &&
+      !allFields.some((f) => /items|menu/i.test(fieldKey(f)))
+    ) {
+      settingsFields = [
+        ...settingsFields,
+        {
+          path: `${prefix}.items`,
+          type: 'text',
+          label: 'Items',
+          group: 'Content',
+          sidebar: true,
+          widget: 'menu',
+        },
+      ];
+    }
+
     return {
       id: sectionId,
       type,
-      label: schemaSection?.label || catalogEntry?.label || sectionId,
+      label:
+        schemaSection?.label ||
+        catalogEntry?.label ||
+        sectionId
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .replace(/[-_]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
       settingsFields,
       blocks: schemaSection?.blocks || [],
       insertable: Boolean(catalogEntry?.insertable),
