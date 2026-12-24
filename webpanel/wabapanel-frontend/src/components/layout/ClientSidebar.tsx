@@ -16,6 +16,7 @@ import {
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
 import { showNavBusy } from '@/stores/busyStore';
+import { warmClientDashboard } from '@/lib/clientDashboardCache';
 import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -935,6 +936,8 @@ export default function ClientSidebar() {
                   <Link
                     href={section.href}
                     title={t(section.label)}
+                    onMouseEnter={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
+                    onFocus={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
                     onClick={() => {
                       showNavBusy(section.href);
                       closeMobile();

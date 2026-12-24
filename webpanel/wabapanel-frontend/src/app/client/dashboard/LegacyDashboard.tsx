@@ -6,7 +6,7 @@ import {
   Megaphone, LayoutTemplate, Phone, Calendar, ShoppingBag, Zap, Clock, TrendingUp, BellRing,
 } from '@/components/layout/DashboardIconPacks';
 import Badge from '@/components/ui/Badge';
-import { dashboardApi } from '@/lib/api';
+import { getClientDashboardCache, requestClientDashboard } from '@/lib/clientDashboardCache';
 import { useAuthStore } from '@/stores/authStore';
 import { displayPersonName } from '@/lib/brand';
 import AppStatusScreen from '@/components/status/AppStatusScreen';
@@ -61,23 +61,22 @@ const listRowClass = 'flex items-center justify-between gap-3 border-b border-[#
 
 export default function DashboardPage() {
   const { user, currentWorkspace } = useAuthStore();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashboardData | null>(() => getClientDashboardCache<DashboardData>());
+  const [loading, setLoading] = useState(() => !getClientDashboardCache<DashboardData>());
   // Nav already shows ActionBusyOverlay — don't stack a second Lottie under it.
   const navBusy = useBusyStore((s) => s.count > 0 || s.navPending);
 
+  // Stale-while-revalidate: cached data renders instantly, fresh data swaps in silently.
   useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const res = await dashboardApi.getClientDashboard();
-        setData(res.data.data);
-      } catch {
-        /* defaults */
-      } finally {
-        setLoading(false);
-      }
+    let cancelled = false;
+    requestClientDashboard<DashboardData>().then((fresh) => {
+      if (cancelled) return;
+      if (fresh) setData(fresh);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
     };
-    fetchDashboard();
   }, []);
 
   const m = data?.messages;
