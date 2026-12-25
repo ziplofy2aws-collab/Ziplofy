@@ -9,6 +9,7 @@ import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import WhatsAppPhonePreview from '@/components/WhatsAppPhonePreview';
 import { templateApi, mediaApi } from "@/lib/api";
+import { getCached, cachedRequest } from '@/lib/clientDashboardCache';
 import type { Template } from '@/types';
 import toast from 'react-hot-toast';
 import {
@@ -126,11 +127,14 @@ export default function TemplatesPage() {
   };
 
   const fetchTemplates = async () => {
-    setLoading(true);
-    try {
-      const res = await templateApi.list({ status: filter === 'all' ? undefined : filter, search });
-      setTemplates(res.data.data || []);
-    } catch { /* empty */ }
+    // SWR: render the cached list instantly, then silently refresh.
+    const key = `templates:list:${filter}:${search}`;
+    type Res = { data: { data?: Template[] } };
+    const cached = getCached<Res>(key);
+    if (cached) setTemplates(cached.data.data || []);
+    setLoading(!cached);
+    const res = await cachedRequest(key, () => templateApi.list({ status: filter === 'all' ? undefined : filter, search }));
+    if (res) setTemplates(res.data.data || []);
     setLoading(false);
   };
 

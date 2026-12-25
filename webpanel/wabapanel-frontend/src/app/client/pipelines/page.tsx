@@ -4,6 +4,7 @@ import { Plus, Trash2, Pencil, Workflow, Search, Columns3, List, ChevronDown, Re
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { pipelineApi } from '@/lib/api';
+import { getCached, cachedRequest } from '@/lib/clientDashboardCache';
 import type { Pipeline, Deal } from '@/types';
 import toast from 'react-hot-toast';
 import PipelineOverview from './PipelineOverview';
@@ -56,27 +57,42 @@ export default function PipelinesPage() {
   const loadDeals = useCallback(async (pipeline: Pipeline) => {
     if (selectedRef.current !== pipeline._id) return;
     const request = ++requestRef.current;
-    setDealsLoading(true);
-    setLoadError(false);
-    try {
-      const r = await pipelineApi.get(pipeline._id);
-      if (request !== requestRef.current || selectedRef.current !== pipeline._id) return;
-      const pd = r.data.data;
+    const key = `pipelines:get:${pipeline._id}`;
+    type Res = { data: { data?: Deal[] | { deals?: Deal[] } } };
+    const apply = (res: Res) => {
+      const pd = res.data.data;
       const allDeals: Deal[] = Array.isArray(pd) ? pd : (pd?.deals || []);
       setDeals(groupDeals(pipeline, allDeals));
-    } catch {
-      if (request === requestRef.current) setLoadError(true);
-    } finally {
-      if (request === requestRef.current) setDealsLoading(false);
-    }
+    };
+    const cached = getCached<Res>(key);
+    if (cached) apply(cached);
+    setDealsLoading(!cached);
+    setLoadError(false);
+    const r = await cachedRequest(key, () => pipelineApi.get(pipeline._id));
+    if (request !== requestRef.current || selectedRef.current !== pipeline._id) return;
+    if (r) apply(r);
+    else setLoadError(true);
+    setDealsLoading(false);
   }, [groupDeals]);
 
   useEffect(() => {
-    pipelineApi.list().then(r => {
-      const pipes = r.data.data || [];
+    const cached = getCached<{ data: { data?: Pipeline[] } }>('pipelines:list');
+    if (cached) {
+      const pipes = cached.data.data || [];
       setPipelines(pipes);
       if (pipes.length > 0) setSelectedPipeline(pipes[0]);
-    }).catch(() => { setLoadError(true); }).finally(() => setLoading(false));
+      setLoading(false);
+    }
+    cachedRequest('pipelines:list', () => pipelineApi.list())
+      .then(r => {
+        if (r) {
+          const pipes = r.data.data || [];
+          setPipelines(pipes);
+          if (pipes.length > 0) setSelectedPipeline(pipes[0]);
+        } else if (!cached) {
+          setLoadError(true);
+        }
+      }).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {

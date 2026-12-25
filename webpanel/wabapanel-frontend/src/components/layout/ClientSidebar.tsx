@@ -16,7 +16,7 @@ import {
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
 import { showNavBusy } from '@/stores/busyStore';
-import { warmClientDashboard, warmClientAnalytics } from '@/lib/clientDashboardCache';
+import { warmNav } from '@/lib/clientDashboardCache';
 import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -544,24 +544,9 @@ const ALWAYS_ON_SECTIONS = new Set([
   'User Guide',
 ]);
 
-// Hover/focus a nav link → start its data fetch before the click lands.
-const NAV_WARMERS: Record<string, () => void> = {
-  '/client/dashboard': warmClientDashboard,
-  '/client/analytics': warmClientAnalytics,
-};
-
 export default function ClientSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  // Warm every nav route's bundle so sidebar clicks commit instantly.
-  useEffect(() => {
-    const hrefs = new Set<string>();
-    navItems.forEach((section) => {
-      if (section.href) hrefs.add(section.href);
-      section.children?.forEach((child) => { if (child.href) hrefs.add(child.href); });
-    });
-    hrefs.forEach((href) => router.prefetch(href));
-  }, [router]);
   // Avoid useSearchParams() here — it suspends this tree under <Suspense fallback={null}>
   // and remounts the rail on every navigation (which felt like "sidebar died").
   const [search, setSearch] = useState('');
@@ -790,6 +775,25 @@ export default function ClientSidebar() {
     setExpandedGroups(prev => prev.includes(activeGroup) ? prev : [...prev, activeGroup]);
   }, [activeGroup, currentHref]);
 
+  // Idle-staggered route prefetch: warm each nav route one at a time after
+  // mount so clicks commit instantly, without competing with boot requests.
+  useEffect(() => {
+    const hrefs = [...new Set(filteredNav.flatMap((section) => [
+      ...(section.href ? [section.href] : []),
+      ...(section.children || []).map((child) => child.href),
+    ]))].filter((href) => href.startsWith('/client/'));
+    let i = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const tick = () => {
+      const href = hrefs[i++];
+      if (!href) return;
+      try { router.prefetch(href); } catch { /* noop */ }
+      if (i < hrefs.length) timers.push(setTimeout(tick, 350));
+    };
+    timers.push(setTimeout(tick, 1500));
+    return () => timers.forEach(clearTimeout);
+  }, [filteredNav, router]);
+
   useEffect(()=>{setFlyout(null);},[pathname,search,position,desktopOpen]);
 
   const toggleFlyout = (label:string,anchor:HTMLElement) => {
@@ -942,8 +946,8 @@ export default function ClientSidebar() {
                         {rowContent}{!collapsed&&<ChevronDown className="crm-chevron crm-flyout-chevron" data-open={openSection} aria-hidden="true"/>}
                       </button> : section.href ? <Link href={section.href} className={rowClass} title={t(section.label)} aria-label={collapsed?t(section.label):undefined}
                         aria-current={sectionActive?'page':undefined}
-                        onMouseEnter={section.href ? NAV_WARMERS[section.href] : undefined}
-                        onFocus={section.href ? NAV_WARMERS[section.href] : undefined}
+                        onMouseEnter={() => warmNav(section.href)}
+                        onFocus={() => warmNav(section.href)}
                         onClick={()=>go(section.href!)}>{rowContent}</Link> : null}
                     </li>;
                   })}
