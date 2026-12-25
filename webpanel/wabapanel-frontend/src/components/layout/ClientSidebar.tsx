@@ -16,7 +16,7 @@ import {
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
 import { showNavBusy } from '@/stores/busyStore';
-import { warmClientDashboard } from '@/lib/clientDashboardCache';
+import { warmClientDashboard, warmClientAnalytics } from '@/lib/clientDashboardCache';
 import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -544,6 +544,12 @@ const ALWAYS_ON_SECTIONS = new Set([
   'User Guide',
 ]);
 
+// Hover/focus a nav link → start its data fetch before the click lands.
+const NAV_WARMERS: Record<string, () => void> = {
+  '/client/dashboard': warmClientDashboard,
+  '/client/analytics': warmClientAnalytics,
+};
+
 export default function ClientSidebar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -936,8 +942,8 @@ export default function ClientSidebar() {
                         {rowContent}{!collapsed&&<ChevronDown className="crm-chevron crm-flyout-chevron" data-open={openSection} aria-hidden="true"/>}
                       </button> : section.href ? <Link href={section.href} className={rowClass} title={t(section.label)} aria-label={collapsed?t(section.label):undefined}
                         aria-current={sectionActive?'page':undefined}
-                        onMouseEnter={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
-                        onFocus={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
+                        onMouseEnter={section.href ? NAV_WARMERS[section.href] : undefined}
+                        onFocus={section.href ? NAV_WARMERS[section.href] : undefined}
                         onClick={()=>go(section.href!)}>{rowContent}</Link> : null}
                     </li>;
                   })}

@@ -144,52 +144,14 @@ export function signalPageReady() {
 }
 
 /**
- * Show loader for client route changes only.
- * Same-page clicks → no loader.
- * Clears only after URL arrives AND page is ready (not merely on URL change).
+ * Nav veil disabled — navigation commits instantly without a full-screen
+ * loader. Kept as a no-op so existing call sites stay valid; plain
+ * showBusy/withBusy (form saves, payments) still show the overlay.
  */
 export function showNavBusy(href?: string, label = 'Loading'): boolean {
-  if (typeof window === 'undefined') return false;
-
-  if (href && isSameClientHref(href)) {
-    resetBusy();
-    return false;
-  }
-
-  clearNavWatchers();
-  urlArrived = false;
-  pageReady = false;
-  navStartedAt = Date.now();
-
-  const normalized = href ? normalizeClientHref(href) : null;
-  const curPath = window.location.pathname.replace(/\/+$/, '') || '/';
-  expectsPageTransition = Boolean(normalized && normalized.path !== curPath);
-
-  useBusyStore.setState({
-    count: 1,
-    label: label || 'Loading',
-    pendingHref: normalized?.full ?? null,
-    navPending: true,
-  });
-
-  if (normalized) {
-    arriveTimer = setInterval(() => {
-      if (getCurrentClientHref() === normalized.full) {
-        if (arriveTimer) {
-          clearInterval(arriveTimer);
-          arriveTimer = null;
-        }
-        signalUrlArrived();
-      }
-    }, 40);
-  }
-
-  // Never leave the veil forever if something stalls.
-  safetyTimer = setTimeout(() => {
-    resetBusy();
-  }, 10000);
-
-  return true;
+  void href;
+  void label;
+  return false;
 }
 
 /** Run async work under the dashboard loading overlay. */
