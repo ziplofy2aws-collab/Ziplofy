@@ -22,6 +22,8 @@ import DashboardBusyBridge from '@/components/status/DashboardBusyBridge';
 import './dashboard-themes.css';
 import './dashboard-offers.css';
 import './dashboard-navigation.css';
+import './dashboard-polish.css';
+import './dashboard-studio.css';
 
 // Pages a locked (no active subscription) user may still visit — most
 // importantly the plans page, so they can pay and unlock the panel.

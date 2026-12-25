@@ -16,7 +16,15 @@ import type { Message, Pipeline, Deal } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import { adminContentColumnClass, dashboardCardShell } from '@/components/layout/dashboard-ui';
 import { StageFlow, InsightStats, InsightRank } from '@/components/analytics/CrmInsights';
+import './lead-report.css';
 
+// Keep columns readable even when the available viewport is narrower than the sheet.
+const LEAD_COLUMN_WIDTH: Record<string,number> = {
+  contact:174, received:154, phone:138, callstatus:184, labels:184,
+  stage:125, value:135, agent:130, message:268, action:145,
+  reminder:216, outcome:178, comments:218, close:98,
+};
+const CALL_COLUMN_WIDTH = [160,170,140,115,120,104,130,110,164,240,170];
 const primaryBtn =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-admin-text px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1a1a1a] disabled:cursor-not-allowed disabled:opacity-50';
 const secondaryBtn =
@@ -903,7 +911,7 @@ export default function CallCenterPage() {
     <span className={leadSortBy === key ? 'text-admin-text' : 'text-admin-text-subdued'}>{leadSortBy === key ? (leadSortDir === 'asc' ? '↑' : '↓') : '⇅'}</span>
   );
   const sortTh = (k: string, key: string, label: string) => (
-    <th key={k} className="p-3 whitespace-nowrap cursor-pointer select-none hover:text-admin-text" onClick={() => cycleSort(key)} title="Sort">
+    <th key={k} data-col={k} className="p-3 whitespace-nowrap cursor-pointer select-none hover:text-admin-text" onClick={() => cycleSort(key)} title="Sort">
       {label} {sortArrow(key)}
     </th>
   );
@@ -912,56 +920,56 @@ export default function CallCenterPage() {
       case 'contact': return sortTh(k, 'name', 'Contact');
       case 'received': return sortTh(k, 'received', 'Lead Received');
       case 'phone': return sortTh(k, 'phone', 'Phone');
-      case 'callstatus': return <th key={k} className="p-3">Call Status</th>;
-      case 'labels': return <th key={k} className="p-3">Labels/Product/Services</th>;
-      case 'stage': return <th key={k} className="p-3">Stage</th>;
-      case 'value': return <th key={k} className="p-3 whitespace-nowrap cursor-pointer select-none hover:text-admin-text" onClick={() => cycleSort('value')} title="Sort">Deal Value{show('items') ? ' · Items' : ''} {sortArrow('value')}</th>;
+      case 'callstatus': return <th key={k} data-col={k} className="p-3">Call Status</th>;
+      case 'labels': return <th key={k} data-col={k} className="p-3">Labels/Product/Services</th>;
+      case 'stage': return <th key={k} data-col={k} className="p-3">Stage</th>;
+      case 'value': return <th key={k} data-col={k} className="p-3 whitespace-nowrap cursor-pointer select-none hover:text-admin-text" onClick={() => cycleSort('value')} title="Sort">Deal Value{show('items') ? ' · Items' : ''} {sortArrow('value')}</th>;
       case 'agent': return sortTh(k, 'agent', 'Agent');
-      case 'message': return <th key={k} className="p-3 cursor-pointer select-none hover:text-admin-text" onClick={() => setLeadDir(d => d === 'desc' ? 'asc' : 'desc')}>Message {leadDir === 'desc' ? '↓' : '↑'}</th>;
-      case 'action': return <th key={k} className="p-3">Action</th>;
-      case 'reminder': return <th key={k} className="p-3">Reminder</th>;
-      case 'outcome': return <th key={k} className="p-3">Follow-up Outcome</th>;
-      case 'comments': return <th key={k} className="p-3">Comments</th>;
-      case 'close': return <th key={k} className="p-3">{tab === 'closed' ? 'Reopen' : 'Close'}</th>;
+      case 'message': return <th key={k} data-col={k} className="p-3 cursor-pointer select-none hover:text-admin-text" onClick={() => setLeadDir(d => d === 'desc' ? 'asc' : 'desc')}>Message {leadDir === 'desc' ? '↓' : '↑'}</th>;
+      case 'action': return <th key={k} data-col={k} className="p-3">Action</th>;
+      case 'reminder': return <th key={k} data-col={k} className="p-3">Reminder</th>;
+      case 'outcome': return <th key={k} data-col={k} className="p-3">Follow-up Outcome</th>;
+      case 'comments': return <th key={k} data-col={k} className="p-3">Comments</th>;
+      case 'close': return <th key={k} data-col={k} className="p-3">{tab === 'closed' ? 'Reopen' : 'Close'}</th>;
       default: return null;
     }
   };
 
   const renderTd = (k: string, l: LeadRow, isOpen: boolean, cellClamp: string) => {
     switch (k) {
-      case 'contact': return <td key={k} className="p-3 font-medium text-admin-text min-w-[140px]">
+      case 'contact': return <td key={k} data-col={k} className="p-3 font-medium text-admin-text lr-contact-cell">
         <div className="inline-flex items-center gap-1.5">
           <ChevronDown className={`w-3.5 h-3.5 text-admin-text-subdued shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-          <span className="break-words">{l.contact.name || l.contact.phone}</span>
+          <span className="lr-contact-name break-words">{l.contact.name || l.contact.phone}</span>
         </div>
       </td>;
-      case 'received': return <td key={k} className="p-3 whitespace-nowrap text-xs text-admin-text-secondary">{l.receivedAt ? fmtDate(l.receivedAt) : '—'}</td>;
-      case 'phone': return <td key={k} className="p-3 whitespace-nowrap text-admin-text-secondary" onClick={e => e.stopPropagation()}>
+      case 'received': return <td key={k} data-col={k} className="p-3 whitespace-nowrap text-xs text-admin-text-secondary">{l.receivedAt ? fmtDate(l.receivedAt) : '—'}</td>;
+      case 'phone': return <td key={k} data-col={k} className="p-3 whitespace-nowrap text-admin-text-secondary" onClick={e => e.stopPropagation()}>
         <a href={`tel:${l.contact.phone}`} onClick={() => openCall(l)} className="inline-flex items-center gap-1 text-emerald-700 hover:underline" title="Click to call & log"><Phone className="w-3 h-3" /> {l.contact.phone}</a>
       </td>;
       case 'callstatus': {
         const cs = l.callStatus || '';
         const label = cs === 'called' ? 'Called' : cs === 'callback' ? 'Callback' : 'Not called';
         const cls = cs === 'called' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : cs === 'callback' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-[#f6f6f7] text-admin-text-secondary border-admin-border';
-        return <td key={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
-          <button onClick={() => openCall(l)} className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${cls}`} title={l.disposition ? `Last: ${l.disposition}` : 'Log a call'}>{label}{l.disposition ? ` \u00b7 ${l.disposition}` : ''}</button>
+        return <td key={k} data-col={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+          <button onClick={() => openCall(l)} data-status={cs || "not_called"} className={`lr-call-status text-[10px] px-2 py-0.5 rounded-full font-medium border ${cls}`} title={l.disposition ? `Last: ${l.disposition}` : 'Log a call'}>{label}{l.disposition ? ` \u00b7 ${l.disposition}` : ''}</button>
         </td>;
       }
-      case 'labels': return <td key={k} className="p-3 min-w-[120px]">
+      case 'labels': return <td key={k} data-col={k} className="p-3 min-w-[120px]">
         <button onClick={e => { e.stopPropagation(); setTagEditFor(l); }} className="text-left flex flex-wrap gap-1 items-center">
           {(l.contact.tags || []).length ? (l.contact.tags || []).map(t => (
-            <span key={t._id} className="text-[10px] px-2 py-0.5 rounded-full font-medium" style={{ backgroundColor: (t.color || '#6b7280') + '22', color: t.color || '#6b7280' }}>{t.name}</span>
+            <span key={t._id} className="lr-data-chip text-[10px] px-2 py-0.5 rounded-full font-medium" style={{ "--lr-chip":t.color || "#6b7280" } as React.CSSProperties}>{t.name}</span>
           )) : <span className="px-2 py-0.5 rounded-md text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100">+ label</span>}
         </button>
       </td>;
-      case 'stage': return <td key={k} className="p-3 min-w-[100px]" onClick={e => e.stopPropagation()}>
+      case 'stage': return <td key={k} data-col={k} className="p-3 min-w-[100px]" onClick={e => e.stopPropagation()}>
         <button onClick={() => setStageEditFor(l)} className="text-left">
           {l.stage ? (
-            <span className="text-[10px] px-2 py-0.5 rounded-full font-medium border" style={{ backgroundColor: (l.stage.color || '#8B5CF6') + '18', color: l.stage.color || '#8B5CF6', borderColor: (l.stage.color || '#8B5CF6') + '55' }}>{l.stage.name}</span>
+            <span className="lr-data-chip lr-stage-chip text-[10px] px-2 py-0.5 rounded-full font-medium border" style={{ "--lr-chip":l.stage.color || "#8B5CF6" } as React.CSSProperties}>{l.stage.name}</span>
           ) : <span className="px-2 py-0.5 rounded-md text-xs text-violet-700 bg-violet-50 border border-violet-200 hover:bg-violet-100">+ stage</span>}
         </button>
       </td>;
-      case 'value': return <td key={k} className="p-3 whitespace-nowrap text-xs" onClick={e => e.stopPropagation()}>
+      case 'value': return <td key={k} data-col={k} className="p-3 whitespace-nowrap text-xs" onClick={e => e.stopPropagation()}>
         <button onClick={() => openValueEdit(l)} className="text-left group inline-flex items-center gap-1" title={l.sales?.orders ? `${l.sales.orders} order(s)` : 'No orders — click to set manually'}>
           <span className={l.sales?.valueOverridden ? 'text-blue-700 font-medium' : 'text-admin-text'}>
             {l.sales && (l.sales.value || l.sales.valueOverridden) ? `₹${l.sales.value.toLocaleString('en-IN')}` : '—'}
@@ -972,18 +980,18 @@ export default function CallCenterPage() {
           <Pencil className="w-3 h-3 text-admin-text-subdued opacity-0 group-hover:opacity-100" />
         </button>
       </td>;
-      case 'agent': return <td key={k} className="p-3 whitespace-nowrap text-xs text-admin-text-secondary">{l.agent?.name || '—'}</td>;
-      case 'message': return <td key={k} className="p-3 text-xs text-admin-text-secondary max-w-[240px]" onClick={e => { e.stopPropagation(); setMsgChoiceFor(l); }}>
+      case 'agent': return <td key={k} data-col={k} className="p-3 whitespace-nowrap text-xs text-admin-text-secondary">{l.agent?.name || '—'}</td>;
+      case 'message': return <td key={k} data-col={k} className="p-3 text-xs text-admin-text-secondary max-w-[240px]" onClick={e => { e.stopPropagation(); setMsgChoiceFor(l); }}>
         <div className={`${cellClamp} cursor-pointer hover:text-admin-text`} title="Click for Summary / Full chat">{l.lastMessage.text || '—'}</div>
-        <div className="flex items-center gap-1.5 mt-0.5">
+        <div className="lr-message-meta flex items-center gap-1.5 mt-0.5">
           {l.lastMessage.at && <span className="text-admin-text-subdued">{fmtDate(l.lastMessage.at)}</span>}
           {l.aiSummary && l.aiSummary.score != null && (
             <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${l.aiSummary.score >= 70 ? 'bg-emerald-100 text-emerald-700' : l.aiSummary.score >= 40 ? 'bg-amber-100 text-amber-700' : 'bg-[#f1f1f1] text-admin-text-secondary'}`} title="AI lead score — convert hone ka chance">{l.aiSummary.score}%</span>
           )}
         </div>
       </td>;
-      case 'action': return <td key={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
-        <div className="flex flex-col items-start gap-1">
+      case 'action': return <td key={k} data-col={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+        <div className="lr-row-actions flex flex-col items-start gap-1">
           <button onClick={() => setExpanded(x => x === l.conversationId ? null : l.conversationId)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100"><MessageCircle className="w-3.5 h-3.5" /> {isOpen ? 'Hide' : 'Reply'}</button>
           <button
             onClick={() => openAttach(l)}
@@ -992,7 +1000,7 @@ export default function CallCenterPage() {
           ><Kanban className="w-3.5 h-3.5" /> Attach pipeline</button>
         </div>
       </td>;
-      case 'reminder': return <td key={k} className="p-3 text-xs max-w-[180px]">
+      case 'reminder': return <td key={k} data-col={k} className="p-3 text-xs max-w-[180px]">
         {l.followUp && l.followUp.at ? (
           <button onClick={e => { e.stopPropagation(); setReminderFor(l); setReminderText(l.followUp?.text || ''); setReminderAt(l.followUp?.at ? new Date(l.followUp.at).toISOString().slice(0, 16) : ''); }} className="text-left">
             <div className="text-amber-700 inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> {fmtDate(l.followUp.at)}</div>
@@ -1002,7 +1010,7 @@ export default function CallCenterPage() {
           <button onClick={e => { e.stopPropagation(); setReminderFor(l); setReminderText(''); setReminderAt(''); }} className="px-2 py-0.5 rounded-md text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100">set…</button>
         )}
       </td>;
-      case 'outcome': return <td key={k} className="p-3 text-xs max-w-[180px]">
+      case 'outcome': return <td key={k} data-col={k} className="p-3 text-xs max-w-[180px]">
         {l.followUp && l.followUp.contacted && l.followUp.remark ? (
           <button onClick={e => { e.stopPropagation(); setRemarkFor(l); setRemarkText(l.followUp?.remark || ''); }} className="text-left text-admin-text">
             <span className={cellClamp}>{l.followUp.remark}</span>
@@ -1011,7 +1019,7 @@ export default function CallCenterPage() {
           <button onClick={e => { e.stopPropagation(); setRemarkFor(l); setRemarkText(l.followUp?.remark || ''); }} className="px-2 py-0.5 rounded-md text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100">add…</button>
         )}
       </td>;
-      case 'comments': return <td key={k} className="p-3 text-xs max-w-[180px]">
+      case 'comments': return <td key={k} data-col={k} className="p-3 text-xs max-w-[180px]">
         {l.contact.crmComment ? (
           <button onClick={e => { e.stopPropagation(); setCommentFor(l); setCommentText(l.contact.crmComment || ''); }} className="text-left text-admin-text">
             <span className={cellClamp}>{l.contact.crmComment}</span>
@@ -1020,7 +1028,7 @@ export default function CallCenterPage() {
           <button onClick={e => { e.stopPropagation(); setCommentFor(l); setCommentText(''); }} className="px-2 py-0.5 rounded-md text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100">add…</button>
         )}
       </td>;
-      case 'close': return <td key={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
+      case 'close': return <td key={k} data-col={k} className="p-3 whitespace-nowrap" onClick={e => e.stopPropagation()}>
         {tab === 'closed' ? (
           <button onClick={() => doReopenLead(l)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100"><RotateCcw className="w-3.5 h-3.5" /> Reopen</button>
         ) : (
@@ -1032,7 +1040,7 @@ export default function CallCenterPage() {
   };
 
   return (
-    <div className={`${adminContentColumnClass} ci-scope ci-report`}>
+    <div className={`${adminContentColumnClass} ci-scope ci-report lr-report`}>
       <div className="ci-heading">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -1222,11 +1230,14 @@ export default function CallCenterPage() {
       )}
 
       {tab !== 'calls' && (
-      <div className={`${dashboardCardShell} ci-report-table overflow-x-auto !p-0`}>
-        <table className="w-full text-sm">
+      <div className={`${dashboardCardShell} ci-report-table lr-sheet !p-0`}>
+        <div className="lr-table-viewport" role="region" aria-label="Lead report table, scroll to view more columns" tabIndex={0}>
+        <table className="lr-data-table lr-leads-table w-full text-sm" data-pin-contact={orderedCols[0]==='contact'}
+          style={{minWidth:42+orderedCols.reduce((sum,k)=>sum+(k==='value'&&show('items')?185:LEAD_COLUMN_WIDTH[k]||120),0)}}>
+          <colgroup><col style={{width:42}}/>{orderedCols.map(k=><col key={k} style={{width:k==='value'&&show('items')?185:LEAD_COLUMN_WIDTH[k]||120}}/>)}</colgroup>
           <thead>
             <tr className="text-left text-xs text-admin-text-secondary border-b bg-[#f6f6f7]">
-              <th className="p-3 w-8">
+              <th data-col="select" className="p-3 w-8">
                 <input type="checkbox" className="rounded text-emerald-600 focus:ring-admin-border"
                   checked={leads.length > 0 && selectedLeads.size === leads.length}
                   onChange={toggleSelectAll} onClick={e => e.stopPropagation()} />
@@ -1236,9 +1247,9 @@ export default function CallCenterPage() {
           </thead>
           <tbody className="divide-y">
             {leadsLoading ? (
-              <tr><td colSpan={visibleCols.length + 1} className="p-8 text-center text-admin-text-subdued">Loading…</td></tr>
+              <tr><td colSpan={orderedCols.length + 1} className="p-8 text-center text-admin-text-subdued">Loading…</td></tr>
             ) : leads.length === 0 ? (
-              <tr><td colSpan={visibleCols.length + 1} className="p-8 text-center text-admin-text-subdued">No leads found</td></tr>
+              <tr><td colSpan={orderedCols.length + 1} className="p-8 text-center text-admin-text-subdued">No leads found</td></tr>
             ) : leads.map(l => {
               const isOpen = expanded === l.conversationId;
               const cellClamp = isOpen ? 'whitespace-pre-wrap break-words' : 'line-clamp-2';
@@ -1246,8 +1257,8 @@ export default function CallCenterPage() {
               const _aged = _uncalled && l.receivedAt ? (Date.now() - new Date(l.receivedAt).getTime()) > 2 * 86400000 : false;
               return (
               <React.Fragment key={l.conversationId}>
-              <tr className={`align-top cursor-pointer transition-colors ${isOpen ? 'bg-emerald-50/50' : 'hover:bg-[#f6f6f7]'} ${selectedLeads.has(l.conversationId) ? 'bg-emerald-50/60' : ''} ${_aged ? 'border-l-4 border-l-red-400' : ''}`} onClick={() => setExpanded(x => x === l.conversationId ? null : l.conversationId)}>
-                <td className="p-3" onClick={e => e.stopPropagation()}>
+              <tr className={`lr-lead-row align-top cursor-pointer transition-colors ${isOpen ? 'bg-emerald-50/50' : 'hover:bg-[#f6f6f7]'} ${selectedLeads.has(l.conversationId) ? 'bg-emerald-50/60' : ''} ${_aged ? 'border-l-4 border-l-red-400' : ''}`} data-expanded={isOpen} data-selected={selectedLeads.has(l.conversationId)} data-aged={_aged} onClick={() => setExpanded(x => x === l.conversationId ? null : l.conversationId)}>
+                <td data-col="select" className="p-3" onClick={e => e.stopPropagation()}>
                   <input type="checkbox" className="rounded text-emerald-600 focus:ring-admin-border"
                     checked={selectedLeads.has(l.conversationId)}
                     onChange={() => toggleSelect(l.conversationId)} />
@@ -1255,9 +1266,9 @@ export default function CallCenterPage() {
                 {orderedCols.map(k => renderTd(k, l, isOpen, cellClamp))}
               </tr>
               {isOpen && (
-                <tr className="bg-[#f6f6f7]">
-                  <td colSpan={visibleCols.length + 1} className="p-0">
-                    <div className="border-t border-emerald-100">
+                <tr className="lr-expanded-row bg-[#f6f6f7]">
+                  <td colSpan={orderedCols.length + 1} className="p-0">
+                    <div className="lr-conversation border-t border-emerald-100">
                       <div className="flex items-center justify-between px-4 py-2 bg-white border-b">
                         <span className="text-xs font-medium text-admin-text-secondary inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4 text-admin-text-secondary" /> Chat with {l.contact.name || l.contact.phone}</span>
                         <button onClick={e => { e.stopPropagation(); router.push(`/client/chat?conv=${l.conversationId}`); }} className="text-xs text-admin-text-secondary hover:text-admin-text inline-flex items-center gap-1">Open in Inbox <ExternalLink className="w-3.5 h-3.5" /></button>
@@ -1295,7 +1306,8 @@ export default function CallCenterPage() {
             })}
           </tbody>
         </table>
-        <div className="flex items-center justify-between p-3 border-t text-xs text-admin-text-secondary">
+        </div>
+        <div className="lr-pagination flex items-center justify-between p-3 border-t text-xs text-admin-text-secondary">
           <span>{leadTotal} leads · page {leadPage} / {leadPages}</span>
           <div className="flex gap-2">
             <button disabled={leadPage <= 1} onClick={() => loadLeads(leadPage - 1)} className={secondaryBtn}>Prev</button>
@@ -1306,8 +1318,10 @@ export default function CallCenterPage() {
       )}
 
       {tab === 'calls' && (
-      <div className={`${dashboardCardShell} ci-report-table overflow-x-auto !p-0`}>
-        <table className="w-full text-sm">
+      <div className={`${dashboardCardShell} ci-report-table lr-sheet !p-0`}>
+        <div className="lr-table-viewport" role="region" aria-label="Call log table, scroll to view more columns" tabIndex={0}>
+        <table className="lr-data-table lr-call-table w-full text-sm" style={{minWidth:CALL_COLUMN_WIDTH.reduce((sum,width)=>sum+width,0)}}>
+          <colgroup>{CALL_COLUMN_WIDTH.map((width,index)=><col key={index} style={{width}}/>)}</colgroup>
           <thead>
             <tr className="text-left text-xs text-admin-text-secondary border-b bg-[#f6f6f7]">
               <th className="p-3">Date & Time</th>
@@ -1363,7 +1377,8 @@ export default function CallCenterPage() {
             ))}
           </tbody>
         </table>
-        <div className="flex items-center justify-between p-3 border-t text-xs text-admin-text-secondary">
+        </div>
+        <div className="lr-pagination flex items-center justify-between p-3 border-t text-xs text-admin-text-secondary">
           <span>{total} calls · page {page} / {pages}</span>
           <div className="flex gap-2">
             <button disabled={page <= 1} onClick={() => load(page - 1)} className={secondaryBtn}>Prev</button>

@@ -173,6 +173,17 @@ button.ci-stat:hover { border-color:color-mix(in srgb,var(--ci-accent) 44%,var(-
 .ci-trend-bar[data-highlighted=true] { background:linear-gradient(180deg,color-mix(in srgb,var(--ci-accent) 82%,var(--ci-surface)),var(--ci-accent)); }
 .ci-contact-empty { min-height:270px; display:grid; place-content:center; gap:10px; }
 .ci-empty-icon { display:grid; place-items:center; width:58px; height:58px; margin:0 auto; border-radius:18px; background:var(--ci-tint); color:var(--ci-accent-ink); }
+
+/* CRM 360: accessible neutral surfaces and distinct, readable status chips in Midnight. */
+body[data-dashboard-theme="night"] .ci-crm :is(.ci-contact-panel,.ci-timeline-panel,.ci-contact-header,.ci-contact-empty) {
+  background:var(--ci-surface)!important;
+  color:var(--ci-ink)!important;
+}
+body[data-dashboard-theme="night"] .ci-crm .ci-contact-empty p { color:var(--ci-ink); font-weight:500; }
+body[data-dashboard-theme="night"] .ci-crm .ci-empty-icon { background:var(--ci-soft); color:var(--ci-accent-ink); }
+body[data-dashboard-theme="night"] .ci-crm .bg-emerald-50.text-emerald-700 { background:#163c35!important; color:#91e6c2!important; }
+body[data-dashboard-theme="night"] .ci-crm .bg-red-50.text-red-700 { background:#482832!important; color:#ffb6c2!important; }
+body[data-dashboard-theme="night"] .ci-crm .bg-indigo-50.text-indigo-700 { background:#30385e!important; color:#cbd4ff!important; }
 .ci-analytics-grid.ci-lead-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .ci-lead-grid > .ci-panel { grid-column:span 2; }
 .ci-lead-grid > .ci-lead-flow,.ci-lead-grid > .ci-lead-trend,.ci-lead-grid > .ci-panel:nth-last-child(-n+2) { grid-column:span 3; }
@@ -206,3 +217,31 @@ button.ci-stat:hover { border-color:color-mix(in srgb,var(--ci-accent) 44%,var(-
 /* Keep long unformatted totals contained on small screens without splitting compact currency. */
 .ci-stat > strong { overflow-wrap:anywhere; }
 .ci-report .ci-stat > strong { overflow-wrap:normal; }
+
+/* Same core visual system for Lead Dashboard, reports, contacts and growth analytics. */
+.ci-scope { max-width:1520px; gap:18px; }
+.ci-scope .ci-heading { position:relative; isolation:isolate; overflow:hidden; background:linear-gradient(125deg,var(--ci-surface),var(--ci-soft)); border:1px solid var(--ci-line); border-radius:19px; padding:clamp(17px,2.4cqi,28px); box-shadow:var(--ci-shadow); }
+.ci-scope .ci-heading::after { content:""; position:absolute; z-index:-1; pointer-events:none; width:325px;height:325px;right:-110px;top:-195px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ci-accent) 15%,transparent); }
+.ci-scope .ci-heading h1 { font-size:clamp(25px,3cqi,36px); }
+.ci-scope .ci-heading p { font-size:13px; }
+.ci-scope .ci-button { min-height:39px; border-radius:10px; transition:background .18s,transform .18s; }
+.ci-scope .ci-button:not(:disabled):hover { transform:translateY(-1px); }
+.ci-scope .ci-toolbar { border-radius:14px; padding:11px; box-shadow:var(--ci-shadow); }
+.ci-scope .ci-stats { gap:13px; }
+.ci-scope .ci-stat { --ci-stat-tone:var(--ci-accent); min-height:127px; border-radius:16px; padding:16px; overflow:hidden; animation:ci-polish-enter .4s both; }
+.ci-scope .ci-stat:nth-child(4n+2) { --ci-stat-tone:#3b82f6; animation-delay:45ms; }
+.ci-scope .ci-stat:nth-child(4n+3) { --ci-stat-tone:#a78bfa; animation-delay:90ms; }
+.ci-scope .ci-stat:nth-child(4n+4) { --ci-stat-tone:#f59e0b; animation-delay:135ms; }
+.ci-scope .ci-stat::before { content:""; position:absolute; top:0; left:16px; right:16px; height:2px; border-radius:0 0 4px 4px; background:var(--ci-stat-tone); opacity:.65; }
+.ci-scope .ci-stat-icon { width:36px; height:36px; border-radius:11px; color:var(--ci-stat-tone); background:color-mix(in srgb,var(--ci-stat-tone) 13%,var(--ci-surface)); }
+.ci-scope .ci-stat-arrow { opacity:.6; transition:transform .18s; }
+.ci-scope button.ci-stat:hover .ci-stat-arrow { transform:translate(2px,-2px); opacity:1; }
+.ci-scope button.ci-stat:hover { border-color:color-mix(in srgb,var(--ci-stat-tone) 45%,var(--ci-line)); box-shadow:0 7px 20px color-mix(in srgb,var(--ci-ink) 8%,transparent); }
+.ci-scope .ci-panel { border-radius:17px; }
+.ci-scope .ci-panel-head h2 { font-size:16px; }
+.ci-scope .ci-rank-track { border-radius:7px; }
+.ci-scope .ci-flow-node { transition:background .18s,border-color .18s,box-shadow .18s; }
+.ci-scope button.ci-flow-node:hover { box-shadow:0 3px 12px color-mix(in srgb,var(--ci-accent) 10%,transparent); }
+@keyframes ci-polish-enter { from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)} }
+@container(max-width:670px) { .ci-scope{gap:13px} .ci-scope .ci-stats{gap:9px} .ci-scope .ci-stat{padding:12px;min-height:110px} .ci-scope .ci-stat-icon{width:28px;height:28px} .ci-scope .ci-heading{padding:17px} .ci-scope .ci-panel{padding:13px} }
+@media(prefers-reduced-motion:reduce) { .ci-scope .ci-stat,.ci-scope .ci-button,.ci-scope .ci-flow-node{animation:none!important;transition:none!important;transform:none!important} }

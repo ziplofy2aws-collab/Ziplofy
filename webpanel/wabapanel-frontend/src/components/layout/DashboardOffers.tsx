@@ -10,16 +10,28 @@ export default function DashboardOffers() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const handle = useRef<HTMLButtonElement>(null);
+  const fold = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ pointerId: number; y: number } | null>(null);
   const suppressClick = useRef(false);
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
+  // Each opening receives its own ten-second countdown. Manual collapse or
+  // navigation cancels the timer so a previous opening cannot close a new one.
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      if (fold.current?.contains(document.activeElement)) handle.current?.focus();
+      setOpen(false);
+    }, 10_000);
+    return () => window.clearTimeout(timer);
+  }, [open, pathname]);
+
   return (
     <section className="dashboard-offers" data-open={open} aria-label="Dashboard offers" onKeyDown={(event) => {
       if (event.key === 'Escape' && open) { setOpen(false); handle.current?.focus(); }
     }}>
-      <div className="dashboard-offers-fold" id="dashboard-offer-content" aria-hidden={!open}>
+      <div ref={fold} className="dashboard-offers-fold" id="dashboard-offer-content" aria-hidden={!open}>
         <div className="dashboard-offers-fold-inner">
           <article className="dashboard-offers-card">
             <div className="dashboard-offers-ticket" aria-label="Flat 20 percent off">

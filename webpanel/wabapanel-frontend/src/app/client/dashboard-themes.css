@@ -150,6 +150,23 @@ body[data-dashboard-theme="night"] :is(.client-orbitly-shell, .client-orbitly-as
 body[data-dashboard-theme="night"] :is(.client-orbitly-shell, .client-orbitly-aside) :is(.border-gray-100,.border-gray-200,.border-slate-200,.border-white,[class~="border-white/60"],[class~="border-white/50"]) { border-color: var(--dt-line) !important; }
 body[data-dashboard-theme="night"] :is(.client-orbitly-shell, .client-orbitly-aside) :is(input,textarea,select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { background-color: var(--dt-card); color: var(--dt-ink); }
 
+/* Match the specificity of the legacy white-glass card rule in globals.css.
+   Otherwise its translucent white surface wins over the Midnight palette. */
+body[data-dashboard-theme="night"] .client-orbitly-main :is(.rounded-xl.border.border-admin-border.bg-white,.rounded-lg.border.border-admin-border.bg-white,.rounded-2xl.border.border-admin-border.bg-white) {
+  background: var(--dt-card) !important;
+  border-color: var(--dt-line) !important;
+  box-shadow: var(--dt-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body[data-dashboard-theme="night"] :is(.client-orbitly-shell,.client-orbitly-aside) :is(input,textarea)::placeholder {
+  color: var(--dt-subtle);
+  opacity: 1;
+}
+body[data-dashboard-theme="night"] .client-orbitly-main [class~="hover:bg-[#f6f6f7]"]:hover {
+  background-color: var(--dt-soft) !important;
+}
+
 /* Compact appearance popup, with dashboard previews and accessible state. */
 .dashboard-theme-control { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 0 7px; border: 1px solid transparent; border-radius: 10px; color: var(--dt-muted, #536960); font-size: 13px; font-weight: 550; }
 .dashboard-theme-control:hover, .dashboard-theme-control[aria-expanded="true"] { background: var(--dt-soft, #edf8f2); color: var(--dt-accent-ink, #006753); border-color: var(--dt-line, #d6e7de); }

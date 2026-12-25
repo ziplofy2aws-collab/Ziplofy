@@ -3,13 +3,14 @@ import React, { useMemo, useState } from 'react';
 import { Wallet, BadgeCheck, BriefcaseBusiness, Target, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
 import type { Pipeline, Deal } from '@/types';
 import { getAnalytics, money } from './pipeline-analytics';
-import { StageFlow, InsightGauge } from '@/components/analytics/CrmInsights';
+import { StageFlow } from '@/components/analytics/CrmInsights';
+import { StudioShareRing, StudioChartLegend } from '@/components/dashboard/StudioCharts';
 
 type Props = { pipeline: Pipeline; deals: Record<string, Deal[]>; activeStage: string; onStageChange: (stage: string) => void; activeWeek: number | null; onWeekChange: (week: number | null) => void };
 export default function PipelineOverview({ pipeline, deals, activeStage, onStageChange, activeWeek, onWeekChange }: Props) {
   const [weekCount,setWeekCount]=useState(8);
   const data = useMemo(() => getAnalytics(pipeline, deals, new Date(), weekCount), [pipeline, deals, weekCount]);
-  const [metric, setMetric] = useState<'flow' | 'count' | 'value'>('flow');
+  const [metric, setMetric] = useState<'flow' | 'count' | 'value'>('count');
   const measure = metric === 'value' ? 'value' : 'count';
   const [showCharts, setShowCharts] = useState(true);
   const currency = (pipeline as Pipeline & { currency?: string }).currency || 'INR';
@@ -68,8 +69,8 @@ export default function PipelineOverview({ pipeline, deals, activeStage, onStage
               {data.stages.map(s => {
                 const amount = s[measure]; const active = activeStage === s.name;
                 const highlighted = activeStage === "all" ? s.name === peakStage : active;
-                return <button type="button" key={s.name} onClick={()=>onStageChange(active ? 'all' : s.name)} aria-pressed={active} title={`${s.name}: ${s.count} deals · ${money(s.value,currency)}. Filter board.`} className="pl-bar-col" data-highlighted={highlighted}>
-                  <span className="pl-bar-area"><span className="pl-bar-backdrop"/><span className="pl-bar-fill" style={{height:`${Math.max(amount === 0 ? 0 : 4, Math.abs(amount)/max*100)}%`}}>{amount !== 0 && <b>{metric==='count' ? amount : format(amount)}</b>}</span>{amount===0 && <span className="pl-bar-zero">0</span>}</span>
+                return <button type="button" key={s.name} onClick={()=>onStageChange(active ? 'all' : s.name)} aria-pressed={active} title={`${s.name}: ${s.count} deals · ${money(s.value,currency)}. Filter board.`} className="pl-bar-col" data-highlighted={highlighted} style={{"--stage-color":pipeline.stages.find(stage=>stage.name===s.name)?.color || "var(--studio-ink)"} as React.CSSProperties}>
+                  <span className="pl-bar-area"><span className="pl-bar-backdrop"/><span className="pl-bar-fill" style={{height:`${Math.abs(amount)/max*100}%`}}>{amount !== 0 && <b>{metric==='count' ? amount : format(amount)}</b>}</span>{amount===0 && <span className="pl-bar-zero">0</span>}</span>
                   <span className="pl-bar-label"><span/>{s.name}</span>
                 </button>;
               })}
@@ -78,10 +79,11 @@ export default function PipelineOverview({ pipeline, deals, activeStage, onStage
         </article>
         <article className="pl-panel pl-outcomes">
           <header className="pl-panel-header"><div><h2>Deal outcomes</h2><p>Pipeline completion</p></div><span className="pl-gauge-badge" title="Closed deals as a share of total deals">{data.total ? Math.round(closedShare) + '% closed' : 'No deals'}</span></header>
-          <InsightGauge value={data.closed} total={data.total} label="Closed" caption={data.closed+" of "+data.total+" total deals"}/>
-          <div className="pl-outcome-legend">
-            {outcomeItems.map(item=><div key={item.label}><span>{item.label}</span><b>{item.value}</b><small>{Math.round(pct(item.value))}%</small></div>)}
+          <div className="studio-pipeline-outcomes">
+            <StudioShareRing items={outcomeItems} label="Deal outcomes" centerLabel="Total deals"/>
+            <StudioChartLegend items={outcomeItems}/>
           </div>
+          <p className="studio-closed-caption">{data.closed} of {data.total} deals closed</p>
         </article>
         <article className="pl-panel pl-activity">
           <header className="pl-panel-header"><div><h2>New deals</h2><p>Choose a week to filter deals</p></div><label className="pl-week-range"><CalendarDays size={15}/><select aria-label="New deals date range" value={weekCount} onChange={e=>{setWeekCount(Number(e.target.value));onWeekChange(null);}}>{[4,8,12].map(n=><option key={n} value={n}>Last {n} weeks</option>)}</select><ChevronDown size={12}/></label></header>

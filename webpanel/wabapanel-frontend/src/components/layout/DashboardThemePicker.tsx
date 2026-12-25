@@ -10,6 +10,7 @@ import { playDashboardThemeWave } from './dashboard-theme-wave';
 import { useDashboardNavigation } from './dashboard-navigation';
 
 const THEMES = [
+  { id: 'studio', name: 'Studio', colors: ['#eee9df', '#f5f0e5', '#df824f'] },
   { id: 'day', name: 'Daylight', colors: ['#ffffff', '#f1f5f9', '#2563eb'] },
   { id: 'night', name: 'Midnight', colors: ['#192235', '#0b1220', '#818cf8'] },
   { id: 'plain', name: 'Minimal', colors: ['#ffffff', '#e9eaec', '#374151'] },
@@ -23,7 +24,7 @@ const THEMES = [
 
 type ThemeId = typeof THEMES[number]['id'] | 'custom';
 type CustomTheme = { primary: string; secondary: string; mode: 'solid' | 'gradient'; angle: number; intensity: number; artwork: Artwork };
-const DEFAULT_THEME: ThemeId = 'mint';
+const DEFAULT_THEME: ThemeId = 'studio';
 const DEFAULT_CUSTOM: CustomTheme = { primary: '#0ea5a2', secondary: '#8b5cf6', mode: 'gradient', angle: 135, intensity: 28, artwork: 'none' };
 const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 function isThemeId(value: string | null): value is ThemeId { return value === 'custom' || THEMES.some((theme) => theme.id === value); }
@@ -252,7 +253,7 @@ export default function DashboardThemePicker({ userId }: { userId?: string }) {
               <button type="button" key={item.id} className="dashboard-theme-option" aria-pressed={theme === item.id} onClick={(event) => chooseWithWave(item.id, event.currentTarget)}>
                 <div className="dashboard-theme-preview" style={{ background: item.colors[1], borderColor: item.colors[0] }}>
                   <div className="dashboard-theme-preview-sidebar" style={{ background: item.colors[0] }}><i style={{ background: item.colors[2] }} /><i /><i /></div>
-                  <div className="dashboard-theme-preview-content"><i style={{ background: item.colors[2] }} /><span /><span /></div>
+                  <div className="dashboard-theme-preview-content"><i style={{ background: item.colors[2] }} /><span style={item.id === "studio" ? {background:"#e8e66f"} : undefined}/><span style={item.id === "studio" ? {background:"#f5af83"} : undefined}/></div>
                   {theme === item.id && <span className="dashboard-theme-checked" style={{ background: item.colors[2] }}><Check className="h-3 w-3" strokeWidth={3} /></span>}
                 </div>
                 <span className="dashboard-theme-name">{item.name}</span>

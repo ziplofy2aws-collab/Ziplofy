@@ -8,7 +8,7 @@ import type { Pipeline, Deal } from '@/types';
 import toast from 'react-hot-toast';
 import PipelineOverview from './PipelineOverview';
 import { dealValue, money, STAGE_COLORS, dealCreatedInWeek } from './pipeline-analytics';
-import { avatarInitials } from '../chat/inbox-avatar';
+import { avatarInitials, avatarPalette } from '../chat/inbox-avatar';
 import './pipeline.css';
 
 const primaryBtn = 'pl-btn pl-btn-primary';
@@ -266,7 +266,8 @@ export default function PipelinesPage() {
   const renderContact = (deal: Deal) => {
     const name = dealContactName(deal);
     const phone = dealContactPhone(deal);
-    return <div className="pl-deal-contact"><span className="pl-deal-avatar">{name ? avatarInitials(name) : <UserRound size={14}/>}</span><div><span>{name || (phone ? 'Contact' : 'No contact')}</span>{phone && <small>{phone}</small>}</div></div>;
+    const [light, dark, ink] = avatarPalette(phone || name || deal._id);
+    return <div className="pl-deal-contact"><span className="pl-deal-avatar" style={{background: "linear-gradient(145deg," + light + "," + dark + ")", color:ink}}>{name ? avatarInitials(name) : <UserRound size={14}/>}</span><div><span>{name || (phone ? 'Contact' : 'No contact')}</span>{phone && <small>{phone}</small>}</div></div>;
   };
 
   return (
@@ -316,9 +317,9 @@ export default function PipelinesPage() {
           </div>
           {view==='board' ? <div className="pl-board" style={{'--pl-columns':Math.max(1,shownStages.length)} as React.CSSProperties}>
             {shownStages.map((stage,idx)=>{
-              const accent = /^#[0-9a-f]{6}$/i.test(stage.color || '') ? stage.color : STAGE_COLORS[idx % STAGE_COLORS.length];
+              const accent = /^#[0-9a-f]{6}$/i.test(stage.color || '') ? stage.color : STAGE_COLORS[Math.max(0,boardStages.findIndex(s=>s.name===stage.name)) % STAGE_COLORS.length];
               const list = visibleDeals[stage.name] || [];
-              return <section key={stage._id || stage.name} className="pl-stage" data-over={dragOverStage===stage.name} style={{'--stage-color':accent} as React.CSSProperties}
+              return <section key={stage._id || stage.name} className="pl-stage" data-over={dragOverStage===stage.name} style={{'--stage-color':accent,'--pl-stage-delay':Math.min(idx,6)*45+'ms'} as React.CSSProperties}
                 onDragOver={e=>{e.preventDefault(); if(dragOverStage!==stage.name)setDragOverStage(stage.name);}}
                 onDragLeave={e=>{if(!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))setDragOverStage(cur=>cur===stage.name?null:cur);}}
                 onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain')||dragDealId;const from=e.dataTransfer.getData('from-stage');setDragOverStage(null);setDragDealId(null);if(id&&from)moveDeal(id,from,stage.name);}}>
@@ -335,7 +336,7 @@ export default function PipelinesPage() {
                     <div className="pl-deal-value">{fmt(dealValue(deal))}</div>
                     {renderContact(deal)}
                   </article>)}
-                  {!list.length && <div className="pl-stage-empty">{query ? 'No matching deals' : 'No deals yet'}</div>}
+                  {!list.length && <div className="pl-stage-empty"><span className="pl-stage-empty-icon"><Workflow size={18}/></span>{query ? 'No matching deals' : 'No deals yet'}</div>}
                   <button type="button" className="pl-add-card" onClick={()=>openNewDeal(stage.name)}><Plus size={15}/> Add deal</button>
                 </div>
               </section>;

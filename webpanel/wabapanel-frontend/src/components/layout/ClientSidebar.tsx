@@ -11,7 +11,7 @@ import {
   Menu, X, LogOut, Database, FileDown, MessageCircle, ImageIcon, Wrench, BookOpen,
   Megaphone, Palette, Brain, Plug, Sparkles, PiggyBank, Shield,
   Puzzle, LifeBuoy, QrCode, History, PhoneCall,   Paintbrush, Store, List, Scale, Stethoscope, ClipboardList, Pill, GraduationCap, LayoutGrid,
-  Building2, Briefcase, Hotel, Scissors, Plane, Globe,
+  Building2, Briefcase, Hotel, Scissors, Plane, Globe, Search, ChevronDown,
 } from '@/components/layout/DashboardIconPacks';
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
@@ -20,23 +20,27 @@ import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useDashboardNavigation } from './dashboard-navigation';
+import NavigationFlyout from './NavigationFlyout';
 import {
-  ADMIN_SIDEBAR_COLLAPSED_WIDTH,
-  ADMIN_SIDEBAR_WIDTH,
+
+
   adminSidebarAsideClass,
-  adminSidebarChildItemClass,
+
   adminSidebarNavItemClass,
 } from './admin-sidebar';
+
+const CLIENT_SIDEBAR_WIDTH = 220;
+const CLIENT_SIDEBAR_COLLAPSED_WIDTH = 64;
 
 type NavGroup = 'main' | 'growth' | 'industry' | 'integrations' | 'system' | 'resources';
 
 const NAV_GROUP_ORDER: NavGroup[] = ['main', 'growth', 'industry', 'integrations', 'system', 'resources'];
 const NAV_GROUP_LABELS: Record<NavGroup, string> = {
-  main: 'Main Hub',
-  growth: 'Growth & Marketing',
-  industry: 'Industry',
-  integrations: 'Integrations',
-  system: 'System',
+  main: 'Workspace',
+  growth: 'Growth & marketing',
+  industry: 'Business tools',
+  integrations: 'Connections',
+  system: 'Account & settings',
   resources: 'Help & Resources',
 };
 
@@ -294,7 +298,7 @@ const navItems: NavItem[] = [
   {
     label: 'Channels',
     icon: <Plug className="w-5 h-5" />,
-    group: 'growth',
+    group: 'integrations',
     children: [
       { label: 'Channel Config', href: '/client/channels', icon: <Plug className="w-4 h-4" /> },
       { label: 'WhatsApp Settings', href: '/client/whatsapp', icon: <FaWhatsapp className="w-4 h-4 text-green-600" /> },
@@ -554,10 +558,13 @@ export default function ClientSidebar() {
 
   const { logout, user, features, isLoading: authLoading, isAuthenticated } = useAuthStore();
   const [position] = useDashboardNavigation(user?._id);
-  const [expandedSections, setExpandedSections] = useState<string[]>([]);
+  const [flyout,setFlyout] = useState<{label:string;anchor:HTMLElement}|null>(null);
   // Wrappers stay open independently — several groups can be expanded at once.
-  const [expandedGroups, setExpandedGroups] = useState<NavGroup[]>(NAV_GROUP_ORDER);
+  const [expandedGroups, setExpandedGroups] = useState<NavGroup[]>(['main', 'growth', 'industry', 'integrations']);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [toolQuery, setToolQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const pendingSearchFocus = useRef(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -572,10 +579,10 @@ export default function ClientSidebar() {
   }, []);
 
   useEffect(() => {
-    const w = position==='bottom' ? '0px' : desktopOpen ? `${ADMIN_SIDEBAR_WIDTH}px` : `${ADMIN_SIDEBAR_COLLAPSED_WIDTH}px`;
+    const w = position==='bottom' ? '0px' : desktopOpen ? `${CLIENT_SIDEBAR_WIDTH}px` : `${CLIENT_SIDEBAR_COLLAPSED_WIDTH}px`;
     document.documentElement.style.setProperty('--client-sidebar-w', w);
   }, [desktopOpen,position]);
-  useEffect(()=>{document.body.dataset.dashboardNavigation=position;setMobileOpen(false);return ()=>{delete document.body.dataset.dashboardNavigation;};},[position]);
+  useEffect(()=>{document.body.dataset.dashboardNavigation=position;setMobileOpen(false);setFlyout(null);return ()=>{delete document.body.dataset.dashboardNavigation;};},[position]);
   useEffect(()=>{if(!mobileOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileOpen(false);};window.addEventListener('keydown',onKey);return ()=>window.removeEventListener('keydown',onKey);},[mobileOpen]);
 
   const toggleDesktop = useCallback(() => {
@@ -609,7 +616,7 @@ export default function ClientSidebar() {
     return () => window.removeEventListener('client-sidebar-toggle', onToggle as EventListener);
   }, [toggleDesktop]);
 
-  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const closeMobile = useCallback(() => { setMobileOpen(false); setToolQuery(''); setFlyout(null); }, []);
 
   const { t } = useI18n();
   const [isImpersonating, setIsImpersonating] = useState(false);
@@ -740,58 +747,41 @@ export default function ClientSidebar() {
     return NAV_GROUP_ORDER.filter((g) => buckets.has(g)).map((g) => ({
       group: g,
       label: NAV_GROUP_LABELS[g],
-      items: buckets.get(g) as NavItem[],
+      items: (buckets.get(g) as NavItem[]).slice().sort((a, b) => {
+        const priority = ['Dashboard', 'Inbox', 'Contacts', 'Lead CRM', 'Pipeline Board', 'Website', 'Campaigns', 'Automation', 'Leads & Commerce', 'Analytics', 'Channels', 'Instagram Auto DM', 'Save Money', 'CTWA Ads'];
+        const rank = (label: string) => priority.includes(label) ? priority.indexOf(label) : priority.length;
+        return rank(a.label) - rank(b.label);
+      }),
     }));
   }, [filteredNav]);
 
-  // Auto-open the group containing the active page; everything else stays collapsed.
-  const activeGroup = useMemo(() => {
-    for (const { group, items } of groupedNav) {
-      const hit = items.some(
-        (sec) =>
-          (sec.href ? hrefMatches(currentHref, sec.href) : false) ||
-          (sec.children || []).some((c) => hrefMatches(currentHref, c.href))
-      );
-      if (hit) return group;
-    }
-    return null;
+  // Pick the most specific destination once (some tools intentionally share routes).
+  const activeDestination = useMemo(() => {
+    const matches = groupedNav.flatMap(({ group, items }) => items.flatMap(section => [
+      ...(section.href ? [section.href] : []),
+      ...(section.children || []).map(child => child.href),
+    ].filter(href => hrefMatches(currentHref, href)).map(href => ({
+      group, section: section.label, href,
+    }))));
+    return matches.sort((a, b) => b.href.length - a.href.length)[0];
   }, [groupedNav, currentHref]);
+  const activeGroup = activeDestination?.group;
+  const activeSection = activeDestination?.section;
 
   useEffect(() => {
     if (!activeGroup) return;
-    setExpandedGroups((prev) => (prev.includes(activeGroup) ? prev : [...prev, activeGroup]));
-  }, [activeGroup]);
+    setExpandedGroups(prev => prev.includes(activeGroup) ? prev : [...prev, activeGroup]);
+  }, [activeGroup, currentHref]);
 
-  // Stable key so we only expand when the active section actually changes —
-  // previously a fresh array every render caused setState → re-render forever
-  // after the first navigation into a nested page (sidebar looked "dead").
-  const defaultExpandedKey = useMemo(
-    () => filteredNav
-      .filter((sec) =>
-        (sec.href ? hrefMatches(currentHref, sec.href) : false) ||
-        sec.children?.some((c) => hrefMatches(currentHref, c.href))
-      )
-      .map((sec) => sec.label)
-      .join('\0'),
-    [filteredNav, currentHref]
-  );
+  useEffect(()=>{setFlyout(null);},[pathname,search,position,desktopOpen]);
 
-  useEffect(() => {
-    if (!defaultExpandedKey) return;
-    const labels = defaultExpandedKey.split('\0').filter(Boolean);
-    setExpandedSections(labels.slice(0, 1));
-  }, [defaultExpandedKey]);
-
-  const toggleSection = useCallback((label: string) => {
-    // Accordion: opening one section closes all the others.
-    setExpandedSections((prev) => (prev.includes(label) ? [] : [label]));
-  }, []);
-
-  const isSectionOpen = useCallback(
-    (label: string) => expandedSections.includes(label),
-    [expandedSections]
-  );
-
+  const toggleFlyout = (label:string,anchor:HTMLElement) => {
+    setFlyout(previous=>previous?.label===label && previous.anchor===anchor ? null : {label,anchor});
+  };
+  const closeFlyout = (returnFocus=false) => {
+    if(returnFocus) flyout?.anchor.focus({preventScroll:true});
+    setFlyout(null);
+  };
   const toggleGroup = useCallback((group: NavGroup) => {
     // Wrappers toggle independently — opening one keeps the others open.
     setExpandedGroups((prev) =>
@@ -836,6 +826,21 @@ export default function ClientSidebar() {
 
   const collapsed = position !== 'bottom' && !mobileOpen && !desktopOpen;
 
+  useEffect(() => {
+    if (!collapsed && pendingSearchFocus.current) {
+      pendingSearchFocus.current = false;
+      searchInputRef.current?.focus();
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    if (position === 'bottom') return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const sync = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener('change', sync);
+    return () => desktop.removeEventListener('change', sync);
+  }, [position]);
+
   const expandSidebar = useCallback(() => {
     setDesktopOpen(true);
     try {
@@ -846,197 +851,88 @@ export default function ClientSidebar() {
     window.dispatchEvent(new CustomEvent('client-sidebar-toggle', { detail: { open: true } }));
   }, []);
 
+  const query = collapsed ? '' : toolQuery.trim().toLocaleLowerCase();
+  const visibleGroups = groupedNav.map(group => ({
+    ...group,
+    items: group.items.flatMap(section => {
+      if (!query || t(section.label).toLocaleLowerCase().includes(query) || section.label.toLowerCase().includes(query)) return [section];
+      const children = (section.children || []).filter(child =>
+        t(child.label).toLocaleLowerCase().includes(query) || child.label.toLowerCase().includes(query));
+      return children.length ? [{ ...section, children }] : [];
+    }),
+  })).filter(group => group.items.length > 0);
+
+  const go = (href: string) => {
+    showNavBusy(href);
+    closeMobile();
+    setSearch(href.includes('?') ? href.slice(href.indexOf('?')) : '');
+  };
+
   const sidebar = (
-    <div
-      className={`dashboard-sidebar-content flex h-full flex-col transition-[width] duration-300 ease-in-out ${
-        collapsed ? 'w-[72px]' : 'w-[248px]'
-      }`}
-    >
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden">
-        <ul className={`m-0 list-none space-y-0.5 ${collapsed ? 'p-1.5' : 'p-2.5'}`}>
-          {groupedNav.map(({ group, label: groupLabel, items }) => {
-            const groupOpen = collapsed || isGroupOpen(group);
-            return (
-            <React.Fragment key={group}>
-              {!collapsed && (
-                <li className="mt-1.5 first:mt-0">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group)}
-                    className={`flex w-full select-none items-center justify-between gap-2 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition-colors ${
-                      groupOpen ? 'text-[#0f3d2e]' : 'text-[#8a9a93] hover:text-[#0f3d2e]'
-                    }`}
-                  >
-                    <span>{groupLabel}</span>
-                  </button>
-                </li>
+    <div className="dashboard-sidebar-content crm-sidebar" data-collapsed={collapsed}>
+      {collapsed ? (
+        <div className="crm-collapsed-search">
+          <button type="button" title="Find a tool" aria-label="Find a workspace tool" onClick={() => { pendingSearchFocus.current = true; expandSidebar(); }}>
+            <Search className="h-[18px] w-[18px]" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className="crm-sidebar-search-wrap">
+          <div className="crm-sidebar-search">
+            <Search className="h-4 w-4 shrink-0" aria-hidden />
+            <input
+              type="search"
+              ref={searchInputRef}
+              aria-label="Find a workspace tool"
+              placeholder={t("Find a tool...")}
+              value={toolQuery}
+              onChange={event => setToolQuery(event.target.value)}
+              onKeyDown={event => { if (event.key === "Escape" && toolQuery) { event.stopPropagation(); setToolQuery(""); } }}
+            />
+            {toolQuery && <button type="button" aria-label="Clear tool search" onClick={() => setToolQuery('')}><X className="h-3.5 w-3.5" /></button>}
+          </div>
+        </div>
+      )}
+      <nav className="crm-sidebar-scroll" aria-label="Workspace navigation">
+        {query && !visibleGroups.length && <p className="crm-sidebar-empty">No matching tools</p>}
+        {visibleGroups.map(({ group, label: groupLabel, items }) => {
+          const groupOpen = collapsed || Boolean(query) || isGroupOpen(group);
+          return (
+            <section key={group} className="crm-nav-group">
+              {!collapsed && <button type="button" className="crm-group-heading" data-active={activeGroup===group} onClick={()=>{setFlyout(null);toggleGroup(group);}} aria-expanded={groupOpen} disabled={Boolean(query)} title={t(groupLabel)}>
+                <span>{t(groupLabel)}</span>
+                <ChevronDown className="crm-chevron" data-open={groupOpen} aria-hidden/>
+              </button>}
+              {groupOpen && (
+                <ul className="crm-nav-list">
+                  {items.map(section => {
+                    const hasKids = Boolean(section.children?.length);
+                    const openSection = flyout?.label===section.label;
+                    const sectionActive = activeSection===section.label;
+                    const unread = (section.children || []).reduce((sum,child)=>sum+unreadForHref(child.href),0);
+                    const rowClass = adminSidebarNavItemClass(sectionActive,collapsed);
+                    const rowContent = <>
+                      <span className="crm-nav-icon shrink-0 [&>svg]:h-4 [&>svg]:w-4" aria-hidden>{section.icon}</span>
+                      {!collapsed && <span className="crm-nav-label">{t(section.label)}</span>}
+                      {unread>0 && <span className="crm-unread" aria-label={unread+' unread'}>{collapsed?'':unread>99?'99+':unread}</span>}
+                    </>;
+                    return <li key={section.label} className="crm-nav-item" data-current={sectionActive} data-expanded={openSection}>
+                      {section.comingSoon ? <div className={rowClass+' crm-nav-disabled'} title={t(section.label)+' - Coming soon'} aria-disabled="true">
+                        {rowContent}{!collapsed&&<span className="crm-soon">Soon</span>}
+                      </div> : hasKids ? <button type="button" className={rowClass+' crm-flyout-trigger'} title={t(section.label)} aria-expanded={openSection}
+                        aria-controls={openSection?'workspace-menu-flyout':undefined} aria-label={t(section.label)+(unread>0?' - '+unread+' unread':'')}
+                        onClick={event=>toggleFlyout(section.label,event.currentTarget)}>
+                        {rowContent}{!collapsed&&<ChevronDown className="crm-chevron crm-flyout-chevron" data-open={openSection} aria-hidden="true"/>}
+                      </button> : section.href ? <Link href={section.href} className={rowClass} title={t(section.label)} aria-label={collapsed?t(section.label):undefined}
+                        aria-current={sectionActive?'page':undefined} onClick={()=>go(section.href!)}>{rowContent}</Link> : null}
+                    </li>;
+                  })}
+                </ul>
               )}
-              <div
-                className={
-                  collapsed
-                    ? 'contents'
-                    : `overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${
-                        groupOpen
-                          ? 'max-h-[2500px] opacity-100'
-                          : 'pointer-events-none max-h-0 opacity-0'
-                      }`
-                }
-              >
-              {items.map((section) => {
-            const hasKids = !!section.children?.length;
-            const openSection = !collapsed && isSectionOpen(section.label);
-            const leafActive = section.href ? hrefMatches(currentHref, section.href) : false;
-
-            const activeChildIndex = hasKids
-              ? (section.children || []).findIndex((c) => hrefMatches(currentHref, c.href))
-              : -1;
-            const sectionActive = leafActive || activeChildIndex >= 0;
-
-            const lineHeight =
-              hasKids && openSection && activeChildIndex >= 0
-                ? 40 + 28 * (activeChildIndex + 1)
-                : 0;
-
-            return (
-              <li key={section.label} className="relative mb-0.5">
-                {hasKids && openSection && lineHeight > 0 && (
-                  <div
-                    className="absolute left-[10px] top-0 z-0 w-0.5 rounded-full bg-[#b7e4c0]"
-                    style={{ height: `${lineHeight}px` }}
-                    aria-hidden
-                  />
-                )}
-
-                {section.href && !hasKids ? (
-                  section.comingSoon ? (
-                    <div
-                      title={`${t(section.label)} — Coming soon`}
-                      className={`${adminSidebarNavItemClass(false, collapsed)} cursor-not-allowed opacity-60`}
-                    >
-                      <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
-                      {!collapsed && <span className="flex-1">{t(section.label)}</span>}
-                      {!collapsed && (
-                        <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700">
-                          Soon
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                  <Link
-                    href={section.href}
-                    title={t(section.label)}
-                    onClick={() => {
-                      showNavBusy(section.href);
-                      closeMobile();
-                      setSearch('');
-                    }}
-                    className={adminSidebarNavItemClass(leafActive, collapsed)}
-                  >
-                    <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
-                    {!collapsed && <span className="flex-1">{t(section.label)}</span>}
-                  </Link>
-                  )
-                ) : (
-                  <>
-                    {section.href ? (
-                      <div className={`flex items-center ${collapsed ? '' : 'gap-0.5'}`}>
-                        <Link
-                          href={section.href}
-                          title={t(section.label)}
-                          onClick={() => {
-                            showNavBusy(section.href);
-                            closeMobile();
-                            setSearch('');
-                            if (collapsed) {
-                              expandSidebar();
-                              if (!isSectionOpen(section.label)) toggleSection(section.label);
-                            } else if (!openSection) {
-                              toggleSection(section.label);
-                            }
-                          }}
-                          className={`${adminSidebarNavItemClass(
-                            sectionActive,
-                            collapsed
-                          )} min-w-0 flex-1`}
-                        >
-                          <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
-                          {!collapsed && <span className="flex-1">{t(section.label)}</span>}
-                        </Link>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        title={t(section.label)}
-                        onClick={() => {
-                          if (collapsed) {
-                            expandSidebar();
-                            if (!isSectionOpen(section.label)) toggleSection(section.label);
-                          } else {
-                            toggleSection(section.label);
-                          }
-                        }}
-                        className={adminSidebarNavItemClass(sectionActive, collapsed)}
-                      >
-                        <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{section.icon}</span>
-                        {!collapsed && <span className="flex-1">{t(section.label)}</span>}
-                      </button>
-                    )}
-
-                    {!collapsed && (
-                      <div
-                        className={`relative overflow-hidden transition-[max-height,opacity] duration-300 ease-in-out ${
-                          openSection
-                            ? 'max-h-[2000px] opacity-100'
-                            : 'pointer-events-none max-h-0 opacity-0'
-                        }`}
-                      >
-                        <ul className="relative z-10 m-0 list-none">
-                          {section.children?.map((item) => {
-                            const childActive = hrefMatches(currentHref, item.href);
-                            return (
-                              <li key={item.href}>
-                                <Link
-                                  href={item.href}
-                                  onClick={() => {
-                                    showNavBusy(item.href);
-                                    closeMobile();
-                                    const q = item.href.includes('?')
-                                      ? item.href.slice(item.href.indexOf('?'))
-                                      : '';
-                                    setSearch(q);
-                                  }}
-                                  className={adminSidebarChildItemClass(childActive)}
-                                >
-                                  <span className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5">
-                                    {item.icon}
-                                  </span>
-                                  <span className="flex-1">{t(item.label)}</span>
-                                  {unreadForHref(item.href) > 0 && (
-                                    <span className="ml-auto flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#111827] px-1 text-[10px] font-semibold text-white">
-                                      {unreadForHref(item.href) > 99
-                                        ? '99+'
-                                        : unreadForHref(item.href)}
-                                    </span>
-                                  )}
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-              })}
-              </div>
-            </React.Fragment>
-            );
-          })}
-        </ul>
+            </section>
+          );
+        })}
       </nav>
-
       {isImpersonating && (
         <div className="border-t border-admin-border px-2 py-2">
           <button
@@ -1058,7 +954,7 @@ export default function ClientSidebar() {
         </div>
       )}
 
-      <div className={`mt-auto space-y-2 border-t border-[#e8efe9] py-3 ${collapsed ? 'px-1.5' : 'px-2'}`}>
+      <div className={`crm-sidebar-footer mt-auto space-y-2 py-3 ${collapsed ? 'px-1.5' : 'px-2'}`}>
         <div className={`flex items-center ${collapsed ? 'flex-col gap-1' : 'gap-2'}`}>
           <Link
             href="/client/settings"
@@ -1067,13 +963,13 @@ export default function ClientSidebar() {
               closeMobile();
             }}
             className={`${adminSidebarNavItemClass(
-              pathname.startsWith('/client/settings'),
+              false,
               collapsed
-            )} ${collapsed ? '' : 'min-w-0 flex-1 !py-1.5'}`}
-            title="My Profile"
+            )} ${collapsed ? '' : 'min-w-0 flex-1 !py-1.5 crm-profile-link'}`}
+            title="Account settings"
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#d4f4d8] text-xs font-semibold text-[#0f3d2e]">
-              {(displayPersonName(user?.name) || 'U').charAt(0).toUpperCase()}
+            <div className="crm-profile-avatar flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold">
+              {(displayPersonName(user?.name) || 'U').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase()}
             </div>
             {!collapsed && (
               <div className="min-w-0 flex-1 text-left">
@@ -1088,7 +984,8 @@ export default function ClientSidebar() {
             type="button"
             onClick={() => logout(GATEWAY_LOGOUT_URL)}
             title="Logout"
-            className="shrink-0 rounded-xl p-2 text-[#6b7a74] transition-colors hover:bg-[#eef8f0] hover:text-[#0f3d2e]"
+            aria-label="Logout"
+            className="crm-profile-logout shrink-0 rounded-lg p-2 transition-colors"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -1111,18 +1008,31 @@ export default function ClientSidebar() {
     for(const entry of all) { if(chosen.length>=4)break;if(!chosen.some(x=>x.href===entry.href))chosen.push(entry); }
     return chosen;
   })();
+  const flyoutSection = flyout ? (query ? visibleGroups.flatMap(group=>group.items) : filteredNav).find(section=>section.label===flyout.label) : undefined;
+  const childLinks = flyoutSection?.children || [];
+  const flyoutLinks = flyoutSection?.href && !childLinks.some(child=>child.href===flyoutSection.href)
+    ? [{label:flyoutSection.label,href:flyoutSection.href,icon:flyoutSection.icon},...childLinks] : childLinks;
+  const flyoutActiveHref = flyoutLinks.filter(item=>hrefMatches(currentHref,item.href)).sort((a,b)=>b.href.length-a.href.length)[0]?.href;
+  const dockIsActive = (href: string) => href.startsWith('/client/chat') ? pathname === '/client/chat' : hrefMatches(currentHref, href);
+  const dockInboxUnread = (filteredNav.find(section=>section.label==='Inbox')?.children || []).reduce((sum,item)=>sum+unreadForHref(item.href),0);
   return <>
-    {position!=='bottom'&&<button type="button" onClick={()=>setMobileOpen(v=>!v)} aria-label="Toggle navigation" aria-expanded={mobileOpen} className="dashboard-mobile-nav lg:hidden fixed top-[4.25rem] left-3 z-[1110] rounded-xl border border-white/50 bg-white/55 p-2 text-[#0f3d2e] shadow-sm backdrop-blur-xl">{mobileOpen?<X className="w-5 h-5"/>:<Menu className="w-5 h-5"/>}</button>}
-    {position!=='bottom'&&<div className="dashboard-sidebar-spacer hidden shrink-0 transition-[width] duration-300 ease-in-out lg:block" style={{width:desktopOpen?ADMIN_SIDEBAR_WIDTH:ADMIN_SIDEBAR_COLLAPSED_WIDTH}} aria-hidden/>}
+    {position!=='bottom'&&<button type="button" onClick={()=>mobileOpen?closeMobile():setMobileOpen(true)} aria-label="Toggle navigation" aria-expanded={mobileOpen} className="dashboard-mobile-nav lg:hidden fixed top-[4.25rem] left-3 z-[1110] rounded-xl border border-white/50 bg-white/55 p-2 text-[#0f3d2e] shadow-sm backdrop-blur-xl">{mobileOpen?<X className="w-5 h-5"/>:<Menu className="w-5 h-5"/>}</button>}
+    {position!=='bottom'&&<div className="dashboard-sidebar-spacer hidden shrink-0 transition-[width] duration-300 ease-in-out lg:block" style={{width:desktopOpen?CLIENT_SIDEBAR_WIDTH:CLIENT_SIDEBAR_COLLAPSED_WIDTH}} aria-hidden/>}
     {portalReady?createPortal(<>
       {mobileOpen&&<button aria-label="Close navigation" type="button" className={position==='bottom'?'dashboard-dock-overlay':'lg:hidden fixed inset-0 top-14 z-[1090] bg-black/50'} onClick={closeMobile}/>}
       {position==='bottom'?<>
         <div className="dashboard-bottom-dock" role="navigation" aria-label="Workspace shortcuts">
-          {dockShortcuts.map(item=><Link key={item.href} href={item.href} onClick={()=>{showNavBusy(item.href);closeMobile();setSearch(item.href.includes('?')?item.href.slice(item.href.indexOf('?')):'');}} aria-current={hrefMatches(currentHref,item.href)?'page':undefined} title={t(item.label)} className="dashboard-dock-item"><span>{item.icon}</span><small>{t(item.label).replace('WhatsApp QR Inbox','Inbox').replace('WhatsApp Inbox','Inbox')}</small></Link>)}
-          <button type="button" className="dashboard-dock-item" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)} aria-label="All workspace tools"><span>{mobileOpen?<X/>:<LayoutGrid/>}</span><small>{mobileOpen?'Close':'More'}</small></button>
+          {dockShortcuts.map(item=>item.href.startsWith('/client/chat') ? <button key={item.href} type="button" className="dashboard-dock-item"
+            aria-label="Inbox channels" aria-expanded={flyout?.label==='Inbox'} aria-controls={flyout?.label==='Inbox'?'workspace-menu-flyout':undefined}
+            data-current={dockIsActive(item.href)} onClick={event=>{setMobileOpen(false);toggleFlyout('Inbox',event.currentTarget);}}>
+            <span><MessageCircle/>{dockInboxUnread>0&&<i className="dashboard-dock-count" aria-label={dockInboxUnread+' unread'}>{dockInboxUnread>99?'99+':dockInboxUnread}</i>}</span><small>{t('Inbox')}</small>
+          </button>:<Link key={item.href} href={item.href} onClick={()=>go(item.href)} aria-current={dockIsActive(item.href)?'page':undefined} title={t(item.label)} className="dashboard-dock-item"><span>{item.icon}</span><small>{t(item.href==='/client/pipelines'?'Pipeline':item.label)}</small></Link>)}
+          <button type="button" className="dashboard-dock-item" data-current={!dockShortcuts.some(item=>dockIsActive(item.href))} aria-expanded={mobileOpen} onClick={()=>{setFlyout(null);setMobileOpen(v=>!v);}} aria-label="All workspace tools"><span>{mobileOpen?<X/>:<LayoutGrid/>}</span><small>{mobileOpen?'Close':'More'}</small></button>
         </div>
-        {mobileOpen&&<aside className="client-orbitly-aside dashboard-bottom-drawer" aria-label="All workspace tools"><div className="dashboard-drawer-heading"><strong>Workspace tools</strong><button type="button" onClick={closeMobile} aria-label="Close navigation"><X className="h-5 w-5"/></button></div>{sidebar}</aside>}
-      </>:<aside className={adminSidebarAsideClass+' dashboard-side-rail w-[248px] '+(mobileOpen?'translate-x-0':'max-lg:-translate-x-full')+(desktopOpen?' lg:w-[248px]':' lg:w-[72px]')} data-position={position} data-mobile-open={mobileOpen}>{sidebar}</aside>}
+        {mobileOpen&&<aside className="client-orbitly-aside dashboard-bottom-drawer" aria-label="All workspace tools"><div className="dashboard-drawer-heading"><strong>All workspace tools</strong><button type="button" onClick={closeMobile} aria-label="Close navigation"><X className="h-5 w-5"/></button></div>{sidebar}</aside>}
+      </>:<aside className={adminSidebarAsideClass+' dashboard-side-rail w-[248px] '+(mobileOpen?'translate-x-0':'max-lg:-translate-x-full')+(desktopOpen?' lg:w-[220px]':' lg:w-[64px]')} data-position={position} data-mobile-open={mobileOpen}>{sidebar}</aside>}
+      {flyout&&flyoutSection&&flyoutLinks.length>0&&<NavigationFlyout key={flyout.label} anchor={flyout.anchor} position={position}
+        title={t(flyoutSection.label)} items={flyoutLinks.map(item=>({label:t(item.label),href:item.href,icon:item.icon,unread:unreadForHref(item.href),active:item.href===flyoutActiveHref}))} onClose={closeFlyout} onNavigate={go}/>}
     </>,document.body):null}
   </>;
 }

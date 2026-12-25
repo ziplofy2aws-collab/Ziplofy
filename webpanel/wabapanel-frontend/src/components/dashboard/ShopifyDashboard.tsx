@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import {
   dashboardCardShell,
   dashboardStatValueClassFor,
@@ -39,11 +40,11 @@ export function ShopifyStatCard({
   const tint = statColorStyles[color];
   const valueClass = dashboardStatValueClassFor(value);
   const inner = (
-    <div className={`${dashboardCardShell} h-full ${href ? 'cursor-pointer' : ''}`}>
+    <div className={`cd-stat-card ${dashboardCardShell} h-full ${href ? 'cursor-pointer' : ''}`} data-tone={color}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-admin-text-secondary">{title}</p>
-          <p className={`${valueClass} break-words`}>{value}</p>
+          <p className="cd-stat-label text-[13px] font-medium text-admin-text-secondary">{title}</p>
+          <p className={`cd-stat-value ${valueClass} break-words`}>{value}</p>
           {subtitle && (
             <p className="mt-1 text-[12px] text-admin-text-subdued">{subtitle}</p>
           )}
@@ -54,12 +55,13 @@ export function ShopifyStatCard({
           {icon}
         </div>
       </div>
+      {href && <ArrowUpRight className="cd-stat-arrow" size={15} aria-hidden />}
     </div>
   );
 
   if (href) {
     return (
-      <Link href={href} className="block" onClick={() => showNavBusy(href)}>
+      <Link href={href} className="cd-stat-link block" onClick={() => showNavBusy(href)}>
         {inner}
       </Link>
     );
@@ -84,16 +86,16 @@ export function ShopifyPanel({
 }) {
   const barTint = statColorStyles[accent].bar;
   return (
-    <div className={`${dashboardCardShell} ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-3">
+    <div className={`cd-panel ${dashboardCardShell} ${className}`} data-tone={accent}>
+      <div className="cd-panel-heading flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-br ${barTint}`} aria-hidden />
-          <h3 className="text-[13px] font-semibold text-admin-text truncate">{title}</h3>
+          <h3 className="cd-panel-title text-[13px] font-semibold text-admin-text">{title}</h3>
         </div>
         {actionLabel && actionHref && (
           <Link
             href={actionHref}
-            className="shrink-0 text-[13px] font-semibold text-[#0f766e] hover:underline"
+            className="cd-panel-link shrink-0 text-[13px] font-semibold text-[#0f766e] hover:underline"
           >
             {actionLabel}
           </Link>
@@ -117,8 +119,8 @@ export function ShopifySection({
 }) {
   const tint = statColorStyles[accent];
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2.5 px-0.5">
+    <section className="cd-dashboard-section flex flex-col gap-3">
+      <div className="cd-section-heading flex items-center gap-2.5 px-0.5">
         {icon && (
           <div
             className={`dashboard-section-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${tint.bar} shadow-sm [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-white`}
@@ -127,9 +129,9 @@ export function ShopifySection({
           </div>
         )}
         <h2 className="text-[15px] font-semibold text-[#101828]">{title}</h2>
-        <div className="h-px flex-1 bg-gradient-to-r from-[#e8efe9] to-transparent" />
+
       </div>
-      <div className="space-y-4">{children}</div>
+      <div className="cd-section-body space-y-4">{children}</div>
     </section>
   );
 }
@@ -144,11 +146,11 @@ export function StatusBadge({
   disconnectedLabel: string;
 }) {
   return connected ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#e8f5a8]/80 to-[#d4f4d8] px-3 py-1.5 text-[12px] font-medium text-[#0f3d2e] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] ring-1 ring-inset ring-[#b7e4c0]/80">
+    <span className="cd-connection-badge inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#e8f5a8]/80 to-[#d4f4d8] px-3 py-1.5 text-[12px] font-medium text-[#0f3d2e] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] ring-1 ring-inset ring-[#b7e4c0]/80">
       {connectedLabel}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fef2f2] px-3 py-1.5 text-[12px] font-medium text-[#b91c1c] ring-1 ring-inset ring-[#fecaca]">
+    <span className="cd-connection-badge cd-connection-off inline-flex items-center gap-1.5 rounded-full bg-[#fef2f2] px-3 py-1.5 text-[12px] font-medium text-[#b91c1c] ring-1 ring-inset ring-[#fecaca]">
       {disconnectedLabel}
     </span>
   );
