@@ -40,19 +40,20 @@ export default function ChooseBusinessPage() {
 
   const select = async (option: BusinessOption) => {
     if (!ENABLED_BUSINESS_IDS.has(option.id) || savingId) return;
-    const deselect = option.id === industry;
+    // Industry locks on first selection — no deselect, no switching.
+    if (industry) return;
     setSavingId(option.id);
     try {
-      const res = await authApi.updateIndustry(deselect ? '' : option.id);
+      const res = await authApi.updateIndustry(option.id);
       const data = res.data.data;
-      const nextIndustry = data.featureOverrides?.industry || (deselect ? '' : option.id);
+      const nextIndustry = data.featureOverrides?.industry || option.id;
       setIndustry(nextIndustry);
       applyServiceChoices({
         selectedModules: data.selected || data.featureOverrides?.selectedModules || [],
         features: data.features || {},
         industry: nextIndustry,
       });
-      toast.success(deselect ? `${option.label} removed from your sidebar` : `${option.label} added to your sidebar`);
+      toast.success(`${option.label} added to your sidebar`);
     } catch {
       toast.error('Could not update business');
       await load();
@@ -66,7 +67,9 @@ export default function ChooseBusinessPage() {
       <div>
         <h1 className="text-[20px] font-semibold text-admin-text">Choose your business</h1>
         <p className="mt-1 text-[13px] text-admin-text-secondary">
-          Pick one service sector. Your sidebar updates to match, and that workspace stays included under Choose your services.
+          {industry
+            ? 'Your business sector is set and locked — it decides your workspace and sidebar.'
+            : 'Pick one service sector. Your sidebar updates to match — this choice is permanent.'}
         </p>
       </div>
 
@@ -77,16 +80,17 @@ export default function ChooseBusinessPage() {
           {options.map((option) => {
             const selected = industry === option.id;
             const comingSoon = !ENABLED_BUSINESS_IDS.has(option.id);
+            const locked = Boolean(industry);
             return (
               <button
                 key={option.id}
                 type="button"
-                disabled={comingSoon || savingId === option.id}
+                disabled={comingSoon || locked || savingId === option.id}
                 onClick={() => select(option)}
                 className={`${dashboardCardShell} text-left transition ${
                   selected
                     ? 'ring-2 ring-admin-text'
-                    : comingSoon
+                    : comingSoon || locked
                       ? 'cursor-not-allowed opacity-60'
                       : 'hover:border-admin-text/40'
                 }`}
@@ -96,10 +100,12 @@ export default function ChooseBusinessPage() {
                     <h2 className="text-[15px] font-semibold">{option.label}</h2>
                     <p className="mt-1 text-[12px] text-admin-text-secondary">
                       {selected
-                        ? 'Currently active — click again to remove'
+                        ? 'Your active business sector — locked'
                         : comingSoon
                           ? 'This sector is not available yet'
-                          : 'Replace the current sector workspace with this one'}
+                          : locked
+                            ? 'Your sector is already locked in'
+                            : 'Set this as your business sector — permanent choice'}
                     </p>
                   </div>
                   {comingSoon ? (

@@ -32,6 +32,17 @@ async function saveIndustry(req, res) {
       return res.status(400).json({ success: false, message: 'Choose a valid industry' });
     }
 
+    // Industry locks on first selection — re-picking the same one is a no-op.
+    if (user.industry) {
+      if (user.industry !== industry) {
+        return res.status(400).json({
+          success: false,
+          message: 'Your industry is locked once selected and cannot be changed',
+        });
+      }
+      return res.json({ success: true, user: publicUser(user), nextPath: nextWizardPath(user) });
+    }
+
     user.industryKind = industryKind;
     user.industry = industry;
     user.selectedService = 'website_builder';

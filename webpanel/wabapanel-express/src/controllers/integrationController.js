@@ -4,6 +4,9 @@ const axios = require('axios');
 const Template = require('../models/Template');
 const Contact = require('../models/Contact');
 const Tag = require('../models/Tag');
+const WebpanelStore = require('../models/WebpanelStore');
+const WebpanelStoreContactSubmission = require('../models/WebpanelStoreContactSubmission');
+const Form = require('../models/Form');
 const WhatsAppService = require('../services/whatsappService');
 const { LEAD_SOURCES, getEffectivePresets, submitPresetTemplate } = require('../services/integrationAutomation');
 
@@ -605,31 +608,123 @@ const updateAutomation = async (req, res) => {
   }
 };
 
-// @GET /api/integrations/leads/all — combined leads from every source (contacts tagged 'lead')
+// Storefront/web form submissions land in WebpanelStoreContactSubmission; they only
+// become Contacts when a phone is captured (Contact.phone is required+unique), so
+// email-only leads would silently vanish from All Leads. Union both sources here.
+const STORE_SUBMISSION_SOURCES = new Set(['website', 'ai-theme', 'form']);
+const normPhone = (s) => String(s || '').replace(/\D/g, '');
+const normEmail = (s) => String(s || '').trim().toLowerCase();
+
+// @GET /api/integrations/leads/all — combined leads from every source (contacts tagged 'lead'
+// plus storefront form submissions that never became contacts)
 const getAllLeads = async (req, res) => {
   try {
     const { page = 1, limit = 25, source = '', search = '' } = req.query;
+    const pageNum = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 25));
     // Contact.tags holds Tag ObjectIds — resolve the tag names to docs first
     const names = source ? ['lead', source] : ['lead'];
     const tagDocs = await Tag.find({ workspace: req.workspace._id, name: { $in: names } }).select('name').lean();
     const idByName = new Map(tagDocs.map(t => [t.name, t._id]));
     const leadTag = idByName.get('lead');
     const sourceTag = source ? idByName.get(source) : null;
-    if (!leadTag || (source && !sourceTag)) {
-      return res.json({ success: true, data: { items: [], total: 0, page: Number(page), pages: 0 } });
-    }
-    const query = { workspace: req.workspace._id, tags: sourceTag ? { $all: [leadTag, sourceTag] } : leadTag };
-    if (search) query.$or = [
+    const searchOr = search ? [
       { name: { $regex: search, $options: 'i' } },
       { phone: { $regex: search, $options: 'i' } },
       { email: { $regex: search, $options: 'i' } },
-    ];
-    const [items, total] = await Promise.all([
-      Contact.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(Number(limit)).select('name phone email tags createdAt').populate('tags', 'name').lean(),
-      Contact.countDocuments(query),
-    ]);
-    const mapped = items.map(i => ({ ...i, tags: (i.tags || []).map(t => (t && t.name) || String(t)) }));
-    res.json({ success: true, data: { items: mapped, total, page: Number(page), pages: Math.ceil(total / limit) } });
+    ] : null;
+
+    let contacts = [];
+    if (leadTag && (!source || sourceTag)) {
+      const query = { workspace: req.workspace._id, tags: sourceTag ? { $all: [leadTag, sourceTag] } : leadTag };
+      if (searchOr) query.$or = searchOr;
+      contacts = await Contact.find(query).sort({ createdAt: -1 }).limit(5000)
+        .select('name phone email tags createdAt').populate('tags', 'name').lean();
+    }
+
+    let submissions = [];
+    if (!source || STORE_SUBMISSION_SOURCES.has(source)) {
+      /* Older stores carry workspace:null — the submission writers fall back to
+         the owner's workspace, so match those stores by owner too. */
+      const storeIds = await WebpanelStore.find({
+        $or: [
+          { workspace: req.workspace._id },
+          { workspace: null, userId: req.workspace.owner },
+        ],
+      }).distinct('_id');
+      if (storeIds.length) {
+        const query = { store: { $in: storeIds }, status: { $ne: 'spam' } };
+        if (searchOr) query.$or = searchOr;
+        submissions = await WebpanelStoreContactSubmission.find(query).sort({ createdAt: -1 }).limit(5000)
+          .select('name phone email createdAt').lean();
+      }
+    }
+
+    // A submission that already became a contact (same phone or email) must not double-count —
+    // dedupe against every workspace contact, not just the filtered 'lead' page.
+    const allContacts = contacts.length || submissions.length
+      ? await Contact.find({ workspace: req.workspace._id }).select('phone email').limit(5000).lean()
+      : [];
+    const contactPhones = new Set();
+    const contactEmails = new Set();
+    for (const c of allContacts) {
+      const p = normPhone(c.phone);
+      const e = normEmail(c.email);
+      if (p) contactPhones.add(p);
+      if (e) contactEmails.add(e);
+    }
+    const seenPhones = new Set(contactPhones);
+    const seenEmails = new Set(contactEmails);
+    const subItems = submissions
+      .filter(s => {
+        const p = normPhone(s.phone);
+        const e = normEmail(s.email);
+        if (p && seenPhones.has(p)) return false;
+        if (e && seenEmails.has(e)) return false;
+        if (p) seenPhones.add(p);
+        if (e) seenEmails.add(e);
+        return true;
+      })
+      .map(s => ({ _id: s._id, name: s.name, phone: s.phone, email: s.email, tags: ['lead', 'website'], createdAt: s.createdAt }));
+
+    /* Manual lead-gen forms — submissions live inside Form.submissions keyed by
+       field id; they only become contacts when autoCreateContact + phone exist. */
+    const formItems = [];
+    if (!source || STORE_SUBMISSION_SOURCES.has(source)) {
+      const forms = await Form.find({ workspace: req.workspace._id, 'submissions.0': { $exists: true } })
+        .select('fields submissions').limit(200).lean();
+      const searchRx = search ? new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+      for (const f of forms) {
+        const fieldId = (pred) => (f.fields || []).find(pred)?.id;
+        const idPhone = fieldId(x => x.type === 'phone' || /phone|mobile|whatsapp/i.test(`${x.id} ${x.label}`));
+        const idEmail = fieldId(x => x.type === 'email' || /email|mail/i.test(`${x.id} ${x.label}`));
+        const idName = fieldId(x => /name/i.test(`${x.id} ${x.label}`));
+        for (const s of (f.submissions || [])) {
+          if (s.contact) continue; // already linked to a contact — shown via that contact
+          const d = s.data && typeof s.data === 'object' ? s.data : {};
+          const val = (id) => (id && d[id] != null ? String(d[id]).slice(0, 200) : '');
+          const item = { _id: s._id, name: val(idName), phone: val(idPhone), email: val(idEmail), tags: ['lead', 'website'], createdAt: s.submittedAt };
+          if (!item.name) {
+            const first = Object.entries(d).find(([k, v]) => k !== '_meta' && typeof v === 'string' && v.trim());
+            item.name = first ? String(first[1]).slice(0, 120) : '';
+          }
+          if (searchRx && !(searchRx.test(item.name) || searchRx.test(item.phone) || searchRx.test(item.email))) continue;
+          const p = normPhone(item.phone);
+          const e = normEmail(item.email);
+          if (p && seenPhones.has(p)) continue;
+          if (e && seenEmails.has(e)) continue;
+          if (p) seenPhones.add(p);
+          if (e) seenEmails.add(e);
+          formItems.push(item);
+        }
+      }
+    }
+
+    const mapped = contacts.map(i => ({ ...i, tags: (i.tags || []).map(t => (t && t.name) || String(t)) }));
+    const merged = [...mapped, ...subItems, ...formItems].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const total = merged.length;
+    const items = merged.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+    res.json({ success: true, data: { items, total, page: pageNum, pages: Math.ceil(total / pageSize) || 1 } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

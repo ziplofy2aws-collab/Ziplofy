@@ -25,6 +25,17 @@ interface InformaticSitePreviewProps {
   onReady?: (file: string) => void;
   onPages?: (pages: string[]) => void;
   onSelect?: (selection: InformaticSiteSelection) => void;
+  onBinds?: (
+    items: {
+      path: string;
+      match?: string;
+      kind?: string;
+      section?: string;
+      label?: string;
+      items?: { label: string; url: string }[];
+      fields?: { role: string; match: string }[];
+    }[]
+  ) => void;
   bridgeRef: MutableRefObject<InformaticSiteBridgePost | null>;
 }
 
@@ -44,6 +55,7 @@ export function InformaticSitePreview({
   onReady,
   onPages,
   onSelect,
+  onBinds,
   bridgeRef,
 }: InformaticSitePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -51,10 +63,12 @@ export function InformaticSitePreview({
   const onReadyRef = useRef(onReady);
   const onPagesRef = useRef(onPages);
   const onSelectRef = useRef(onSelect);
+  const onBindsRef = useRef(onBinds);
   const inspectorRef = useRef(inspectorEnabled);
   onReadyRef.current = onReady;
   onPagesRef.current = onPages;
   onSelectRef.current = onSelect;
+  onBindsRef.current = onBinds;
   inspectorRef.current = inspectorEnabled;
 
   const post = useCallback((message: Record<string, unknown>) => {
@@ -80,6 +94,31 @@ export function InformaticSitePreview({
         onPagesRef.current?.(
           Array.isArray(d.pages) ? d.pages.filter((p: unknown) => typeof p === 'string') : []
         );
+      } else if (d.type === 'binds') {
+        if (Array.isArray(d.items)) {
+          onBindsRef.current?.(
+            d.items
+              .filter(
+                (i: unknown) =>
+                  i &&
+                  (typeof (i as { path?: unknown }).path === 'string' ||
+                    (i as { kind?: unknown }).kind === 'autoSection')
+              )
+              .map((i: { path?: string; match?: unknown; kind?: unknown; section?: unknown; label?: unknown; items?: unknown; fields?: unknown }) => ({
+                path: typeof i.path === 'string' ? i.path : '',
+                match: typeof i.match === 'string' ? i.match : undefined,
+                kind: typeof i.kind === 'string' ? i.kind : undefined,
+                section: typeof i.section === 'string' ? i.section : undefined,
+                label: typeof i.label === 'string' ? i.label : undefined,
+                items: Array.isArray(i.items) ? (i.items as { label: string; url: string }[]) : undefined,
+                fields: Array.isArray(i.fields)
+                  ? (i.fields as { role: string; match: string }[]).filter(
+                      (f) => typeof f?.role === 'string' && typeof f?.match === 'string'
+                    )
+                  : undefined,
+              }))
+          );
+        }
       } else if (d.type === 'select') {
         onSelectRef.current?.({
           id: d.id || '',

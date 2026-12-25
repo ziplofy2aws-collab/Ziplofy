@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft, LayoutDashboard, BarChart3, Users, Tags, Layers, Milestone,
   FileText, Send, Clock, Zap, Keyboard, ShoppingBag,
@@ -16,6 +16,7 @@ import {
 import { FaWhatsapp, FaInstagram, FaFacebook, FaTelegram, FaEnvelope } from 'react-icons/fa';
 import { GATEWAY_LOGOUT_URL, useAuthStore } from '@/stores/authStore';
 import { showNavBusy } from '@/stores/busyStore';
+import { warmClientDashboard } from '@/lib/clientDashboardCache';
 import { displayPersonName } from '@/lib/brand';
 import api from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -545,6 +546,16 @@ const ALWAYS_ON_SECTIONS = new Set([
 
 export default function ClientSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  // Warm every nav route's bundle so sidebar clicks commit instantly.
+  useEffect(() => {
+    const hrefs = new Set<string>();
+    navItems.forEach((section) => {
+      if (section.href) hrefs.add(section.href);
+      section.children?.forEach((child) => { if (child.href) hrefs.add(child.href); });
+    });
+    hrefs.forEach((href) => router.prefetch(href));
+  }, [router]);
   // Avoid useSearchParams() here — it suspends this tree under <Suspense fallback={null}>
   // and remounts the rail on every navigation (which felt like "sidebar died").
   const [search, setSearch] = useState('');
@@ -924,7 +935,10 @@ export default function ClientSidebar() {
                         onClick={event=>toggleFlyout(section.label,event.currentTarget)}>
                         {rowContent}{!collapsed&&<ChevronDown className="crm-chevron crm-flyout-chevron" data-open={openSection} aria-hidden="true"/>}
                       </button> : section.href ? <Link href={section.href} className={rowClass} title={t(section.label)} aria-label={collapsed?t(section.label):undefined}
-                        aria-current={sectionActive?'page':undefined} onClick={()=>go(section.href!)}>{rowContent}</Link> : null}
+                        aria-current={sectionActive?'page':undefined}
+                        onMouseEnter={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
+                        onFocus={section.href === '/client/dashboard' ? warmClientDashboard : undefined}
+                        onClick={()=>go(section.href!)}>{rowContent}</Link> : null}
                     </li>;
                   })}
                 </ul>

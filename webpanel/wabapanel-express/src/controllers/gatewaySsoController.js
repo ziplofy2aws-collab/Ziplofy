@@ -31,17 +31,20 @@ async function provisionVendor(req, res) {
       return res.status(400).json({ success: false, message: 'email is required' });
     }
 
-    const sectorMod = MODULES.find((m) => m.id === INDUSTRY_MODULE[industry]);
-    const selectedModules = normalizeSelectedModules(
-      industry,
-      Array.isArray(req.body.selectedModules) && req.body.selectedModules.length
-        ? req.body.selectedModules
-        : defaultLaunchModules(industry)
-    );
     const freePlan = await Plan.findOne({ price: 0, status: 'active' });
     let user = await User.findOne({ email });
 
-    const baseOverrides = featureOverridesForModules(selectedModules, industry);
+    // Industry locks on first selection — re-provisioning never overwrites it.
+    const effectiveIndustry = String(user?.featureOverrides?.industry || '').trim() || industry;
+    const sectorMod = MODULES.find((m) => m.id === INDUSTRY_MODULE[effectiveIndustry]);
+    const selectedModules = normalizeSelectedModules(
+      effectiveIndustry,
+      Array.isArray(req.body.selectedModules) && req.body.selectedModules.length
+        ? req.body.selectedModules
+        : defaultLaunchModules(effectiveIndustry)
+    );
+
+    const baseOverrides = featureOverridesForModules(selectedModules, effectiveIndustry);
     if (sectorMod) for (const key of sectorMod.keys) baseOverrides[key] = true;
     // Soft provision: profile/workspace completed later in CRM.
     if (baseOverrides.profileComplete == null) baseOverrides.profileComplete = false;

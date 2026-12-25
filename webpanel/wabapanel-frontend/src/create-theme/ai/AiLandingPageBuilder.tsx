@@ -160,11 +160,30 @@ const responsivePatchHtml = (html: string): string => {
   const p = `.${cls}`;
   return (
     html +
-    `<style>@media (max-width:1024px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important}}` +
-    `@media (max-width:820px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:1fr!important}${p} [style*="flex-direction:row"],${p} [style*="flex-direction: row"]{flex-direction:column!important}${p} [style*="display:flex"],${p} [style*="display: flex"]{flex-wrap:wrap!important}${p} [style*="min-width"]{min-width:0!important}${p} [style*="width:"]{max-width:100%!important}}` +
-    `@media (max-width:560px){${p} [style*="font-size:3"],${p} [style*="font-size: 3"],${p} [style*="font-size:4"],${p} [style*="font-size: 4"],${p} [style*="font-size:5"],${p} [style*="font-size: 5"],${p} [style*="font-size:6"],${p} [style*="font-size: 6"],${p} [style*="font-size:7"],${p} [style*="font-size: 7"],${p} [style*="font-size:8"],${p} [style*="font-size: 8"]{font-size:clamp(24px,7vw,38px)!important}}</style>`
+    `<style>@container (max-width:1024px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important}}` +
+    `@container (max-width:820px){${p} [style*="display:grid"],${p} [style*="display: grid"]{grid-template-columns:1fr!important}${p} [style*="flex-direction:row"],${p} [style*="flex-direction: row"]{flex-direction:column!important}${p} [style*="display:flex"],${p} [style*="display: flex"]{flex-wrap:wrap!important}${p} [style*="min-width"]{min-width:0!important}${p} [style*="width:"]{max-width:100%!important}}` +
+    `@container (max-width:560px){${p} [style*="font-size:3"],${p} [style*="font-size: 3"],${p} [style*="font-size:4"],${p} [style*="font-size: 4"],${p} [style*="font-size:5"],${p} [style*="font-size: 5"],${p} [style*="font-size:6"],${p} [style*="font-size: 6"],${p} [style*="font-size:7"],${p} [style*="font-size: 7"],${p} [style*="font-size:8"],${p} [style*="font-size: 8"]{font-size:clamp(24px,7cqw,38px)!important}}</style>`
   );
 };
+
+/**
+ * Blueprint previews render section markup in-DOM — never inside a viewport-
+ * sized iframe — so the AI's embedded `<style>` @media breakpoints respond to
+ * the browser window, not the preview column (a 390px preview inside a wide
+ * modal would still lay out as desktop). Rewriting size-based @media queries
+ * as @container queries makes them track the real rendered width: the host
+ * `.ai-section-html` div is container-type:inline-size. Non-size queries
+ * (prefers-reduced-motion, print, hover…) stay @media untouched.
+ */
+const containerizeMediaQueries = (html: string): string =>
+  html.replace(/@media\b([^{}]*)\{/g, (m, cond) => {
+    if (!/(min|max)-(width|height)|orientation|aspect-ratio/.test(cond)) return m;
+    const c = cond
+      .replace(/\b(only|screen|print|speech|tv|all)\b/g, '')
+      .trim()
+      .replace(/^and\s+/, '');
+    return `@container ${c || 'all'}{`;
+  });
 
 /** Elements inside a section's html that can be clicked + edited individually. */
 const AI_EL_SELECTOR =
@@ -332,12 +351,14 @@ function SectionBlock({
   palette,
   fonts,
   editor = false,
+  mobile = false,
   onPickLeadForm,
 }: {
   section: AiThemeBlueprintSection;
   palette: Palette;
   fonts: { heading: string; body: string };
   editor?: boolean;
+  mobile?: boolean;
   onPickLeadForm?: () => void;
 }) {
   const s = section.settings || {};
@@ -361,7 +382,10 @@ function SectionBlock({
     return (
       <div
         className="ai-section-html"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(responsivePatchHtml(section.html)) }}
+        style={{ containerType: 'inline-size' }}
+        dangerouslySetInnerHTML={{
+          __html: sanitizeHtml(containerizeMediaQueries(responsivePatchHtml(section.html))),
+        }}
       />
     );
   }
@@ -395,7 +419,7 @@ function SectionBlock({
   if (/hero|banner/.test(section.id)) {
     return (
       <div
-        className="relative flex min-h-[420px] items-center justify-center overflow-hidden px-6 py-16 text-center"
+        className={`relative flex ${mobile ? 'min-h-[300px]' : 'min-h-[420px]'} items-center justify-center overflow-hidden px-6 ${mobile ? 'py-10' : 'py-16'} text-center`}
         style={
           img
             ? {
@@ -408,11 +432,14 @@ function SectionBlock({
         }
       >
         <div className="max-w-[720px]">
-          <h1 className="text-[44px] font-bold leading-[1.08]" style={{ fontFamily: fonts.heading }}>
+          <h1
+            className={`${mobile ? 'text-[28px]' : 'text-[44px]'} font-bold leading-[1.08]`}
+            style={{ fontFamily: fonts.heading }}
+          >
             {heading}
           </h1>
           {subheading || text ? (
-            <p className="mx-auto mt-4 max-w-[560px] text-[17px] leading-relaxed opacity-90">
+            <p className={`mx-auto mt-4 max-w-[560px] ${mobile ? 'text-[15px]' : 'text-[17px]'} leading-relaxed opacity-90`}>
               {subheading || text}
             </p>
           ) : null}
@@ -424,7 +451,10 @@ function SectionBlock({
 
   if (/image-with-text|editorial|text-with-image/.test(section.id)) {
     return (
-      <div className="grid gap-8 px-6 py-14 md:grid-cols-2 md:items-center" style={{ backgroundColor: palette.bg, color: palette.text }}>
+      <div
+        className={`grid gap-8 px-6 py-14 ${mobile ? 'grid-cols-1' : 'md:grid-cols-2 md:items-center'}`}
+        style={{ backgroundColor: palette.bg, color: palette.text }}
+      >
         <div className="overflow-hidden rounded-xl" style={{ backgroundColor: palette.soft }}>
           {img ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -454,7 +484,7 @@ function SectionBlock({
             {heading}
           </h2>
         ) : null}
-        <div className="mx-auto mt-8 grid max-w-[1000px] gap-5 sm:grid-cols-3">
+        <div className={`mx-auto mt-8 grid max-w-[1000px] gap-5 ${mobile ? 'grid-cols-1' : 'sm:grid-cols-3'}`}>
           {(items.length ? items : [{}]).map((item, i) => (
             <div key={i} className="rounded-xl p-6" style={{ backgroundColor: palette.bg }}>
               <p className="text-[16px] font-semibold">{item.heading || item.title}</p>
@@ -495,7 +525,10 @@ function SectionBlock({
   if (/pull-quote|testimonial|quote/.test(section.id)) {
     return (
       <div className="px-6 py-16 text-center" style={{ backgroundColor: palette.soft, color: palette.text }}>
-        <blockquote className="mx-auto max-w-[680px] text-[24px] font-medium leading-snug" style={{ fontFamily: fonts.heading }}>
+        <blockquote
+          className={`mx-auto max-w-[680px] ${mobile ? 'text-[19px]' : 'text-[24px]'} font-medium leading-snug`}
+          style={{ fontFamily: fonts.heading }}
+        >
           “{pick(s, 'quote', 'text') || text}”
         </blockquote>
         {pick(s, 'author', 'author_name') ? (
@@ -644,7 +677,7 @@ function SectionBlock({
             {heading}
           </h2>
         ) : null}
-        <div className="mx-auto mt-8 grid max-w-[1000px] grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className={`mx-auto mt-8 grid max-w-[1000px] grid-cols-2 gap-4 ${mobile ? '' : 'sm:grid-cols-4'}`}>
           {(items.length ? items : [{}, {}, {}, {}]).map((item, i) => (
             <div key={i} className="overflow-hidden rounded-xl" style={{ backgroundColor: palette.soft }}>
               {sectionImage(item) ? (
@@ -692,6 +725,7 @@ function GeneratedLandingPage({
   onSectionResize,
   onElementSelect,
   onPickLeadForm,
+  mobile = false,
 }: {
   blueprint: AiThemeBlueprint;
   selected: number | null;
@@ -701,6 +735,7 @@ function GeneratedLandingPage({
   onSectionResize?: (i: number, minH: number) => void;
   onElementSelect?: (sec: number, tag: string, ord: number) => void;
   onPickLeadForm?: (secIdx: number) => void;
+  mobile?: boolean;
 }) {
   const palette = paletteOf(blueprint);
   const fonts = {
@@ -858,7 +893,7 @@ function GeneratedLandingPage({
                 ) : null}
               </>
             ) : null}
-            <SectionBlock section={section} palette={palette} fonts={fonts} editor onPickLeadForm={() => onPickLeadForm?.(i)} />
+            <SectionBlock section={section} palette={palette} fonts={fonts} editor mobile={mobile} onPickLeadForm={() => onPickLeadForm?.(i)} />
           </div>
           {/* Floating WhatsApp bubble — rendered by the generic fixed-element
               clone portal below (canvas transform traps position:fixed inside it). */}
@@ -966,6 +1001,24 @@ export function AiLandingPageBuilder() {
   const [guidesPanelOpen, setGuidesPanelOpen] = useState(false);
   const [draggingEl, setDraggingEl] = useState(false);
   const [ariaOpen, setAriaOpen] = useState(true);
+  const [ariaWidth, setAriaWidth] = useState(360);
+  const [ariaResizing, setAriaResizing] = useState(false);
+  const startAriaResize = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = ariaWidth;
+    setAriaResizing(true);
+    const move = (ev: MouseEvent) => {
+      setAriaWidth(Math.min(680, Math.max(280, startW + (startX - ev.clientX))));
+    };
+    const up = () => {
+      setAriaResizing(false);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  }, [ariaWidth]);
   const [addSectionAt, setAddSectionAt] = useState<number | null>(null);
   const [waEditor, setWaEditor] = useState<
     { mode: 'add'; at: number } | { mode: 'edit'; idx: number } | { mode: 'element' } | null
@@ -2716,6 +2769,7 @@ export function AiLandingPageBuilder() {
                   <GeneratedLandingPage
                     blueprint={generated.blueprint}
                     selected={selected}
+                    mobile={mobileView}
                     onSelect={handleSectionSelect}
                     onAddSectionAt={setAddSectionAt}
                     onPickLeadForm={(secIdx) => openFormPicker({ mode: 'edit', idx: secIdx })}
@@ -2920,7 +2974,20 @@ export function AiLandingPageBuilder() {
 
           {/* ======= right Aria-style panel ======= */}
           {ariaOpen && !livePreview ? (
-            <aside className="flex w-[360px] shrink-0 flex-col border-l border-slate-200 bg-white">
+            <aside
+              className={`relative flex shrink-0 flex-col border-l border-slate-200 bg-white ${ariaResizing ? 'select-none' : ''}`}
+              style={{ width: ariaWidth }}
+            >
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize AI panel"
+                title="Drag to resize"
+                onMouseDown={startAriaResize}
+                onDoubleClick={() => setAriaWidth(360)}
+                className={`absolute -left-[3px] top-0 z-30 h-full w-[6px] cursor-col-resize transition-colors ${ariaResizing ? 'bg-[#00896F]/50' : 'bg-transparent hover:bg-[#00896F]/40'}`}
+              />
+              {ariaResizing ? <div className="fixed inset-0 z-[29] cursor-col-resize" /> : null}
               <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                 <p className="text-[14px] font-semibold text-slate-900">Codiic AI</p>
                 <div className="flex items-center gap-0.5">
@@ -3337,7 +3404,7 @@ export function AiLandingPageBuilder() {
             <div className="flex-1 overflow-y-auto bg-white">
               <div className={mobileView ? 'mx-auto max-w-[390px] shadow-xl' : ''}>
                 {sections.map((sec, i) => (
-                  <SectionBlock key={`${sec.id}-${i}`} section={sec} palette={palette} fonts={fonts} />
+                  <SectionBlock key={`${sec.id}-${i}`} section={sec} palette={palette} fonts={fonts} mobile={mobileView} />
                 ))}
               </div>
             </div>
@@ -3384,7 +3451,7 @@ export function BlueprintPreview({
   return (
     <div className={mobile ? 'mx-auto max-w-[390px] shadow-xl' : ''}>
       {(blueprint.sections || []).map((sec, i) => (
-        <SectionBlock key={`${sec.id}-${i}`} section={sec} palette={palette} fonts={fonts} />
+        <SectionBlock key={`${sec.id}-${i}`} section={sec} palette={palette} fonts={fonts} mobile={mobile} />
       ))}
     </div>
   );

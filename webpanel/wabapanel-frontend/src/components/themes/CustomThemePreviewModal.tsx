@@ -189,17 +189,19 @@ export function CustomThemePreviewModal({
               <BlueprintPreview blueprint={aiBlueprint} mobile={mobileView} />
             </div>
           ) : storeId ? (
-            <CreateThemeLivePreview
-              className="h-full min-h-0 w-full flex-1"
-              device={mobileView ? 'mobile' : 'desktop'}
-              storeId={storeId}
-              storeName={storeName}
-              storefrontOrigin={storefrontOrigin ?? null}
-              jsUrl={null}
-              cssUrl={null}
-              config={theme.themeConfig}
-              inspectorEnabled={false}
-            />
+            <div className={`h-full w-full ${mobileView ? 'mx-auto max-w-[390px]' : ''}`}>
+              <CreateThemeLivePreview
+                className="h-full min-h-0 w-full flex-1"
+                device={mobileView ? 'mobile' : 'desktop'}
+                storeId={storeId}
+                storeName={storeName}
+                storefrontOrigin={storefrontOrigin ?? null}
+                jsUrl={null}
+                cssUrl={null}
+                config={theme.themeConfig}
+                inspectorEnabled={false}
+              />
+            </div>
           ) : (
             <div className="tpm-error">
               <strong>No store selected</strong>
