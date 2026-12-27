@@ -37,6 +37,7 @@ import { formApi, appointmentApi } from '@/lib/api';
 import { storePageApi, type StorePageItem } from '@/lib/store-page';
 import type {
   AiThemeBlueprint,
+  AiThemeBlueprintPage,
   AiThemeBlueprintSection,
   AiThemeGenInputs,
 } from './ai-theme-builder.types';
@@ -140,6 +141,38 @@ const applyLeadFormChoice = (
   if (idx >= 0) bp.sections.splice(idx, 1, sec);
   else bp.sections.push(sec);
   return bp;
+};
+
+const slugHandle = (name: string) =>
+  name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+
+/** Multi-page normalize: wrap legacy single-page blueprints into pages[] and
+    pin `sections` to the active page (the edit buffer all mutations target). */
+const normalizeBlueprint = (bp: AiThemeBlueprint, active = 0): AiThemeBlueprint => {
+  const next = JSON.parse(JSON.stringify(bp)) as AiThemeBlueprint;
+  if (!Array.isArray(next.pages) || !next.pages.length) {
+    next.pages = [{ name: 'Home', handle: 'home', sections: Array.isArray(next.sections) ? next.sections : [] }];
+  }
+  const idx = Math.min(Math.max(active, 0), next.pages.length - 1);
+  next.pages[0].handle = 'home';
+  next.sections = next.pages[idx].sections || [];
+  return next;
+};
+
+/** Starter section for auto-created app pages (Shop, Book Now). */
+const ctaPageSection = (
+  heading: string, sub: string, ctaLabel: string, ctaHref: string, palette: string[]
+): AiThemeBlueprintSection => {
+  const bg = palette[0] || '#ffffff';
+  const text = palette[1] || '#111827';
+  const accent = palette[2] || '#00896F';
+  const html =
+    `<section style="padding:120px 24px;text-align:center;background:${bg};color:${text}">` +
+    `<h1 style="font-size:44px;margin:0 0 14px">${heading}</h1>` +
+    `<p style="font-size:17px;opacity:.72;max-width:560px;margin:0 auto 28px">${sub}</p>` +
+    `<a href="${ctaHref}" style="display:inline-block;background:${accent};color:#fff;padding:14px 34px;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none">${ctaLabel}</a>` +
+    `</section>`;
+  return { id: 'cta-hero', label: heading, settings: { heading, subheading: sub, button_label: ctaLabel, button_url: ctaHref }, html };
 };
 
 /** Point hash-anchor CTAs ("Book Now", "Shop"…) at the real site routes based
@@ -1020,6 +1053,10 @@ export function AiLandingPageBuilder() {
     setElEditing(false);
   }, []);
   const [pagesOpen, setPagesOpen] = useState(false);
+  const [activePage, setActivePage] = useState(0);
+  const activePageRef = useRef(0);
+  const [renamingPage, setRenamingPage] = useState<number | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [sitePages, setSitePages] = useState<StorePageItem[]>([]);
   const [sitePagesLoading, setSitePagesLoading] = useState(false);
   const [bookingAvail, setBookingAvail] = useState<{ enabled?: boolean; slug?: string; title?: string } | null>(null);
@@ -1166,7 +1203,9 @@ export function AiLandingPageBuilder() {
         theme?.themeConfig as { aiBlueprint?: AiThemeBlueprint } | undefined
       )?.aiBlueprint;
       if (blueprint && Array.isArray(blueprint.sections)) {
-        setGenerated({ blueprint });
+        setGenerated({ blueprint: normalizeBlueprint(blueprint) });
+        setActivePage(0);
+        activePageRef.current = 0;
         setSavedThemeId(themeId);
         draftIdRef.current = themeId;
         fromEditRef.current = true;
@@ -1197,21 +1236,40 @@ export function AiLandingPageBuilder() {
     try {
       setGenInputs(inputs);
       const apps = inputs.apps || [];
-      setGenerated({ blueprint: linkAppCtas(applyLeadFormChoice(blueprint, inputs.leadForm), apps) });
+      const bp = normalizeBlueprint(linkAppCtas(applyLeadFormChoice(blueprint, inputs.leadForm), apps));
+      // Picked apps get their own real pages — a genuine multi-page site.
+      if (apps.includes('online-store') && !bp.pages!.some((p) => p.handle === 'shop')) {
+        bp.pages!.push({
+          name: 'Shop', handle: 'shop',
+          sections: [ctaPageSection('Shop', `Browse everything ${bp.businessName || 'we'} offer.`, 'Shop the collection', '/collections/all', bp.palette)],
+        });
+      }
+      setActivePage(0);
+      activePageRef.current = 0;
+      setGenerated({ blueprint: bp });
       setPast([]);
       setFuture([]);
       setSelected(null);
       clearElSel();
       // "Bookings" app picked in the wizard → make sure the public booking
-      // page (/book/:slug) is live and point Book-Now CTAs at it.
+      // page (/book/:slug) is live, then add a Book Now page pointing at it.
       if (apps.includes('bookings')) {
         void appointmentApi.getAvailability()
           .then(async (r) => {
             let d = r.data?.data || {};
             if (!d.enabled) d = (await appointmentApi.updateAvailability({ ...d, enabled: true })).data?.data || d;
-            if (d.slug) {
-              setGenerated((g) => (g ? { ...g, blueprint: linkAppCtas(g.blueprint, [], d.slug) } : g));
-            }
+            const slug: string | undefined = d.slug;
+            setGenerated((g) => {
+              if (!g) return g;
+              const next = linkAppCtas(g.blueprint, [], slug);
+              if (slug && next.pages && !next.pages.some((p) => p.handle === 'book-now')) {
+                next.pages.push({
+                  name: 'Book Now', handle: 'book-now',
+                  sections: [ctaPageSection('Book an appointment', 'Pick a time that works for you — instant confirmation.', 'See available times', `/book/${slug}`, next.palette)],
+                });
+              }
+              return { ...g, blueprint: next };
+            });
           })
           .catch(() => {});
       }
@@ -1231,6 +1289,9 @@ export function AiLandingPageBuilder() {
         if (!g) return g;
         const next = JSON.parse(JSON.stringify(g.blueprint)) as AiThemeBlueprint;
         mutate(next);
+        // Write the edit buffer back to the active page so pages[] stays canonical.
+        const pi = activePageRef.current;
+        if (next.pages && next.pages[pi]) next.pages[pi].sections = next.sections;
         const now = Date.now();
         const last = lastHistoryKey.current;
         const coalesce =
@@ -1245,6 +1306,76 @@ export function AiLandingPageBuilder() {
     },
     []
   );
+
+  /* ---------------- multi-page ops ---------------- */
+
+  const switchPage = useCallback((idx: number) => {
+    setGenerated((g) => {
+      if (!g?.blueprint.pages?.[idx]) return g;
+      const next = JSON.parse(JSON.stringify(g.blueprint)) as AiThemeBlueprint;
+      // Stash the current buffer, then make the target page the edit buffer.
+      const cur = activePageRef.current;
+      if (next.pages[cur]) next.pages[cur].sections = next.sections;
+      next.sections = next.pages[idx].sections || [];
+      return { ...g, blueprint: next };
+    });
+    setActivePage(idx);
+    activePageRef.current = idx;
+    setPast([]);
+    setFuture([]);
+    setSelected(null);
+    clearElSel();
+  }, []);
+
+  const addPage = useCallback((name?: string) => {
+    setGenerated((g) => {
+      if (!g) return g;
+      const next = JSON.parse(JSON.stringify(g.blueprint)) as AiThemeBlueprint;
+      const pages = next.pages || (next.pages = []);
+      const cur = activePageRef.current;
+      if (pages[cur]) pages[cur].sections = next.sections;
+      const pageName = name || `Page ${pages.length}`;
+      let handle = slugHandle(pageName);
+      let n = 2;
+      while (pages.some((p) => p.handle === handle)) handle = `${slugHandle(pageName)}-${n++}`;
+      pages.push({ name: pageName, handle, sections: [] });
+      next.sections = [];
+      setActivePage(pages.length - 1);
+      activePageRef.current = pages.length - 1;
+      setPast([]);
+      setFuture([]);
+      setSelected(null);
+      clearElSel();
+      return { ...g, blueprint: next };
+    });
+  }, []);
+
+  const renamePage = useCallback((idx: number, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    commitBlueprint((bp) => {
+      const page = bp.pages?.[idx];
+      if (page) page.name = trimmed;
+    }, `page-name-${idx}`);
+  }, [commitBlueprint]);
+
+  const deletePage = useCallback((idx: number) => {
+    setGenerated((g) => {
+      const pages = g?.blueprint.pages;
+      if (!g || !pages || pages.length <= 1 || !pages[idx]) return g;
+      const next = JSON.parse(JSON.stringify(g.blueprint)) as AiThemeBlueprint;
+      next.pages!.splice(idx, 1);
+      const nextIdx = Math.min(activePageRef.current, next.pages!.length - 1);
+      next.sections = next.pages![nextIdx].sections || [];
+      setActivePage(nextIdx);
+      activePageRef.current = nextIdx;
+      setPast([]);
+      setFuture([]);
+      setSelected(null);
+      clearElSel();
+      return { ...g, blueprint: next };
+    });
+  }, []);
 
   const undo = useCallback(() => {
     setGenerated((g) => {
@@ -1904,7 +2035,9 @@ export function AiLandingPageBuilder() {
         if (!res.blueprint) throw new Error('Generation returned an invalid blueprint');
         setPast((p) => [...p, generated?.blueprint ?? res.blueprint]);
         setFuture([]);
-        setGenerated({ blueprint: applyLeadFormChoice(res.blueprint, genInputs.leadForm) });
+        setGenerated({ blueprint: normalizeBlueprint(applyLeadFormChoice(res.blueprint, genInputs.leadForm)) });
+        setActivePage(0);
+        activePageRef.current = 0;
         setGenInputs({ ...genInputs, prompt });
         setSelected(null);
         clearElSel();
@@ -1935,11 +2068,14 @@ export function AiLandingPageBuilder() {
     setSaving(true);
     try {
       // Persist the AI blueprint itself — no legacy theme-editor config is produced.
+      // `sections` always mirrors Home so previews/renderers show the front page.
       const themeName = generated.blueprint.themeName || 'AI Landing Page';
+      const saveBp = JSON.parse(JSON.stringify(generated.blueprint)) as AiThemeBlueprint;
+      if (saveBp.pages?.length) saveBp.sections = saveBp.pages[0].sections;
       const themeConfig = {
         aiGenerated: true,
         themeName,
-        aiBlueprint: generated.blueprint,
+        aiBlueprint: saveBp,
       } as unknown as Record<string, unknown>;
       if (savedThemeId) {
         await updateStoreCustomTheme(savedThemeId, {
@@ -2701,26 +2837,63 @@ export function AiLandingPageBuilder() {
           {pagesOpen ? (
             <div className="absolute left-11 top-0 z-30 flex h-full w-[300px] flex-col border-r border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <p className="text-[14px] font-semibold text-slate-900">Site Pages ({1 + sitePages.length})</p>
+                <p className="text-[14px] font-semibold text-slate-900">Site Pages ({(generated?.blueprint.pages?.length || 1) + sitePages.length})</p>
                 <button type="button" onClick={() => setPagesOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-100">
                   <XMarkIcon className="h-4 w-4" />
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-4">
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Main pages</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPagesOpen(false);
-                    document.getElementById('ai-sec-0')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="mt-2 w-full rounded-xl border-2 border-[#00896F] p-2 text-left"
-                >
-                  <div className="flex h-[80px] items-center justify-center rounded-lg bg-gradient-to-br from-[#00896F]/20 via-white to-slate-200">
-                    <SparklesIcon className="h-6 w-6 text-[#00896F]" />
-                  </div>
-                  <p className="mt-2 text-[13px] font-medium text-slate-800">Home</p>
-                </button>
+                <ul className="mt-2 space-y-1">
+                  {(generated?.blueprint.pages || []).map((pg, pi) => (
+                    <li key={`${pg.handle}-${pi}`} className="group">
+                      {renamingPage === pi ? (
+                        <input
+                          autoFocus
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onBlur={() => { renamePage(pi, renameDraft); setRenamingPage(null); }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { renamePage(pi, renameDraft); setRenamingPage(null); }
+                            if (e.key === 'Escape') setRenamingPage(null);
+                          }}
+                          className="w-full rounded-lg border border-[#00896F] px-3 py-2 text-[13px] outline-none"
+                        />
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => { switchPage(pi); setPagesOpen(false); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { switchPage(pi); setPagesOpen(false); } }}
+                          className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] ${
+                            pi === activePage ? 'bg-[#00896F]/10 font-semibold text-[#00896F]' : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1 truncate">{pg.name}</span>
+                          <span className="text-[10px] text-slate-400">{(pg.sections || []).length}</span>
+                          <button
+                            type="button"
+                            title="Rename page"
+                            onClick={(e) => { e.stopPropagation(); setRenamingPage(pi); setRenameDraft(pg.name); }}
+                            className="hidden shrink-0 text-slate-400 hover:text-slate-700 group-hover:block"
+                          >
+                            <PencilSquareIcon className="h-3.5 w-3.5" />
+                          </button>
+                          {pi > 0 ? (
+                            <button
+                              type="button"
+                              title="Delete page"
+                              onClick={(e) => { e.stopPropagation(); deletePage(pi); }}
+                              className="hidden shrink-0 text-slate-400 hover:text-red-600 group-hover:block"
+                            >
+                              <TrashIcon className="h-3.5 w-3.5" />
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
                 <p className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">
                   Sections ({sections.length})
                 </p>
@@ -2788,12 +2961,13 @@ export function AiLandingPageBuilder() {
                 </ul>
               </div>
               <div className="space-y-2 border-t border-slate-100 p-4">
-                <a
-                  href="/client/online-store/pages/new"
-                  className="block w-full rounded-full bg-[#00896F] py-2.5 text-center text-[13px] font-semibold text-white hover:bg-[#00705c]"
+                <button
+                  type="button"
+                  onClick={() => addPage()}
+                  className="w-full rounded-full bg-[#00896F] py-2.5 text-[13px] font-semibold text-white hover:bg-[#00705c]"
                 >
                   + Add Page
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -2829,7 +3003,7 @@ export function AiLandingPageBuilder() {
                 onClick={() => setPagesOpen(true)}
                 className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-100"
               >
-                Page: Home <ChevronDownIcon className="h-3 w-3" />
+                Page: {generated?.blueprint.pages?.[activePage]?.name || 'Home'} <ChevronDownIcon className="h-3 w-3" />
               </button>
               <a
                 href="/client/settings/domains"
