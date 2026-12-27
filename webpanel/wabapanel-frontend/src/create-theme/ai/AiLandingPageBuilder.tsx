@@ -194,7 +194,12 @@ const linkAppCtas = (
   if ((apps || []).includes('online-store')) rules.push({ match: 'shop|buy\\b|products|store|cart', url: '/collections/all' });
   if (!rules.length) return blueprint;
   const bp = JSON.parse(JSON.stringify(blueprint)) as AiThemeBlueprint;
-  for (const sec of bp.sections) {
+  // Rewrite anchors on EVERY page, not just the active buffer.
+  const allSections = [
+    ...(bp.sections || []),
+    ...(bp.pages || []).flatMap((p) => p.sections || []),
+  ];
+  for (const sec of allSections) {
     if (!sec.html) continue;
     for (const rule of rules) {
       const re = new RegExp(

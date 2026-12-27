@@ -361,6 +361,7 @@ SECTION PLAN RULES:
   * Section ids must be unique across the WHOLE site — prefix with the page handle (e.g. 'shop-hero', 'menu-grid').
   * Section-level apps (Newsletter, FAQ, Testimonials, Live Chat, WhatsApp Button, Countdown, Video, Social Feed, Offers & Loyalty, Stats, Forms when no Contact page) stay as sections placed on the page where they fit best.
   * The Home page keeps a compact teaser section per selected app page (featured products → Shop, booking CTA → Book Now) whose button_label directs visitors to that page.
+  * CONTENT UNIQUENESS (hard requirement): only the navbar and footer may repeat across pages — every other section must be UNIQUE to that page's purpose (Shop = product grid/collection highlights/pricing; Book Now = service list + slot-picker + booking CTA; Menu = categories + dish cards; Tours = destination cards + itinerary). NEVER copy the Home hero or Home sections onto another page — each extra page opens with a COMPACT page-header band (page title + subline + one CTA, max ~55vh), NOT a repeat of the site hero, and uses different image subjects than the Home page.
 - DESIGN SPEC FIDELITY (hard requirement): if a DESIGN SPEC is provided in the input, it is the authoritative creative direction — typography.display/body map to your typography field verbatim, the colorSystem vars inform palette (a USER-SELECTED PALETTE still wins when present), copyVoice governs ALL copy you write, and layoutRhythm/sectionPlan guide section structure.
 - TONE FIDELITY (hard requirement): the site's voice, copy style, and visual energy MUST match the user's selected tone exactly — e.g. "bold" = punchy headlines, high contrast, dramatic accents, strong CTAs; "direct professional" = clean, minimal, corporate restraint; "playful" = rounded shapes, bright colors, friendly copy. Never default to a generic neutral tone.
 - EVERY GENERATION MUST BE A DIFFERENT WEBSITE: vary section order, layout structures, decorative motifs, card arrangements, and visual style each run. Do not converge on the same hero/services/footer pattern twice — the user regenerates expecting a visibly different site.
@@ -846,7 +847,6 @@ function normalizeBlueprint(raw, profile) {
       for (let n = 2; seenHandles.has(handle); n++) handle = `${base}-${n}`;
       seenHandles.add(handle);
       const secs = normSections(p.sections);
-      heroFix(secs);
       return { name: String(p.name || handle).slice(0, 60), handle, sections: secs };
     })
     .filter((p) => p.sections.length && p.handle !== 'home' && !/^(home|index|main)$/i.test(p.name));
