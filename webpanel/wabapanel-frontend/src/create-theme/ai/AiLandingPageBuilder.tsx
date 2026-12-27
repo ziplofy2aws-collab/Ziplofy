@@ -1193,6 +1193,10 @@ export function AiLandingPageBuilder() {
   /* ---------- reopen a saved AI theme (?theme=<id>) ---------- */
 
   const [editLoadTried, setEditLoadTried] = useState(false);
+  // Theme loaded via Edit/upload but not yet opened — shows a prompt screen
+  // ("what should Codic AI change?") before the editor appears.
+  const [pendingImport, setPendingImport] = useState<{ bp: AiThemeBlueprint; name: string } | null>(null);
+  const [importPrompt, setImportPrompt] = useState('');
   // True from the very first render when ?theme= or ?importTheme= is present — avoids a wizard flash.
   const [editLoading, setEditLoading] = useState(
     () =>
@@ -1242,8 +1246,7 @@ export function AiLandingPageBuilder() {
             toast.error('Could not read any editable sections from that file.');
             return;
           }
-          openImportedBlueprint(bp);
-          toast.success(`"${name}" imported — edit anything or ask Codic AI.`);
+          setPendingImport({ bp, name });
         })
         .catch(() => toast.error('Could not read that file.'));
     },
@@ -1282,8 +1285,9 @@ export function AiLandingPageBuilder() {
             meta?.name || 'Imported theme',
             meta?.description || ''
           );
-          if (bp.sections.length) openImportedBlueprint(bp);
-          else toast.error('That theme has no editable sections.');
+          if (bp.sections.length) {
+            setPendingImport({ bp, name: meta?.name || bp.themeName || 'Imported theme' });
+          } else toast.error('That theme has no editable sections.');
           setEditLoadTried(true);
           setEditLoading(false);
         })
@@ -2164,8 +2168,8 @@ export function AiLandingPageBuilder() {
       palette/typography) and re-renders markup only for touched sections, so
       imported themes and untouched pages survive intact. Undo-safe. */
   const refine = useCallback(
-    async (msg: string) => {
-      const bp = generated?.blueprint;
+    async (msg: string, bpOverride?: AiThemeBlueprint) => {
+      const bp = bpOverride ?? generated?.blueprint;
       const text = msg.trim();
       if (!bp || !text) return;
       setRefining(true);
@@ -3877,6 +3881,94 @@ export function AiLandingPageBuilder() {
       </div>
     );
   }
+
+  /* ---------- imported-theme prompt screen ----------
+     Edit/upload lands here first — the theme is loaded; the user describes
+     what Codic AI should change (or skips straight into the editor). */
+  if (pendingImport) {
+    const openEditor = () => {
+      const { bp } = pendingImport;
+      const msg = importPrompt.trim();
+      setPendingImport(null);
+      setImportPrompt('');
+      openImportedBlueprint(bp);
+      if (msg) void refine(msg, bp);
+    };
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f7f8f6]">
+        <div className="flex items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.push('/client/themes')}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"
+            >
+              <span aria-hidden>←</span> Back
+            </button>
+            <span className="text-[17px] font-bold tracking-tight text-slate-900">CODIIC</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/client/themes')}
+            className="text-[13px] text-slate-500 hover:text-slate-900"
+          >
+            Exit to Themes
+          </button>
+        </div>
+        <div className="mx-auto w-full max-w-[760px] px-6 pb-10 pt-10">
+          <div className="flex items-center gap-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white">
+              <SparklesIcon className="h-4 w-4" />
+            </span>
+            <h1 className="text-[22px] font-medium tracking-tight text-slate-900">
+              Your theme is loaded.{' '}
+              <span className="text-[#00896F]">Tell me what to change — I&apos;ll edit it in place.</span>
+            </h1>
+          </div>
+          <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+            <textarea
+              value={importPrompt}
+              onChange={(e) => setImportPrompt(e.target.value)}
+              rows={4}
+              autoFocus
+              placeholder="Describe the changes you want — e.g. “make the hero modern”, “use a warmer color palette”, “add a testimonials section”…"
+              className="w-full resize-y rounded-lg border border-slate-200 p-4 text-[15px] leading-relaxed text-slate-800 outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/20"
+            />
+            <div className="mt-4 flex items-center justify-between">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#00896F]/30 bg-[#00896F]/5 px-3.5 py-1.5 text-[13px] font-medium text-[#00896F]">
+                <DocumentIcon className="h-4 w-4" />
+                {pendingImport.name}
+                <span className="text-[#00896F]/60">· theme</span>
+              </span>
+              <button
+                type="button"
+                onClick={openEditor}
+                className="inline-flex items-center gap-2 rounded-full bg-[#00896F] px-6 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
+              >
+                {importPrompt.trim() ? 'Apply & Open Editor' : 'Open Editor'} <span aria-hidden>↑</span>
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const { bp } = pendingImport;
+              setPendingImport(null);
+              setImportPrompt('');
+              openImportedBlueprint(bp);
+            }}
+            className="mt-3 text-[13px] font-medium text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
+          >
+            Skip — I&apos;ll edit it myself
+          </button>
+          <p className="mt-4 text-[11px] text-slate-400">
+            AI can make mistakes. Always double-check the results.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return <AiThemeWizard key={wizardKey} onDone={handleDone} onUploadTheme={handleUploadTheme} />;
 }
 
