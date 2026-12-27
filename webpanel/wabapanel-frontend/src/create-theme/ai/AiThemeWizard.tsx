@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeftIcon,
   ArrowPathIcon,
+  ArrowUpTrayIcon,
   CheckIcon,
   GlobeAltIcon,
   PaperAirplaneIcon,
@@ -145,6 +146,8 @@ type Props = {
   onSkip?: () => void;
   /** Parent-side apply/persist failure — send the wizard back to the prompt step. */
   applyFailed?: boolean;
+  /** Upload an existing theme file (.json / .html) — parent converts and opens the editor. */
+  onUploadTheme?: (file: File) => void;
 };
 
 const Sparkle = () => (
@@ -392,7 +395,7 @@ function PalettePicker({ value, onChange }: { value: string; onChange: (id: stri
   );
 }
 
-export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
+export function AiThemeWizard({ onDone, onSkip, applyFailed, onUploadTheme }: Props) {
   const router = useRouter();
   const { activeStoreId, activeStore } = useStore();
   const [step, setStep] = useState<WizardStep>('welcome');
@@ -827,6 +830,23 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
                   Skip the Chat
                 </button>
               </div>
+              {onUploadTheme ? (
+                <div className="mt-5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#00896F]">
+                    <ArrowUpTrayIcon className="h-4 w-4" /> Have a theme file? Upload it — AI makes it editable
+                    <input
+                      type="file"
+                      accept=".json,.html,.htm"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) onUploadTheme(f);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -986,13 +1006,30 @@ export function AiThemeWizard({ onDone, onSkip, applyFailed }: Props) {
                 </div>
               ) : null}
               <div className="mt-4 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setShowUrlInput((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900"
-                >
-                  <GlobeAltIcon className="h-4 w-4" /> Create from URL
-                </button>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowUrlInput((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    <GlobeAltIcon className="h-4 w-4" /> Create from URL
+                  </button>
+                  {onUploadTheme ? (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900">
+                      <ArrowUpTrayIcon className="h-4 w-4" /> Upload theme
+                      <input
+                        type="file"
+                        accept=".json,.html,.htm"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) onUploadTheme(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   onClick={() => void handleGenerate()}

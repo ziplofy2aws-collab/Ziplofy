@@ -1,0 +1,179 @@
+import type { AiThemeBlueprint, AiThemeBlueprintSection } from './ai-theme-builder.types';
+
+const DEFAULT_PALETTE = ['#ffffff', '#111827', '#00896F', '#f3f4f6', '#0f172a'];
+
+const labelize = (id: string) =>
+  id
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Section';
+
+/** Walk a theme-settings object and pull the first hex color per named slot. */
+const paletteFromSettings = (obj: unknown): string[] => {
+  const found: Record<string, string> = {};
+  const walk = (o: unknown, key: string, depth: number) => {
+    if (!o || depth > 4) return;
+    if (typeof o === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.trim()) && key) {
+      const k = key.toLowerCase();
+      if (!found.bg && /bg|background/.test(k)) found.bg = o.trim();
+      else if (!found.text && /text|fore|heading|ink/.test(k)) found.text = o.trim();
+      else if (!found.accent && /accent|primary|brand|button|cta/.test(k)) found.accent = o.trim();
+      else if (!found.soft && /soft|surface|secondary|muted|light/.test(k)) found.soft = o.trim();
+      else if (!found.deep && /deep|dark|footer|contrast/.test(k)) found.deep = o.trim();
+      return;
+    }
+    if (typeof o === 'object' && !Array.isArray(o)) {
+      for (const [k, v] of Object.entries(o as Record<string, unknown>)) walk(v, k, depth + 1);
+    }
+  };
+  walk(obj, '', 0);
+  const p = [found.bg, found.text, found.accent, found.soft, found.deep];
+  return p.every((c) => !c) ? [] : p.map((c, i) => c || DEFAULT_PALETTE[i]);
+};
+
+const fontFromSettings = (obj: unknown, re: RegExp): string => {
+  let hit = '';
+  const walk = (o: unknown, key: string, depth: number) => {
+    if (hit || !o || depth > 4) return;
+    if (typeof o === 'string' && key && re.test(key.toLowerCase()) && o.trim().length < 80) {
+      hit = o.trim();
+      return;
+    }
+    if (typeof o === 'object' && !Array.isArray(o)) {
+      for (const [k, v] of Object.entries(o as Record<string, unknown>)) walk(v, k, depth + 1);
+    }
+  };
+  walk(obj, '', 0);
+  return hit;
+};
+
+/** Convert an informatic theme editor-pack (templates.<t>.sections.<s>) into
+    an AI blueprint — sections become editable settings-based sections. */
+export function informaticPackToBlueprint(
+  pack: Record<string, unknown>,
+  name?: string,
+  desc?: string
+): AiThemeBlueprint {
+  const templates =
+    pack?.templates && typeof pack.templates === 'object'
+      ? (pack.templates as Record<string, Record<string, unknown>>)
+      : {};
+  const tpl = templates.index || Object.values(templates)[0] || {};
+  const sectionsMap =
+    tpl.sections && typeof tpl.sections === 'object'
+      ? (tpl.sections as Record<string, { type?: string; enabled?: boolean; settings?: Record<string, unknown>; items?: unknown[] }>)
+      : {};
+  const order = (
+    Array.isArray(tpl.section_order) && tpl.section_order.length
+      ? tpl.section_order
+      : Object.keys(sectionsMap)
+  ).filter((id): id is string => typeof id === 'string');
+  const sections: AiThemeBlueprintSection[] = order
+    .filter((sid) => sectionsMap[sid] && sectionsMap[sid].enabled !== false)
+    .map((sid) => {
+      const raw = sectionsMap[sid];
+      const settings = { ...(raw.settings || {}) } as Record<string, unknown>;
+      const items = (
+        Array.isArray(settings.items) ? settings.items : Array.isArray(raw.items) ? raw.items : []
+      ) as Record<string, unknown>[];
+      delete settings.items;
+      // Flatten unknown value types so blueprint settings stay scalars.
+      const flat = Object.fromEntries(
+        Object.entries(settings)
+          .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+          .map(([k, v]) => [
+            String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+            typeof v === 'string' ? v.slice(0, 2000) : v,
+          ])
+      ) as Record<string, string>;
+      return {
+        id: String(raw.type || sid).slice(0, 60),
+        label: labelize(sid),
+        settings: flat,
+        ...(items.length ? { items: items.slice(0, 12) } : {}),
+      };
+    });
+  const themeSettings =
+    (pack?.themeSettings as Record<string, unknown>) ||
+    (pack?.settings as Record<string, unknown>) ||
+    {};
+  const palette = paletteFromSettings(themeSettings);
+  return {
+    themeName: name || 'Imported theme',
+    themeDesc: desc || '',
+    businessName: '',
+    tagline: '',
+    industry: 'other',
+    palette: palette.length ? palette : DEFAULT_PALETTE,
+    typography: {
+      heading: fontFromSettings(themeSettings, /heading|display|title.*font|font.*head/) || 'Inter',
+      body: fontFromSettings(themeSettings, /body|paragraph|text.*font|font.*body/) || 'Inter',
+    },
+    sections,
+  };
+}
+
+/** Split an uploaded HTML theme into blueprint sections — each top-level body
+    element becomes an editable html section, with document CSS hoisted in. */
+export function htmlToBlueprint(html: string, name?: string): AiThemeBlueprint | null {
+  if (typeof DOMParser === 'undefined' || !html.trim()) return null;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const css = Array.from(doc.querySelectorAll('style'))
+    .map((s) => s.textContent || '')
+    .join('\n')
+    .slice(0, 24000);
+  const blocks = Array.from(doc.body?.children || []).filter(
+    (el) => !/^(script|style|link|meta|noscript|title|base)$/i.test(el.tagName)
+  );
+  // A single giant wrapper — descend one level so sections stay granular.
+  const effective =
+    blocks.length === 1
+      ? Array.from(blocks[0].children).filter(
+          (el) => !/^(script|style|link|meta|noscript)$/i.test(el.tagName)
+        )
+      : blocks;
+  const els = effective.length ? effective : blocks;
+  if (!els.length) return null;
+  const styleTag = css ? `<style>${css}</style>` : '';
+  const sections: AiThemeBlueprintSection[] = els.map((el, i) => {
+    const id = el.id || el.tagName.toLowerCase();
+    return {
+      id: `imported-${id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}-${i + 1}`.slice(0, 60),
+      label: el.id ? labelize(el.id) : labelize(`${el.tagName.toLowerCase()} ${i + 1}`),
+      settings: {},
+      html: `${styleTag}<div class="ai-imported">${el.outerHTML}</div>`,
+    };
+  });
+  const title = doc.title || name || 'Imported theme';
+  return {
+    themeName: title.slice(0, 120),
+    themeDesc: '',
+    businessName: '',
+    tagline: '',
+    industry: 'other',
+    palette: DEFAULT_PALETTE,
+    typography: { heading: 'Inter', body: 'Inter' },
+    sections,
+  };
+}
+
+/** Accept a .json theme file — blueprint, {themeConfig.aiBlueprint}, or an
+    informatic-style {templates:{...}} pack. */
+export function jsonToBlueprint(data: unknown, name?: string): AiThemeBlueprint | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as Record<string, unknown>;
+  const candidate =
+    (d.themeConfig as Record<string, unknown>)?.aiBlueprint ||
+    (d.aiBlueprint as Record<string, unknown>) ||
+    (Array.isArray(d.sections) ? d : null);
+  if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Record<string, unknown>).sections)) {
+    const bp = candidate as AiThemeBlueprint;
+    if (name && !bp.themeName) bp.themeName = name;
+    return bp;
+  }
+  if (d.templates && typeof d.templates === 'object') {
+    return informaticPackToBlueprint(d, name);
+  }
+  return null;
+}

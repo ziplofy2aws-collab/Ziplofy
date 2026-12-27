@@ -33,7 +33,8 @@ import { useStore } from '../../contexts/store.context';
 import { useStoreCustomThemes } from '../../contexts/store-custom-themes.context';
 import { AiThemeWizard } from './AiThemeWizard';
 import { aiThemeGenerate } from './ai-theme-builder.client';
-import { formApi, appointmentApi } from '@/lib/api';
+import { formApi, appointmentApi, informaticThemesApi } from '@/lib/api';
+import { informaticPackToBlueprint, htmlToBlueprint, jsonToBlueprint } from './ai-theme-import';
 import { storePageApi, type StorePageItem } from '@/lib/store-page';
 import type {
   AiThemeBlueprint,
@@ -1192,21 +1193,101 @@ export function AiLandingPageBuilder() {
   /* ---------- reopen a saved AI theme (?theme=<id>) ---------- */
 
   const [editLoadTried, setEditLoadTried] = useState(false);
-  // True from the very first render when ?theme= is present — avoids a wizard flash.
+  // True from the very first render when ?theme= or ?importTheme= is present — avoids a wizard flash.
   const [editLoading, setEditLoading] = useState(
     () =>
       typeof window !== 'undefined' &&
-      !!new URLSearchParams(window.location.search).get('theme')
+      (!!new URLSearchParams(window.location.search).get('theme') ||
+        !!new URLSearchParams(window.location.search).get('importTheme'))
+  );
+  const openImportedBlueprint = useCallback((bp: AiThemeBlueprint) => {
+    setGenerated({ blueprint: normalizeBlueprint(bp) });
+    setActivePage(0);
+    activePageRef.current = 0;
+    setSavedThemeId(null);
+    draftIdRef.current = null;
+    setSelected(null);
+    clearElSel();
+    setGenInputs({
+      messages: [],
+      profile: {
+        businessName: bp.businessName,
+        industry: bp.industry,
+      } as AiThemeGenInputs['profile'],
+      prompt: bp.themeDesc || bp.themeName || '',
+      apps: [],
+    });
+  }, []);
+
+  /** Upload flow — .json (blueprint/themeConfig/informatic pack) or .html,
+      converted to an editable blueprint and opened in the editor. */
+  const handleUploadTheme = useCallback(
+    (file: File) => {
+      const name = file.name.replace(/\.[^.]+$/, '');
+      void file
+        .text()
+        .then((text) => {
+          let bp: AiThemeBlueprint | null = null;
+          if (/\.json$/i.test(file.name)) {
+            try {
+              bp = jsonToBlueprint(JSON.parse(text), name);
+            } catch {
+              bp = null;
+            }
+          } else {
+            bp = htmlToBlueprint(text, name);
+          }
+          if (!bp || !bp.sections?.length) {
+            toast.error('Could not read any editable sections from that file.');
+            return;
+          }
+          openImportedBlueprint(bp);
+          toast.success(`"${name}" imported — edit anything or ask Codic AI.`);
+        })
+        .catch(() => toast.error('Could not read that file.'));
+    },
+    [openImportedBlueprint]
   );
   useEffect(() => {
     if (editLoadTried || typeof window === 'undefined' || !activeStoreId) return;
-    const themeId = new URLSearchParams(window.location.search).get('theme');
-    if (!themeId) {
+    const params = new URLSearchParams(window.location.search);
+    const themeId = params.get('theme');
+    const importThemeId = params.get('importTheme');
+    if (!themeId && !importThemeId) {
       setEditLoadTried(true);
       setEditLoading(false);
       return;
     }
     let cancelled = false;
+    // Installed catalog theme → convert its editor-pack to an editable blueprint.
+    if (importThemeId) {
+      void Promise.all([
+        informaticThemesApi.get(importThemeId),
+        informaticThemesApi.editorPack(importThemeId),
+      ])
+        .then(([metaRes, packRes]) => {
+          if (cancelled) return;
+          const meta = metaRes.data?.data;
+          const bp = informaticPackToBlueprint(
+            packRes.data?.data || {},
+            meta?.name || 'Imported theme',
+            meta?.description || ''
+          );
+          if (bp.sections.length) openImportedBlueprint(bp);
+          else toast.error('That theme has no editable sections.');
+          setEditLoadTried(true);
+          setEditLoading(false);
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          toast.error((e as { message?: string })?.message || 'Could not import that theme.');
+          setEditLoadTried(true);
+          setEditLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     void listStoreCustomThemes(activeStoreId).then((items) => {
       if (cancelled) return;
       const theme = items.find((t) => String(t._id) === themeId);
@@ -3731,7 +3812,7 @@ export function AiLandingPageBuilder() {
       </div>
     );
   }
-  return <AiThemeWizard key={wizardKey} onDone={handleDone} />;
+  return <AiThemeWizard key={wizardKey} onDone={handleDone} onUploadTheme={handleUploadTheme} />;
 }
 
 /** Read-only render of a saved AI blueprint — used by the themes page Preview modal. */

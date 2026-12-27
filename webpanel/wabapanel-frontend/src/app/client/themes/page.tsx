@@ -803,6 +803,13 @@ export default function ThemesPage() {
                           <Eye className="h-3.5 w-3.5" aria-hidden />
                           Preview
                         </button>
+                        <Link
+                          href={`/client/ai-landing-page?importTheme=${encodeURIComponent(theme.informaticThemeId)}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          Edit
+                        </Link>
                         <button
                           type="button"
                           disabled={isUninstalling}
