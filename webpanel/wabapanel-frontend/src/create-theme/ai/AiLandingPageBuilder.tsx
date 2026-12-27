@@ -33,7 +33,8 @@ import { useStore } from '../../contexts/store.context';
 import { useStoreCustomThemes } from '../../contexts/store-custom-themes.context';
 import { AiThemeWizard } from './AiThemeWizard';
 import { aiThemeGenerate } from './ai-theme-builder.client';
-import { formApi } from '@/lib/api';
+import { formApi, appointmentApi } from '@/lib/api';
+import { storePageApi, type StorePageItem } from '@/lib/store-page';
 import type {
   AiThemeBlueprint,
   AiThemeBlueprintSection,
@@ -138,6 +139,32 @@ const applyLeadFormChoice = (
   );
   if (idx >= 0) bp.sections.splice(idx, 1, sec);
   else bp.sections.push(sec);
+  return bp;
+};
+
+/** Point hash-anchor CTAs ("Book Now", "Shop"…) at the real site routes based
+    on the wizard's app picks — a booking slug is resolved asynchronously after
+    generation, so this is called again once it is known. */
+const linkAppCtas = (
+  blueprint: AiThemeBlueprint,
+  apps: string[],
+  bookingSlug?: string
+): AiThemeBlueprint => {
+  const rules: { match: string; url: string }[] = [];
+  if (bookingSlug) rules.push({ match: 'book|appoint|schedul|reserv', url: `/book/${bookingSlug}` });
+  if ((apps || []).includes('online-store')) rules.push({ match: 'shop|buy\\b|products|store|cart', url: '/collections/all' });
+  if (!rules.length) return blueprint;
+  const bp = JSON.parse(JSON.stringify(blueprint)) as AiThemeBlueprint;
+  for (const sec of bp.sections) {
+    if (!sec.html) continue;
+    for (const rule of rules) {
+      const re = new RegExp(
+        `(<a\\b[^>]*?href=")#[^"]*("[^>]*>[\\s\\S]{0,160}?${rule.match}[\\s\\S]{0,80}?</a>)`,
+        'gi'
+      );
+      sec.html = sec.html.replace(re, `$1${rule.url}$2`);
+    }
+  }
   return bp;
 };
 
@@ -993,6 +1020,9 @@ export function AiLandingPageBuilder() {
     setElEditing(false);
   }, []);
   const [pagesOpen, setPagesOpen] = useState(false);
+  const [sitePages, setSitePages] = useState<StorePageItem[]>([]);
+  const [sitePagesLoading, setSitePagesLoading] = useState(false);
+  const [bookingAvail, setBookingAvail] = useState<{ enabled?: boolean; slug?: string; title?: string } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerMenuIdx, setLayerMenuIdx] = useState<number | null>(null);
   /** Layout guides overlay (Wix): none | columns | blocks | dots. */
@@ -1166,11 +1196,25 @@ export function AiLandingPageBuilder() {
   const handleDone = useCallback((blueprint: AiThemeBlueprint, inputs: AiThemeGenInputs) => {
     try {
       setGenInputs(inputs);
-      setGenerated({ blueprint: applyLeadFormChoice(blueprint, inputs.leadForm) });
+      const apps = inputs.apps || [];
+      setGenerated({ blueprint: linkAppCtas(applyLeadFormChoice(blueprint, inputs.leadForm), apps) });
       setPast([]);
       setFuture([]);
       setSelected(null);
       clearElSel();
+      // "Bookings" app picked in the wizard → make sure the public booking
+      // page (/book/:slug) is live and point Book-Now CTAs at it.
+      if (apps.includes('bookings')) {
+        void appointmentApi.getAvailability()
+          .then(async (r) => {
+            let d = r.data?.data || {};
+            if (!d.enabled) d = (await appointmentApi.updateAvailability({ ...d, enabled: true })).data?.data || d;
+            if (d.slug) {
+              setGenerated((g) => (g ? { ...g, blueprint: linkAppCtas(g.blueprint, [], d.slug) } : g));
+            }
+          })
+          .catch(() => {});
+      }
     } catch (e) {
       toast.error((e as Error)?.message ?? 'Could not build the generated site');
       setWizardKey((k) => k + 1);
@@ -1678,6 +1722,33 @@ export function AiLandingPageBuilder() {
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generated, undo, redo, selected, elSel, livePreview, pagesOpen, addSectionAt, waEditor, formPicker]);
+
+  // Site Pages drawer data — store pages + public booking status, loaded on open.
+  useEffect(() => {
+    if (!pagesOpen) return;
+    if (activeStoreId) {
+      setSitePagesLoading(true);
+      void storePageApi.listPages(activeStoreId)
+        .then((r) => setSitePages(r.data?.data || []))
+        .catch(() => setSitePages([]))
+        .finally(() => setSitePagesLoading(false));
+    } else {
+      setSitePages([]);
+    }
+    void appointmentApi.getAvailability()
+      .then((r) => setBookingAvail(r.data?.data || null))
+      .catch(() => setBookingAvail(null));
+  }, [pagesOpen, activeStoreId]);
+
+  const enableBooking = useCallback(() => {
+    void appointmentApi.getAvailability()
+      .then((r) => {
+        const d = r.data?.data || {};
+        return appointmentApi.updateAvailability({ ...d, enabled: true });
+      })
+      .then((r) => setBookingAvail(r.data?.data || null))
+      .catch(() => toast.error('Could not enable the booking page'));
+  }, []);
 
   const moveSection = (idx: number, dir: -1 | 1) => {
     clearElSel();
@@ -2630,7 +2701,7 @@ export function AiLandingPageBuilder() {
           {pagesOpen ? (
             <div className="absolute left-11 top-0 z-30 flex h-full w-[300px] flex-col border-r border-slate-200 bg-white shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <p className="text-[14px] font-semibold text-slate-900">Site Pages (1)</p>
+                <p className="text-[14px] font-semibold text-slate-900">Site Pages ({1 + sitePages.length})</p>
                 <button type="button" onClick={() => setPagesOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-100">
                   <XMarkIcon className="h-4 w-4" />
                 </button>
@@ -2670,15 +2741,66 @@ export function AiLandingPageBuilder() {
                     </li>
                   ))}
                 </ul>
+
+                <p className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">
+                  Store pages ({sitePages.length})
+                </p>
+                {sitePagesLoading ? (
+                  <p className="mt-2 px-3 text-[12px] text-slate-400">Loading pages…</p>
+                ) : sitePages.length === 0 ? (
+                  <p className="mt-2 px-3 text-[12px] text-slate-400">No extra pages yet — add one below.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1">
+                    {sitePages.map((p) => (
+                      <li key={p._id}>
+                        <a
+                          href={`/client/online-store/pages/${p._id}`}
+                          className="flex items-center justify-between rounded-lg px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100"
+                        >
+                          <span className="min-w-0 truncate">{p.title || p.pageTitle || p.urlHandle}</span>
+                          <span className={`ml-2 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${p.visibility === 'hidden' ? 'bg-slate-200 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>
+                            {p.visibility === 'hidden' ? 'Hidden' : 'Live'}
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <p className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-slate-500">System pages</p>
+                <ul className="mt-2 space-y-1">
+                  <li className="flex items-center justify-between rounded-lg px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100">
+                    <span>Shop</span>
+                    <span className="text-[11px] text-slate-400">/collections/all</span>
+                  </li>
+                  <li className="flex items-center justify-between rounded-lg px-3 py-2 text-[13px] text-slate-700 hover:bg-slate-100">
+                    <span>Booking</span>
+                    {bookingAvail?.enabled && bookingAvail.slug ? (
+                      <a href={`/book/${bookingAvail.slug}`} target="_blank" rel="noopener noreferrer" className="text-[11px] font-medium text-[#00896F] hover:underline">
+                        Open ↗
+                      </a>
+                    ) : (
+                      <button type="button" onClick={enableBooking} className="text-[11px] font-semibold text-[#00896F] hover:underline">
+                        Enable
+                      </button>
+                    )}
+                  </li>
+                </ul>
               </div>
               <div className="space-y-2 border-t border-slate-100 p-4">
+                <a
+                  href="/client/online-store/pages/new"
+                  className="block w-full rounded-full bg-[#00896F] py-2.5 text-center text-[13px] font-semibold text-white hover:bg-[#00705c]"
+                >
+                  + Add Page
+                </a>
                 <button
                   type="button"
                   onClick={() => {
                     setPagesOpen(false);
                     setAddSectionAt(sections.length);
                   }}
-                  className="w-full rounded-full bg-[#00896F] py-2.5 text-[13px] font-semibold text-white hover:bg-[#00705c]"
+                  className="w-full rounded-full border border-[#00896F] py-2.5 text-[13px] font-semibold text-[#00896F] hover:bg-[#00896F]/5"
                 >
                   + Add Section
                 </button>
