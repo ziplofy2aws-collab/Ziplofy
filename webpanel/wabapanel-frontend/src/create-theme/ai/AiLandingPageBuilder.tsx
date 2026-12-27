@@ -32,7 +32,7 @@ import toast from 'react-hot-toast';
 import { useStore } from '../../contexts/store.context';
 import { useStoreCustomThemes } from '../../contexts/store-custom-themes.context';
 import { AiThemeWizard } from './AiThemeWizard';
-import { aiThemeGenerate } from './ai-theme-builder.client';
+import { aiThemeGenerate, aiThemeRefine } from './ai-theme-builder.client';
 import { formApi, appointmentApi, informaticThemesApi, informaticThemeConfigApi } from '@/lib/api';
 import { informaticPackToBlueprint, htmlToBlueprint, jsonToBlueprint } from './ai-theme-import';
 import { storePageApi, type StorePageItem } from '@/lib/store-page';
@@ -1208,6 +1208,7 @@ export function AiLandingPageBuilder() {
     draftIdRef.current = null;
     setSelected(null);
     clearElSel();
+    setAriaOpen(true); // Edit lands with the Codic AI panel engaged on the theme.
     setGenInputs({
       messages: [],
       profile: {
@@ -2156,6 +2157,62 @@ export function AiLandingPageBuilder() {
       }
     },
     [genInputs, generated?.blueprint]
+  );
+
+  /** Codic chat — refine the CURRENT blueprint in place. The backend returns
+      the same blueprint with ops applied (update/add/remove sections,
+      palette/typography) and re-renders markup only for touched sections, so
+      imported themes and untouched pages survive intact. Undo-safe. */
+  const refine = useCallback(
+    async (msg: string) => {
+      const bp = generated?.blueprint;
+      const text = msg.trim();
+      if (!bp || !text) return;
+      setRefining(true);
+      try {
+        // Snapshot with the active buffer written back so pages[] is canonical.
+        const snapshot = JSON.parse(JSON.stringify(bp)) as AiThemeBlueprint;
+        const cur = activePageRef.current;
+        if (snapshot.pages?.[cur]) snapshot.pages[cur].sections = snapshot.sections;
+        const res = await aiThemeRefine({
+          blueprint: snapshot,
+          request: text,
+          profile: genInputs?.profile,
+        });
+        if (!res.blueprint) throw new Error('Refine returned an invalid blueprint');
+        const next = normalizeBlueprint(
+          applyLeadFormChoice(res.blueprint as AiThemeBlueprint, genInputs?.leadForm)
+        );
+        // Keep the user on the page they were editing.
+        if (next.pages?.length) {
+          const idx = Math.min(cur, next.pages.length - 1);
+          next.sections = next.pages[idx].sections;
+          if (idx !== cur) {
+            activePageRef.current = idx;
+            setActivePage(idx);
+          }
+        }
+        setPast((p) => [...p, bp]);
+        setFuture([]);
+        setGenerated({ blueprint: next });
+        setSelected(null);
+        clearElSel();
+        if (!res.ai) {
+          toast('AI is busy — no changes were applied. Try again in a moment.');
+        } else if (res.note) {
+          toast.success(res.note);
+        } else if (res.changed.length) {
+          toast.success(`Updated ${res.changed.length} section${res.changed.length === 1 ? '' : 's'}`);
+        } else {
+          toast('Nothing to change for that request.');
+        }
+      } catch (e) {
+        toast.error((e as Error)?.message ?? 'Could not apply that change');
+      } finally {
+        setRefining(false);
+      }
+    },
+    [generated?.blueprint, genInputs]
   );
 
   const handleSave = useCallback(async () => {
@@ -3443,7 +3500,7 @@ export function AiLandingPageBuilder() {
                   <button
                     type="button"
                     disabled={refining}
-                    onClick={() => void regenerate('Improve the visual design — colors, spacing and typography')}
+                    onClick={() => void refine('Improve the visual design — colors, spacing and typography')}
                     className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-[13px] font-medium text-slate-700 transition hover:border-[#00896F] hover:text-[#00896F] disabled:opacity-50"
                   >
                     <SparklesIcon className="h-4 w-4" /> Design
@@ -3561,7 +3618,7 @@ export function AiLandingPageBuilder() {
                         key={sug}
                         type="button"
                         disabled={refining}
-                        onClick={() => void regenerate(sug)}
+                        onClick={() => void refine(sug)}
                         className="rounded-full border border-[#00896F]/30 bg-[#00896F]/5 px-3 py-1.5 text-[12px] font-medium text-[#00896F] transition hover:bg-[#00896F]/15 disabled:opacity-50"
                       >
                         {sug}
@@ -3575,7 +3632,7 @@ export function AiLandingPageBuilder() {
                     const msg = refineMsg.trim();
                     if (!msg || refining) return;
                     setRefineMsg('');
-                    void regenerate(msg);
+                    void refine(msg);
                   }}
                   className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-[#00896F]/40"
                 >
@@ -3591,7 +3648,7 @@ export function AiLandingPageBuilder() {
                     ref={ariaInputRef}
                     value={refineMsg}
                     onChange={(e) => setRefineMsg(e.target.value)}
-                    placeholder="I can design, add and regenerate…"
+                    placeholder="Ask me to change anything…"
                     disabled={refining}
                     className="flex-1 bg-transparent py-1 text-[14px] text-slate-900 outline-none placeholder:text-slate-400"
                   />

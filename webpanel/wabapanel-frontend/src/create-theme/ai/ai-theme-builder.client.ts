@@ -46,3 +46,18 @@ export async function aiThemeGenerate(payload: {
       typeof data.sectionsMissingHtml === 'number' ? data.sectionsMissingHtml : 0,
   };
 }
+
+export async function aiThemeRefine(payload: {
+  blueprint: unknown;
+  request: string;
+  profile?: AiSiteProfile;
+}): Promise<{ blueprint: unknown; ai: boolean; changed: string[]; note: string }> {
+  const res = await api.post('/ai-theme/refine', payload, { timeout: 900000 });
+  const data = res.data?.data ?? {};
+  return {
+    blueprint: data.blueprint,
+    ai: data.ai === true,
+    changed: Array.isArray(data.changed) ? data.changed.map(String) : [],
+    note: String(data.note ?? ''),
+  };
+}
