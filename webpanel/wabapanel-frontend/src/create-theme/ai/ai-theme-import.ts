@@ -48,21 +48,56 @@ const fontFromSettings = (obj: unknown, re: RegExp): string => {
   return hit;
 };
 
-/** Convert an informatic theme editor-pack (templates.<t>.sections.<s>) into
-    an AI blueprint — sections become editable settings-based sections. */
+type PackSection = {
+  type?: string;
+  enabled?: boolean;
+  settings?: Record<string, unknown>;
+  items?: unknown[];
+};
+
+/** The editor-pack wraps the theme config — templates/settings live under
+    pack.config (older flat shapes also handled). */
+const packConfig = (pack: Record<string, unknown>): Record<string, unknown> =>
+  pack?.config && typeof pack.config === 'object'
+    ? (pack.config as Record<string, unknown>)
+    : pack;
+
+/** Type → human label from the pack schema (sectionCatalog, then template defs). */
+const labelForType = (
+  schema: Record<string, unknown> | undefined,
+  templateId: string,
+  sectionId: string,
+  type: string
+): string => {
+  const tpl = (schema?.templates as { id?: string; sections?: { id?: string; label?: string }[] }[] | undefined)
+    ?.find((t) => t?.id === templateId);
+  const secLabel = tpl?.sections?.find((s) => s?.id === sectionId)?.label;
+  if (secLabel) return secLabel;
+  const catLabel = (schema?.sectionCatalog as { type?: string; label?: string }[] | undefined)
+    ?.find((e) => e?.type === type)?.label;
+  return catLabel || labelize(type || sectionId);
+};
+
+/** Convert an informatic theme editor-pack (config.templates.<t>.sections.<s>)
+    into an AI blueprint — sections become editable settings-based sections. */
 export function informaticPackToBlueprint(
   pack: Record<string, unknown>,
   name?: string,
   desc?: string
 ): AiThemeBlueprint {
+  const config = packConfig(pack);
+  const schema = (pack?.schema && typeof pack.schema === 'object'
+    ? pack.schema
+    : undefined) as Record<string, unknown> | undefined;
   const templates =
-    pack?.templates && typeof pack.templates === 'object'
-      ? (pack.templates as Record<string, Record<string, unknown>>)
+    config?.templates && typeof config.templates === 'object'
+      ? (config.templates as Record<string, Record<string, unknown>>)
       : {};
-  const tpl = templates.index || Object.values(templates)[0] || {};
+  const tplId = templates.index ? 'index' : Object.keys(templates)[0] || '';
+  const tpl = templates[tplId] || {};
   const sectionsMap =
     tpl.sections && typeof tpl.sections === 'object'
-      ? (tpl.sections as Record<string, { type?: string; enabled?: boolean; settings?: Record<string, unknown>; items?: unknown[] }>)
+      ? (tpl.sections as Record<string, PackSection>)
       : {};
   const order = (
     Array.isArray(tpl.section_order) && tpl.section_order.length
@@ -87,16 +122,17 @@ export function informaticPackToBlueprint(
             typeof v === 'string' ? v.slice(0, 2000) : v,
           ])
       ) as Record<string, string>;
+      const type = String(raw.type || sid).slice(0, 60);
       return {
-        id: String(raw.type || sid).slice(0, 60),
-        label: labelize(sid),
+        id: type,
+        label: labelForType(schema, tplId, sid, type),
         settings: flat,
         ...(items.length ? { items: items.slice(0, 12) } : {}),
       };
     });
   const themeSettings =
-    (pack?.themeSettings as Record<string, unknown>) ||
-    (pack?.settings as Record<string, unknown>) ||
+    (config?.themeSettings as Record<string, unknown>) ||
+    (config?.settings as Record<string, unknown>) ||
     {};
   const palette = paletteFromSettings(themeSettings);
   return {
@@ -172,7 +208,10 @@ export function jsonToBlueprint(data: unknown, name?: string): AiThemeBlueprint 
     if (name && !bp.themeName) bp.themeName = name;
     return bp;
   }
-  if (d.templates && typeof d.templates === 'object') {
+  if (
+    (d.templates && typeof d.templates === 'object') ||
+    (d.config && typeof (d.config as Record<string, unknown>).templates === 'object')
+  ) {
     return informaticPackToBlueprint(d, name);
   }
   return null;

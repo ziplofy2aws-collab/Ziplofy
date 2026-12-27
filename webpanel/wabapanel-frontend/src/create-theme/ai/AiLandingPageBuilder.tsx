@@ -33,7 +33,7 @@ import { useStore } from '../../contexts/store.context';
 import { useStoreCustomThemes } from '../../contexts/store-custom-themes.context';
 import { AiThemeWizard } from './AiThemeWizard';
 import { aiThemeGenerate } from './ai-theme-builder.client';
-import { formApi, appointmentApi, informaticThemesApi } from '@/lib/api';
+import { formApi, appointmentApi, informaticThemesApi, informaticThemeConfigApi } from '@/lib/api';
 import { informaticPackToBlueprint, htmlToBlueprint, jsonToBlueprint } from './ai-theme-import';
 import { storePageApi, type StorePageItem } from '@/lib/store-page';
 import type {
@@ -1259,17 +1259,25 @@ export function AiLandingPageBuilder() {
       return;
     }
     let cancelled = false;
-    // Installed catalog theme → convert its editor-pack to an editable blueprint.
+    // Installed catalog theme → convert its config (store-saved or pack
+    // defaults, whichever the store has) to an editable blueprint.
     if (importThemeId) {
       void Promise.all([
-        informaticThemesApi.get(importThemeId),
-        informaticThemesApi.editorPack(importThemeId),
+        informaticThemesApi.get(importThemeId).then((r) => r.data?.data).catch(() => null),
+        informaticThemeConfigApi
+          .get(activeStoreId, importThemeId)
+          .then((r) => ({ config: r.data?.data?.config, schema: r.data?.data?.schema }))
+          .catch(() =>
+            informaticThemesApi
+              .editorPack(importThemeId)
+              .then((r) => ({ config: (r.data?.data as Record<string, unknown>)?.config, schema: (r.data?.data as Record<string, unknown>)?.schema }))
+          )
+          .catch(() => null),
       ])
-        .then(([metaRes, packRes]) => {
+        .then(([meta, pack]) => {
           if (cancelled) return;
-          const meta = metaRes.data?.data;
           const bp = informaticPackToBlueprint(
-            packRes.data?.data || {},
+            (pack || {}) as Record<string, unknown>,
             meta?.name || 'Imported theme',
             meta?.description || ''
           );
@@ -1278,9 +1286,9 @@ export function AiLandingPageBuilder() {
           setEditLoadTried(true);
           setEditLoading(false);
         })
-        .catch((e) => {
+        .catch(() => {
           if (cancelled) return;
-          toast.error((e as { message?: string })?.message || 'Could not import that theme.');
+          toast.error('Could not import that theme.');
           setEditLoadTried(true);
           setEditLoading(false);
         });
