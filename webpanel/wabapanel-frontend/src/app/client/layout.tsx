@@ -71,10 +71,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [maintenance, setMaintenance] = useState<{ isEnabled: boolean; message: string } | null>(null);
   const [onboardingReady, setOnboardingReady] = useState(false);
 
-  const isInformaticThemeEditor =
-    pathname === '/client/themes/informatic-editor' ||
-    Boolean(pathname?.startsWith('/client/themes/informatic-editor/'));
-
   const isOnboardingRoute =
     pathname === '/client/manage-profile' ||
     pathname === '/client/workspace' ||
@@ -222,18 +218,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           </p>
         </div>
       </div>
-    );
-  }
-
-  if (isInformaticThemeEditor) {
-    return (
-      <I18nProvider>
-        <CallProvider>
-          <NotificationProvider />
-          <DashboardBusyBridge />
-          {children}
-        </CallProvider>
-      </I18nProvider>
     );
   }
 

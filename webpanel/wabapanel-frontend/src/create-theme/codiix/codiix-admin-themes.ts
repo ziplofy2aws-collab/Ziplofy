@@ -27,12 +27,13 @@ export type CodiixPanelAction = {
   primary?: boolean;
 };
 
-/** Editor URL for the store’s live theme (custom creator vs catalog editor). */
+/** Editor URL for the store’s live theme — AI themes go to the AI builder;
+    catalog themes have no editor, so users land on the Online Site page. */
 export function themeEditorPathForApplied(info: CodiixAppliedThemeInfo): string {
   if (info.kind === 'custom' || info.kind === 'legacy-custom') {
-    return `/themes/create?id=${encodeURIComponent(info.themeId)}`;
+    return `/client/ai-landing-page?theme=${encodeURIComponent(info.themeId)}`;
   }
-  return `/themes/${encodeURIComponent(info.themeId)}/editor`;
+  return '/client/themes';
 }
 
 export function formatEditCurrentThemeAnswer(info: CodiixAppliedThemeInfo): string {

@@ -14,11 +14,6 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import {
-  INFORMATIC_THEME_EDITOR_DEV_ROUTE,
-  THEME_EDITOR_STATIC_CONFIG,
-  isStaticInformaticThemeEditorMode,
-} from '@/config/informatic-theme-editor-static.config';
 import { adminContentColumnClass, adminListPrimaryButtonClass, dashboardNoticeCompactClass } from '@/components/layout/dashboard-ui';
 import { InformaticThemePreviewModal } from '@/components/themes/InformaticThemePreviewModal';
 import { CustomThemePreviewModal } from '@/components/themes/CustomThemePreviewModal';
@@ -53,21 +48,6 @@ type AvailableThemeItem = {
 const PLACEHOLDER_THUMB =
   'linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #172554 100%)';
 
-function buildLocalDevTheme(staticMode: boolean): AvailableThemeItem[] {
-  if (!staticMode) return [];
-  return [
-    {
-      id: THEME_EDITOR_STATIC_CONFIG.themeId,
-      name: 'Informatic (local dev)',
-      description:
-        'Content / information site theme — local pack from remote-themes/informatic.',
-      version: '0.1.0',
-      kind: 'informatic-local',
-      badges: ['Local', 'Dev', 'Informatic'],
-    },
-  ];
-}
-
 function mapCatalogTheme(theme: InformaticThemeCatalogItem): AvailableThemeItem {
   return {
     id: theme.id || theme._id,
@@ -80,10 +60,6 @@ function mapCatalogTheme(theme: InformaticThemeCatalogItem): AvailableThemeItem 
     plan: theme.plan,
     contentFileCount: theme.contentFileCount,
   };
-}
-
-function editorHrefForTheme(themeId: string): string {
-  return `${INFORMATIC_THEME_EDITOR_DEV_ROUTE}?catalogThemeId=${encodeURIComponent(themeId)}`;
 }
 
 function formatThemeDate(iso?: string | null): string {
@@ -171,7 +147,6 @@ type CurrentTheme = {
   description?: string | null;
   addedLabel: string;
   editHref?: string;
-  onCustomize?: () => void;
   onPreview?: () => void;
   preview: CurrentThemePreview;
 };
@@ -257,7 +232,6 @@ function ScaledIframePreview({ src, title }: { src: string; title: string }) {
 
 /** Online site — current live theme on top, full theme library below. */
 export default function ThemesPage() {
-  const staticMode = isStaticInformaticThemeEditorMode();
   const activeStore = useStoreStore(selectActiveStore);
   const fetchStores = useStoreStore((s) => s.fetchStores);
   const activeStoreId = activeStore?._id || null;
@@ -345,10 +319,8 @@ export default function ThemesPage() {
   );
 
   const availableThemes = useMemo(() => {
-    const local = buildLocalDevTheme(staticMode);
-    const remote = catalogThemes.map(mapCatalogTheme);
-    return [...local, ...remote];
-  }, [catalogThemes, staticMode]);
+    return catalogThemes.map(mapCatalogTheme);
+  }, [catalogThemes]);
 
   const storefrontUrl = useMemo(() => {
     if (!activeStore?.subdomain) return null;
@@ -375,10 +347,6 @@ export default function ThemesPage() {
     setPreviewModal({ isOpen: false, themeId: '', themeName: '' });
   };
 
-  const openCustomize = (themeId: string) => {
-    window.open(editorHrefForTheme(themeId), '_blank', 'noopener,noreferrer');
-  };
-
   /** Section 1 — whichever theme is currently live on the store. */
   const currentTheme = useMemo<CurrentTheme | null>(() => {
     const appliedCustomId = activeStore?.appliedCustomThemeId
@@ -403,7 +371,7 @@ export default function ThemesPage() {
           addedLabel: added ? `Added ${added}` : 'Custom theme',
           editHref: aiBlueprint
             ? `/client/ai-landing-page?theme=${custom._id}`
-            : `/client/themes/create?id=${custom._id}`,
+            : undefined,
           preview,
         };
       }
@@ -421,7 +389,6 @@ export default function ThemesPage() {
           name: installed.name,
           description: installed.description || 'Installed Informatic theme',
           addedLabel: added ? `Added ${added}` : 'Installed theme',
-          onCustomize: () => openCustomize(installed.informaticThemeId),
           onPreview: () => openPreview(installed.informaticThemeId, installed.name),
           preview: {
             type: 'iframe',
@@ -615,26 +582,6 @@ export default function ThemesPage() {
 
   return (
     <div className={`${adminContentColumnClass} space-y-6`}>
-      {staticMode ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-admin-border bg-admin-secondary px-4 py-3">
-          <div>
-            <p className="text-sm font-semibold text-admin-text">Static Informatic theme editor</p>
-            <p className="mt-0.5 text-xs text-admin-text-secondary">
-              Dev Editor mode is active — local pack from{' '}
-              <code className="rounded bg-admin-fill px-1">remote-themes/informatic</code>.
-            </p>
-          </div>
-          <Link
-            href={INFORMATIC_THEME_EDITOR_DEV_ROUTE}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`shrink-0 ${adminListPrimaryButtonClass}`}
-          >
-            Open local editor
-          </Link>
-        </div>
-      ) : null}
-
       {!activeStoreId ? (
         <div className={`${dashboardNoticeCompactClass} py-3 text-[13px]`}>
           Select a store from the header to install themes and save customizations.
@@ -764,15 +711,6 @@ export default function ThemesPage() {
                         <Pencil className="h-3.5 w-3.5" aria-hidden />
                         Edit theme
                       </Link>
-                    ) : currentTheme.onCustomize ? (
-                      <button
-                        type="button"
-                        onClick={currentTheme.onCustomize}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-white px-3.5 py-2 text-[13px] font-semibold text-neutral-900 hover:bg-neutral-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden />
-                        Customize
-                      </button>
                     ) : null}
                   </div>
                 </div>
@@ -857,18 +795,6 @@ export default function ThemesPage() {
                             {isApplying ? 'Applying…' : 'Apply'}
                           </button>
                         ) : null}
-                        <button
-                          type="button"
-                          className={
-                            isApplied
-                              ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`
-                              : 'inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary'
-                          }
-                          onClick={() => openCustomize(theme.informaticThemeId)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden />
-                          Customize
-                        </button>
                         <button
                           type="button"
                           className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
@@ -1083,21 +1009,19 @@ export default function ThemesPage() {
                             <Eye className="h-3.5 w-3.5" aria-hidden />
                             Preview
                           </button>
-                          <Link
-                            href={
-                              cfg?.aiBlueprint
-                                ? `/client/ai-landing-page?theme=${theme._id}`
-                                : `/client/themes/create?id=${theme._id}`
-                            }
-                            className={
-                              isApplied
-                                ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`
-                                : 'inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary'
-                            }
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden />
-                            Edit
-                          </Link>
+                          {cfg?.aiBlueprint ? (
+                            <Link
+                              href={`/client/ai-landing-page?theme=${theme._id}`}
+                              className={
+                                isApplied
+                                  ? `${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`
+                                  : 'inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary'
+                              }
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden />
+                              Edit
+                            </Link>
+                          ) : null}
                           <button
                             type="button"
                             disabled={isDeleting}
@@ -1119,7 +1043,6 @@ export default function ThemesPage() {
 
               {availableThemes.map((theme) => {
                   const isInstalled = installedThemeIds.has(theme.id);
-                  const isLocal = theme.kind === 'informatic-local';
                   const isInstalling = installingThemeId === theme.id;
 
                   return (
@@ -1135,15 +1058,9 @@ export default function ThemesPage() {
                             <h2 className="truncate text-[14px] font-semibold text-admin-text">
                               {theme.name}
                             </h2>
-                            {isLocal ? (
-                              <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                                Dev
-                              </span>
-                            ) : (
-                              <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold capitalize text-green-700">
-                                {theme.plan || 'catalog'}
-                              </span>
-                            )}
+                            <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold capitalize text-green-700">
+                              {theme.plan || 'catalog'}
+                            </span>
                           </div>
                           <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-admin-text-secondary">
                             {theme.description}
@@ -1154,50 +1071,36 @@ export default function ThemesPage() {
                         </div>
 
                         <div className="mt-auto flex flex-wrap gap-2">
-                          {!isLocal ? (
-                            <>
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
-                                onClick={() => openPreview(theme.id, theme.name)}
-                              >
-                                <Eye className="h-3.5 w-3.5" aria-hidden />
-                                Preview
-                              </button>
-                              {isInstalled ? (
-                                <button
-                                  type="button"
-                                  disabled
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[13px] font-medium text-green-800"
-                                >
-                                  Installed
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={isInstalling || !activeStoreId}
-                                  className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
-                                  onClick={() => void handleInstall(theme.id)}
-                                >
-                                  {isInstalling ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <Download className="h-3.5 w-3.5" aria-hidden />
-                                  )}
-                                  {isInstalling ? 'Installing…' : 'Install'}
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <Link
-                              href={INFORMATIC_THEME_EDITOR_DEV_ROUTE}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                            onClick={() => openPreview(theme.id, theme.name)}
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden />
+                            Preview
+                          </button>
+                          {isInstalled ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="inline-flex items-center gap-1.5 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[13px] font-medium text-green-800"
                             >
-                              <LayoutTemplate className="h-3.5 w-3.5" aria-hidden />
-                              Open dev editor
-                            </Link>
+                              Installed
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isInstalling || !activeStoreId}
+                              className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
+                              onClick={() => void handleInstall(theme.id)}
+                            >
+                              {isInstalling ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Download className="h-3.5 w-3.5" aria-hidden />
+                              )}
+                              {isInstalling ? 'Installing…' : 'Install'}
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1219,11 +1122,11 @@ export default function ThemesPage() {
                 <strong>Developer → Informatic Themes</strong>, then refresh this page.
               </p>
               <Link
-                href="/client/themes/create"
+                href="/client/ai-landing-page"
                 className={`${adminListPrimaryButtonClass} mt-4 inline-flex items-center gap-1.5`}
               >
                 <Paintbrush className="h-3.5 w-3.5" aria-hidden />
-                Create theme
+                Create theme with AI
               </Link>
             </div>
           ) : null}

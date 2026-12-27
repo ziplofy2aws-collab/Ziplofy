@@ -242,7 +242,7 @@ export const CODIX_ADMIN_INTENTS: CodiixIntent[] = [
       'customise my theme',
     ],
     answer:
-      'I can open the theme editor for your **live** theme in a new tab — custom or catalog.',
+      'I can open your **live** theme in the **AI editor** in a new tab — for catalog themes I’ll take you to the Themes page instead.',
   },
   {
     id: 'admin-applied-theme',
@@ -314,7 +314,7 @@ export const CODIX_ADMIN_INTENTS: CodiixIntent[] = [
     answer:
       'I’m **Codiix** — an AI helper built by **Codiic**.\n\n' +
       '• In **store admin**, I help you find pages, create a **collection**, **blog**, or **blog post** in chat, and explain Orders, Products, Customers, and more.\n' +
-      '• In the **theme editor**, I also help with sections, Agentic insert, Save, and Apply theme.\n\n' +
+      '• In the **AI theme builder**, I also help with sections, Agentic insert, Save, and Apply theme.\n\n' +
       'Try “create a collection” or “take me to orders”.',
   },
 ];
@@ -323,7 +323,7 @@ export const CODIX_ADMIN_FALLBACK =
   'I’m not sure on that one yet — in store admin I can help with:\n\n' +
   '• Finding **Orders**, **Products**, **Customers**, **Discounts**, **Content**, **Themes**, **Analytics**, and **Settings**\n' +
   '• Creating a **collection**, **blog**, or **blog post** right here in chat\n' +
-  '• How to add products, manage inventory, and open the theme editor\n\n' +
+  '• How to add products, manage inventory, and open the AI theme builder\n\n' +
   'Try “edit my current theme”, “create a collection”, or “take me to themes”.';
 
 export const CODIX_ADMIN_SUGGESTIONS = CODIX_ADMIN_INTENTS.filter((i) => i.suggestion).map(
