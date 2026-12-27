@@ -150,11 +150,17 @@ const slugHandle = (name: string) =>
     pin `sections` to the active page (the edit buffer all mutations target). */
 const normalizeBlueprint = (bp: AiThemeBlueprint, active = 0): AiThemeBlueprint => {
   const next = JSON.parse(JSON.stringify(bp)) as AiThemeBlueprint;
-  if (!Array.isArray(next.pages) || !next.pages.length) {
-    next.pages = [{ name: 'Home', handle: 'home', sections: Array.isArray(next.sections) ? next.sections : [] }];
-  }
-  const idx = Math.min(Math.max(active, 0), next.pages.length - 1);
+  const homeSections = Array.isArray(next.sections) ? next.sections : [];
+  const extras = (Array.isArray(next.pages) ? next.pages : []).filter(
+    (p) => p && Array.isArray(p.sections)
+  );
+  // Backend emits pages = extra pages only; editor-created bps carry Home first.
+  next.pages = extras.length && extras[0].handle === 'home'
+    ? extras
+    : [{ name: 'Home', handle: 'home', sections: homeSections }, ...extras.filter((p) => slugHandle(p.handle || p.name || '') !== 'home')];
   next.pages[0].handle = 'home';
+  next.pages[0].name = next.pages[0].name || 'Home';
+  const idx = Math.min(Math.max(active, 0), next.pages.length - 1);
   next.sections = next.pages[idx].sections || [];
   return next;
 };

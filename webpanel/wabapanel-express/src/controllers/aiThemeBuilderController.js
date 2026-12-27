@@ -341,10 +341,26 @@ Return STRICT JSON only (NO html fields — markup is generated later):
       "settings": {"heading":"...","subheading":"...","text":"...","button_label":"...","image_keyword":"<2-4 word photo subject>"},
       "items": [{"heading":"...","text":"..."}]
     }
+  ],
+  "pages": [
+    {
+      "name": "<page title, e.g. Shop>",
+      "handle": "<lowercase url slug, e.g. shop>",
+      "sections": [ { "id":"...", "label":"...", "settings":{...}, "items":[...] } ]
+    }
   ]
 }
 
 SECTION PLAN RULES:
+- MULTI-PAGE SITES (Wix-style, hard requirement when page-worthy apps are selected): the top-level "sections" are the HOME page (handle 'home', url '/'). The "pages" array holds ADDITIONAL pages only — never repeat Home there. Each selected page-worthy app gets its OWN dedicated page:
+  * 'Online Store' → {"name":"Shop","handle":"shop"} with real product/pricing sections
+  * 'Bookings' → {"name":"Book Now","handle":"book-now"} with service list + booking section
+  * 'Events' → "events"; 'Blog' → "blog"; 'Gallery' → "gallery"; 'Portfolio' → "portfolio"; 'Pricing Table' → "pricing"; 'Meet the Team' → "team"; 'Forms'/'Map & Location' → {"name":"Contact","handle":"contact"}
+  * If the business clearly offers distinct catalogs/services implied by the profile (restaurant → 'Menu'/menu, travel agency → 'Tours'/tours, services firm → 'Services'/services), create a dedicated page for each even without an explicit app pick.
+  * Each extra page = 4-7 sections, ALWAYS starting with the same slim navbar (brand + links to EVERY page) and ending with the multi-column footer — every page must look like part of the same site.
+  * Section ids must be unique across the WHOLE site — prefix with the page handle (e.g. 'shop-hero', 'menu-grid').
+  * Section-level apps (Newsletter, FAQ, Testimonials, Live Chat, WhatsApp Button, Countdown, Video, Social Feed, Offers & Loyalty, Stats, Forms when no Contact page) stay as sections placed on the page where they fit best.
+  * The Home page keeps a compact teaser section per selected app page (featured products → Shop, booking CTA → Book Now) whose button_label directs visitors to that page.
 - DESIGN SPEC FIDELITY (hard requirement): if a DESIGN SPEC is provided in the input, it is the authoritative creative direction — typography.display/body map to your typography field verbatim, the colorSystem vars inform palette (a USER-SELECTED PALETTE still wins when present), copyVoice governs ALL copy you write, and layoutRhythm/sectionPlan guide section structure.
 - TONE FIDELITY (hard requirement): the site's voice, copy style, and visual energy MUST match the user's selected tone exactly — e.g. "bold" = punchy headlines, high contrast, dramatic accents, strong CTAs; "direct professional" = clean, minimal, corporate restraint; "playful" = rounded shapes, bright colors, friendly copy. Never default to a generic neutral tone.
 - EVERY GENERATION MUST BE A DIFFERENT WEBSITE: vary section order, layout structures, decorative motifs, card arrangements, and visual style each run. Do not converge on the same hero/services/footer pattern twice — the user regenerates expecting a visibly different site.
@@ -400,6 +416,7 @@ HTML CONTRACT (critical — violations break the editor):
 - Visual recipes (follow these patterns):
   * Hero (SHOWPIECE — invest the most detail and layers here): the root div's inline style MUST include min-height:88vh;display:flex;align-items:center — a short banner-shaped hero is a FAILURE. COMPOSITION: prefer a structured split hero (copy + CTAs on one side, framed visual/mockup on the other) or a disciplined left-aligned editorial hero (clear vertical rhythm ~20-24px gaps: eyebrow badge → H1 → subline → CTA row → trust row). NEVER dead-center a label + H1 + single button over a busy photo. If a photo IS the backdrop, it needs a STRONG directional scrim — linear-gradient(black .85 → black .55 → black .35) bottom-up or a left-aligned dark gradient — and text sits in its darkest zone; pick calm, uncluttered imagery that matches the aesthetic. Content: eyebrow pill (colored dot + uppercase text) → display headline in heading font at clamp(44px→72px), ≤8 words, ONE phrase rendered in accent gradient (background-clip:text) or italic accent color → supporting subline → 2 CTAs (solid accent pill + ghost/outline — buttons must have clear fill/border/elevation so they never blend into dark imagery) → trust row (3 overlapping avatar-initial circles + "★★★★★ 4.9" + "loved by 500+ customers"). Compose 2-3 floating glass stat cards (bob animation, staggered delays) over/around the visual + a soft radial accent glow behind the focal point. The hero must visibly outshine every other section on the page.
   * Nav / header bar: slim sticky top bar (min-height 64-72px) — brand wordmark/logo left, 3-4 concise nav links center/right, one compact accent action button far right; hairline bottom border, subtle backdrop blur surface. NEVER merge it into the hero markup — it's its own section.
+  * MULTI-PAGE NAV LINKS (hard requirement): SITE CONTEXT contains sitePages[] = {name, url}. Navbar and footer links MUST use exactly those urls (Home='/', other pages='/pages/<handle>') — one link per page, never '#' placeholders for real pages. Home-page teaser CTAs that reference an app page (Shop, Book Now, Menu…) link to that page's url from sitePages.
   * Grids: section header (eyebrow → title → subtitle, centered, hairline accent divider) then a responsive card grid (auto-fit/minmax or 4→2→1 breakpoints) — EVERY card needs a visual anchor: colored icon chip (inline svg inside a tinted rounded square — vary the tint per card), number badge, avatar initials, or small image. Card surface: soft shadow + 1px tinted border or gradient top border; hover lifts -4px, border turns accent, icon chip inverts to accent bg. NEVER a bare white card with only a bold title and gray text — that reads unfinished.
   * Dark bands: deep palette[4] bg, radial accent glow blobs, glass cards (rgba(255,255,255,.06) bg, 1px rgba(255,255,255,.12) border, backdrop-filter:blur(10px)).
   * FAQ: NEVER a stack of plain gray rows — each item is a designed card: number badge or question icon chip on the left, bold question, answer text below it; accent-tinted left border or gradient border, soft shadow, hover lifts the border to accent. 6+ items may use a 2-column layout. Header = eyebrow pill + display title + subtitle.
@@ -760,7 +777,8 @@ function normalizeBlueprint(raw, profile) {
         .map(([k, v]) => [String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_'), String(v).slice(0, 2000)])
     );
   let imgCursor = 0;
-  const sections = (Array.isArray(bp.sections) ? bp.sections : [])
+  const normSections = (list) =>
+    (Array.isArray(list) ? list : [])
     .filter((s) => s && s.id)
     .slice(0, 14)
     .map((s) => {
@@ -797,17 +815,41 @@ function normalizeBlueprint(raw, profile) {
         ...(items.length ? { items } : {}),
         ...(html ? { html } : {}),
       };
-    });
+      });
   // The hero is the showpiece — enforce a tall viewport-height root div even if
   // the model rendered it short. Applies to the first hero-labeled section, else
   // the first section with markup.
-  const heroSec =
-    sections.find((s) => s.html && /hero|banner|slideshow|intro|masthead|jumbotron/i.test(`${s.id} ${s.label || ''}`)) ||
-    sections.find((s) => s.html);
-  if (heroSec && !/min-height/i.test(heroSec.html)) {
-    // The first style="" in the markup is the root div's — prepend the height + centering.
-    heroSec.html = heroSec.html.replace(/style="/i, 'style="min-height:88vh;display:flex;align-items:center;');
-  }
+  const heroFix = (list) => {
+    const heroSec =
+      list.find((s) => s.html && /hero|banner|slideshow|intro|masthead|jumbotron/i.test(`${s.id} ${s.label || ''}`)) ||
+      list.find((s) => s.html);
+    if (heroSec && !/min-height/i.test(heroSec.html)) {
+      // The first style="" in the markup is the root div's — prepend the height + centering.
+      heroSec.html = heroSec.html.replace(/style="/i, 'style="min-height:88vh;display:flex;align-items:center;');
+    }
+  };
+  const sections = normSections(bp.sections);
+  heroFix(sections);
+  // Multi-page sites — each additional page gets normalized the same way.
+  const slugify = (v) =>
+    String(v || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+  const seenHandles = new Set(['home']);
+  const pages = (Array.isArray(bp.pages) ? bp.pages : [])
+    .filter((p) => p && typeof p === 'object' && Array.isArray(p.sections))
+    .map((p) => {
+      let handle = slugify(p.handle || p.name) || 'page';
+      const base = handle;
+      for (let n = 2; seenHandles.has(handle); n++) handle = `${base}-${n}`;
+      seenHandles.add(handle);
+      const secs = normSections(p.sections);
+      heroFix(secs);
+      return { name: String(p.name || handle).slice(0, 60), handle, sections: secs };
+    })
+    .filter((p) => p.sections.length && p.handle !== 'home' && !/^(home|index|main)$/i.test(p.name));
   return {
     themeName: String(bp.themeName || `${profile?.businessName || 'My'} Theme`).slice(0, 120),
     themeDesc: String(bp.themeDesc || '').slice(0, 500),
@@ -820,6 +862,7 @@ function normalizeBlueprint(raw, profile) {
       body: String(bp.typography?.body || 'Inter').slice(0, 80),
     },
     sections,
+    pages,
   };
 }
 
@@ -1034,7 +1077,7 @@ async function generate(req, res) {
     let shell = null;
     for (let attempt = 0; attempt < 3 && !shell; attempt++) {
       try {
-        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 16000, 0.8, codeOpts);
+        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 32000, 0.8, codeOpts);
       } catch (e) {
         console.warn(`[ai-theme] shell generate attempt ${attempt + 1} failed:`, (e && e.message) || e);
         if (attempt === 2) {
@@ -1058,13 +1101,48 @@ async function generate(req, res) {
        Concurrency capped at 2 to avoid quota spikes; each failed batch is
        retried once after a short backoff — a single 503/rate-limit must not
        silently leave sections without markup. */
-    const sections = Array.isArray(shell.sections) ? shell.sections.filter((s) => s && s.id) : [];
+    /* Multi-page sites: shell.sections = Home; shell.pages = additional pages.
+       Normalize into pageList, slugify/dedupe handles, tag every section with
+       its page so batches know the context. */
+    const slugify = (v) =>
+      String(v || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+    const extraPages = (Array.isArray(shell.pages) ? shell.pages : [])
+      .filter((p) => p && typeof p === 'object' && Array.isArray(p.sections) && p.sections.length)
+      .map((p) => ({ name: String(p.name || p.handle || 'Page').slice(0, 60), handle: String(p.handle || p.name || 'page'), sections: p.sections }))
+      .filter((p) => !/^(home|index|main)$/i.test(p.name) && slugify(p.handle) !== 'home')
+      .slice(0, 5);
+    const pageList = [
+      { name: 'Home', handle: 'home', sections: Array.isArray(shell.sections) ? shell.sections : [] },
+      ...extraPages,
+    ];
+    const seenHandles = new Set(['home']);
+    for (const p of pageList.slice(1)) {
+      let h = slugify(p.handle) || 'page';
+      const base = h;
+      for (let n = 2; seenHandles.has(h); n++) h = `${base}-${n}`;
+      seenHandles.add(h);
+      p.handle = h;
+    }
+    const sitePages = pageList.map((p) => ({
+      name: p.name,
+      handle: p.handle,
+      url: p.handle === 'home' ? '/' : `/pages/${p.handle}`,
+    }));
+    for (const p of pageList) {
+      for (const s of p.sections) if (s && typeof s === 'object') s._page = p.handle;
+    }
+
+    const sections = pageList.flatMap((p) => p.sections).filter((s) => s && s.id);
     const BATCH = 3;
     const batches = [];
     for (let i = 0; i < sections.length; i += BATCH) batches.push(sections.slice(i, i + BATCH));
 
     const runBatch = async (batch, bi) => {
-      const batchJson = batch.map((s) => ({ id: s.id, label: s.label, settings: s.settings, items: s.items }));
+      const batchJson = batch.map((s) => ({ id: s.id, label: s.label, page: s._page, settings: s.settings, items: s.items }));
       const ctx = {
         businessName: shell.businessName || profile?.businessName,
         tagline: shell.tagline,
@@ -1074,6 +1152,7 @@ async function generate(req, res) {
         // Full context so section markup stays faithful to the user's request.
         siteProfile: profile,
         apps,
+        sitePages,
         userRequest: editedPrompt,
         designVariation: variation,
         designSpec,
@@ -1109,6 +1188,9 @@ async function generate(req, res) {
       await Promise.all(batches.slice(i, i + 2).map((batch, k) => runBatch(batch, i + k)));
     }
 
+    /* Hand normalizeBlueprint the real page structure — _page tags are dropped
+       there since section objects are rebuilt field by field. */
+    shell.pages = pageList.slice(1).map((p) => ({ name: p.name, handle: p.handle, sections: p.sections }));
     const sectionsMissingHtml = sections.filter((s) => !s.html).length;
     res.json({
       success: true,

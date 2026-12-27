@@ -37,7 +37,7 @@ export async function aiThemeGenerate(payload: {
   prompt?: string;
   palette?: string[];
 }): Promise<AiGenerateResponse> {
-  const res = await api.post('/ai-theme/generate', payload, { timeout: 600000 });
+  const res = await api.post('/ai-theme/generate', payload, { timeout: 900000 });
   const data = res.data?.data ?? {};
   return {
     blueprint: data.blueprint,
