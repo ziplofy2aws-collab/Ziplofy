@@ -17,6 +17,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Free disk space on EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 54.153.232.226
+          username: ubuntu
+          key: ${{ secrets.WABAPANEL_FRONTEND_EC2_SSH_KEY }}
+          script: |
+            df -h / || true
+            # Keep only the 2 newest backups of this app; drop anything older than 14 days
+            ls -1t ~/backups/wabapanel-frontend-v2-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f
+            find ~/backups -name '*.tgz' -mtime +14 -delete 2>/dev/null || true
+            # Webpack build cache can grow to several GB (keeps .next/static for the live app)
+            rm -rf /home/ubuntu/Ziplofy-deploy/webpanel/wabapanel-frontend/.next/cache
+            # Truncate PM2 logs and npm cache
+            pm2 flush 2>/dev/null || true
+            npm cache clean --force 2>/dev/null || true
+            df -h / || true
+
       - name: Backup current deployment on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
