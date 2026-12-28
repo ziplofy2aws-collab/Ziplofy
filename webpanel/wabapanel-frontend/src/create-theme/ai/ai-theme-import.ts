@@ -1,4 +1,4 @@
-import type { AiThemeBlueprint, AiThemeBlueprintSection } from './ai-theme-builder.types';
+import type { AiThemeBlueprint, AiThemeBlueprintPage, AiThemeBlueprintSection } from './ai-theme-builder.types';
 
 const DEFAULT_PALETTE = ['#ffffff', '#111827', '#00896F', '#f3f4f6', '#0f172a'];
 
@@ -78,8 +78,13 @@ const labelForType = (
   return catLabel || labelize(type || sectionId);
 };
 
+const slugifyHandle = (v: string) =>
+  v.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+
 /** Convert an informatic theme editor-pack (config.templates.<t>.sections.<s>)
-    into an AI blueprint — sections become editable settings-based sections. */
+    into an AI blueprint. EVERY template becomes a blueprint page — index →
+    Home, the rest → /pages/<template-id> — so the whole theme loads as-is
+    into the multi-page editor. */
 export function informaticPackToBlueprint(
   pack: Record<string, unknown>,
   name?: string,
@@ -93,42 +98,70 @@ export function informaticPackToBlueprint(
     config?.templates && typeof config.templates === 'object'
       ? (config.templates as Record<string, Record<string, unknown>>)
       : {};
-  const tplId = templates.index ? 'index' : Object.keys(templates)[0] || '';
-  const tpl = templates[tplId] || {};
-  const sectionsMap =
-    tpl.sections && typeof tpl.sections === 'object'
-      ? (tpl.sections as Record<string, PackSection>)
-      : {};
-  const order = (
-    Array.isArray(tpl.section_order) && tpl.section_order.length
-      ? tpl.section_order
-      : Object.keys(sectionsMap)
-  ).filter((id): id is string => typeof id === 'string');
-  const sections: AiThemeBlueprintSection[] = order
-    .filter((sid) => sectionsMap[sid] && sectionsMap[sid].enabled !== false)
-    .map((sid) => {
-      const raw = sectionsMap[sid];
-      const settings = { ...(raw.settings || {}) } as Record<string, unknown>;
-      const items = (
-        Array.isArray(settings.items) ? settings.items : Array.isArray(raw.items) ? raw.items : []
-      ) as Record<string, unknown>[];
-      delete settings.items;
-      // Flatten unknown value types so blueprint settings stay scalars.
-      const flat = Object.fromEntries(
-        Object.entries(settings)
-          .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
-          .map(([k, v]) => [
-            String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_'),
-            typeof v === 'string' ? v.slice(0, 2000) : v,
-          ])
-      ) as Record<string, string>;
-      const type = String(raw.type || sid).slice(0, 60);
-      return {
-        id: type,
-        label: labelForType(schema, tplId, sid, type),
-        settings: flat,
-        ...(items.length ? { items: items.slice(0, 12) } : {}),
-      };
+  // Template order: schema order first (matches the old editor's page picker),
+  // then any config templates the schema doesn't know about.
+  const schemaTplDefs = (schema?.templates as { id?: string; label?: string }[] | undefined) || [];
+  const schemaOrder = schemaTplDefs.map((t) => String(t?.id || '')).filter(Boolean);
+  const tplLabel = (id: string) =>
+    schemaTplDefs.find((t) => t?.id === id)?.label || labelize(id);
+  const tplIds = [
+    ...schemaOrder.filter((id) => templates[id]),
+    ...Object.keys(templates).filter((id) => !schemaOrder.includes(id)),
+  ];
+  const homeTplId = templates.index ? 'index' : tplIds[0] || '';
+
+  const sectionsFor = (tplId: string): AiThemeBlueprintSection[] => {
+    const tpl = templates[tplId] || {};
+    const sectionsMap =
+      tpl.sections && typeof tpl.sections === 'object'
+        ? (tpl.sections as Record<string, PackSection>)
+        : {};
+    const order = (
+      Array.isArray(tpl.section_order) && tpl.section_order.length
+        ? tpl.section_order
+        : Object.keys(sectionsMap)
+    ).filter((id): id is string => typeof id === 'string');
+    return order
+      .filter((sid) => sectionsMap[sid] && sectionsMap[sid].enabled !== false)
+      .map((sid) => {
+        const raw = sectionsMap[sid];
+        const settings = { ...(raw.settings || {}) } as Record<string, unknown>;
+        const items = (
+          Array.isArray(settings.items) ? settings.items : Array.isArray(raw.items) ? raw.items : []
+        ) as Record<string, unknown>[];
+        delete settings.items;
+        // Flatten unknown value types so blueprint settings stay scalars.
+        const flat = Object.fromEntries(
+          Object.entries(settings)
+            .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+            .map(([k, v]) => [
+              String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+              typeof v === 'string' ? v.slice(0, 2000) : v,
+            ])
+        ) as Record<string, string>;
+        const type = String(raw.type || sid).slice(0, 60);
+        return {
+          // Page-prefixed ids keep sections unique across pages for AI ops.
+          id: `${tplId}-${type}`.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 60),
+          label: labelForType(schema, tplId, sid, type),
+          settings: flat,
+          ...(items.length ? { items: items.slice(0, 12) } : {}),
+        };
+      });
+  };
+
+  const sections = sectionsFor(homeTplId);
+  // Every other template with sections → its own page, "as it is".
+  const usedHandles = new Set(['home']);
+  const pages: AiThemeBlueprintPage[] = tplIds
+    .filter((tplId) => tplId !== homeTplId)
+    .map((tplId) => ({ tplId, sections: sectionsFor(tplId) }))
+    .filter((p) => p.sections.length > 0)
+    .map(({ tplId, sections: secs }) => {
+      let handle = slugifyHandle(tplId);
+      for (let n = 2; usedHandles.has(handle); n++) handle = `${slugifyHandle(tplId)}-${n}`;
+      usedHandles.add(handle);
+      return { name: tplLabel(tplId), handle, sections: secs };
     });
   const themeSettings =
     (config?.themeSettings as Record<string, unknown>) ||
@@ -147,6 +180,7 @@ export function informaticPackToBlueprint(
       body: fontFromSettings(themeSettings, /body|paragraph|text.*font|font.*body/) || 'Inter',
     },
     sections,
+    ...(pages.length ? { pages } : {}),
   };
 }
 
