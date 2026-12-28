@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Paintbrush,
   Store,
 } from 'lucide-react';
 import {
@@ -18,6 +19,10 @@ import {
   buildStorefrontUrl,
   displayStorefrontHost,
 } from '@/lib/storefront-url';
+import {
+  INFORMATIC_THEME_EDITOR_DEV_ROUTE,
+  isStaticInformaticThemeEditorMode,
+} from '@/config/informatic-theme-editor-static.config';
 
 export default function OnlineStorePage() {
   const fetchStores = useStoreStore((s) => s.fetchStores);
@@ -38,6 +43,7 @@ export default function OnlineStorePage() {
   }, [activeStore]);
 
   const hostLabel = displayStorefrontHost(storefrontUrl);
+  const staticMode = isStaticInformaticThemeEditorMode();
 
   const copyLink = async () => {
     if (!storefrontUrl) return;
@@ -48,6 +54,10 @@ export default function OnlineStorePage() {
     } catch {
       /* ignore */
     }
+  };
+
+  const openEditor = () => {
+    window.open(INFORMATIC_THEME_EDITOR_DEV_ROUTE, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -147,6 +157,16 @@ export default function OnlineStorePage() {
                 <p className="mt-1 text-[12px] text-slate-200/90">Content / information site theme</p>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
+                {staticMode ? (
+                  <button
+                    type="button"
+                    onClick={openEditor}
+                    className={`${adminListPrimaryButtonClass} inline-flex items-center gap-1.5`}
+                  >
+                    <Paintbrush className="h-3.5 w-3.5" aria-hidden />
+                    Customize
+                  </button>
+                ) : null}
                 <Link
                   href="/client/themes"
                   className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
