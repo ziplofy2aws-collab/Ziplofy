@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Trash2, Inbox } from 'lucide-react';
 import toast from 'react-hot-toast';
+import Modal from './Modal';
+import Button from './Button';
 
 export interface Column<T> {
   key: string;
@@ -27,6 +29,7 @@ export default function Table<T extends { _id?: string }>({
 }: TableProps<T>) {
   const [selected, setSelected] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const ids = data.map((d) => d._id).filter(Boolean) as string[];
 
   useEffect(() => {
@@ -41,10 +44,10 @@ export default function Table<T extends { _id?: string }>({
 
   const handleBulkDelete = async () => {
     if (!onBulkDelete || !selected.length || deleting) return;
-    if (!confirm(`Delete ${selected.length} selected item(s)?`)) return;
+
     setDeleting(true);
     const n = selected.length;
-    try { await onBulkDelete(selected); setSelected([]); toast.success(`${n} item(s) deleted`); }
+    try { await onBulkDelete(selected); setSelected([]); setConfirmOpen(false); toast.success(`${n} item(s) deleted`); }
     catch { toast.error('Delete failed'); }
     finally { setDeleting(false); }
   };
@@ -66,6 +69,13 @@ export default function Table<T extends { _id?: string }>({
 
   return (
     <div className={shell}>
+      <Modal isOpen={confirmOpen} onClose={() => { if (!deleting) setConfirmOpen(false); }} title="Delete selected items?" size="sm" guard={false}>
+        <p className="codiic-muted text-sm">This will delete {selected.length} selected item(s). Confirm only if you no longer need these records.</p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={deleting} onClick={() => setConfirmOpen(false)}>Cancel</Button>
+          <Button variant="danger" loading={deleting} disabled={!selected.length} onClick={handleBulkDelete}>Delete selected</Button>
+        </div>
+      </Modal>
       {selectable && selected.length > 0 && (
         <div className="codiic-table-selection flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
           <span className="text-[13px] font-medium text-[#101828]">{selected.length} selected</span>
@@ -73,7 +83,7 @@ export default function Table<T extends { _id?: string }>({
             <button type="button" onClick={toggleAll} className="rounded-xl border border-white/70 bg-white/60 px-2.5 py-1 text-[13px] font-medium text-[#303030] hover:bg-white/85">
               {allSelected ? 'Clear all' : 'Select all'}
             </button>
-            <button type="button" onClick={handleBulkDelete} disabled={deleting}
+            <button type="button" onClick={() => setConfirmOpen(true)} disabled={deleting}
               className="inline-flex items-center gap-1.5 rounded-xl border border-red-200/80 bg-white/70 px-2.5 py-1 text-[13px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
               <Trash2 className="h-3.5 w-3.5" /> {deleting ? 'Deleting…' : 'Delete selected'}
             </button>
@@ -143,7 +153,7 @@ export default function Table<T extends { _id?: string }>({
               type="button"
               aria-label="Previous page" onClick={() => pagination.onPageChange(pagination.page - 1)}
               disabled={pagination.page <= 1}
-              className="rounded-xl border border-white/70 bg-white/50 p-1.5 text-[#303030] hover:bg-white/80 disabled:opacity-40"
+              data-variant="secondary" className="codiic-button rounded-xl border p-1.5 disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -151,7 +161,7 @@ export default function Table<T extends { _id?: string }>({
               type="button"
               aria-label="Next page" onClick={() => pagination.onPageChange(pagination.page + 1)}
               disabled={pagination.page >= pagination.totalPages}
-              className="rounded-xl border border-white/70 bg-white/50 p-1.5 text-[#303030] hover:bg-white/80 disabled:opacity-40"
+              data-variant="secondary" className="codiic-button rounded-xl border p-1.5 disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

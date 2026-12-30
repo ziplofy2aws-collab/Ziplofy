@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useDialogAccessibility } from './useDialogAccessibility';
 import { X } from 'lucide-react';
 import { FlowButton, FlowButtonLoading } from '@/components/ui/flow-button';
+import Button from './Button';
 import { hideBusy, showBusy } from '@/stores/busyStore';
 
 /** Previous workspace glass shell — used by all create/edit dialogs. */
@@ -84,7 +85,7 @@ export default function AppFormModal({
       <div className="flex items-start justify-between gap-3">
         <div>
           {eyebrow ? (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800/75">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] codiic-accent">
               {eyebrow}
             </p>
           ) : null}
@@ -102,7 +103,7 @@ export default function AppFormModal({
           type="button"
           disabled={loading}
           onClick={onClose}
-          className="rounded-xl border border-white/80 bg-white/55 p-2 text-slate-500 transition hover:bg-white/80 hover:text-slate-800 disabled:opacity-50"
+          className="codiic-dialog-close rounded-xl border p-2 transition disabled:opacity-50"
           aria-label="Close"
           data-no-busy="1"
         >
@@ -116,14 +117,7 @@ export default function AppFormModal({
       </div>
 
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-        <FlowButton
-          type="button"
-          text="Cancel"
-          className="sm:w-auto sm:min-w-[120px]"
-          disabled={loading}
-          onClick={onClose}
-          data-no-busy="1"
-        />
+        <Button type="button" variant="secondary" size="lg" className="h-12 sm:w-auto sm:min-w-[120px]" disabled={loading} onClick={onClose} data-no-busy="1">Cancel</Button>
         {loading ? (
           <FlowButtonLoading text={confirmLoadingLabel} className="sm:w-auto sm:min-w-[190px]" />
         ) : (
@@ -148,7 +142,7 @@ export default function AppFormModal({
     <div className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}>
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label="Close dialog" tabIndex={-1}
         className="absolute inset-0 bg-slate-900/25 backdrop-blur-[3px]"
         disabled={loading}
         onClick={onClose}
@@ -158,7 +152,7 @@ export default function AppFormModal({
         <form
           ref={(node) => { panelRef.current = node; }}
           tabIndex={-1}
-          onSubmit={onSubmit}
+          onSubmit={(event) => { event.stopPropagation(); if (onSubmit) onSubmit(event); else event.preventDefault(); }}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}

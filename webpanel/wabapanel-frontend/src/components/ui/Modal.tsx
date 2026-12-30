@@ -38,12 +38,9 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', g
   }, []);
 
   useEffect(() => {
-setDirty(false);
+    setDirty(false);
     setWarn(false);
-
   }, [isOpen]);
-
-
 
   const requestClose = () => {
     if (guard && dirty) {
@@ -61,7 +58,7 @@ setDirty(false);
     <div className="fixed inset-0 z-[1300] flex items-center justify-center p-4">
       <button
         type="button"
-        aria-label="Close dialog"
+        aria-label="Close dialog" tabIndex={-1}
         className="absolute inset-0 bg-slate-900/25 backdrop-blur-[3px]"
         onClick={requestClose}
       />
@@ -82,7 +79,7 @@ setDirty(false);
             <button
               type="button"
               onClick={requestClose}
-              className="rounded-xl border border-white/80 bg-white/55 p-2 text-slate-500 transition hover:bg-white/80 hover:text-slate-800"
+              className="codiic-dialog-close rounded-xl border p-2 transition"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
@@ -95,12 +92,12 @@ setDirty(false);
         <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
           <button
             type="button"
-            aria-label="Dismiss"
+            aria-label="Dismiss" tabIndex={-1}
             className="absolute inset-0 bg-slate-900/25 backdrop-blur-[3px]"
             onClick={() => setWarn(false)}
           />
           <div ref={warningRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby={warningId} className={`relative w-full max-w-md ${appModalGlassPanel} px-5 py-6 sm:px-7`}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800/75">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] codiic-accent">
               Warning
             </p>
             <h3 id={warningId} className="mt-1 text-[18px] font-semibold tracking-tight text-slate-900">

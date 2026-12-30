@@ -73,4 +73,6 @@ body[data-dashboard-theme] .client-orbitly-main .recharts-cartesian-axis-tick-va
 body[data-dashboard-theme] .client-orbitly-main .recharts-cartesian-grid :is(line,path) { stroke:var(--cs-border); }
 body[data-dashboard-theme] .client-orbitly-main .recharts-default-tooltip { background:var(--cs-surface) !important; border-color:var(--cs-border) !important; color:var(--cs-ink) !important; border-radius:12px; box-shadow:var(--cs-shadow); }
 @media(max-width:640px) { .codiic-field,.codiic-dialog-field { font-size:16px !important; } .codiic-dialog { border-radius:16px !important; } }
-@media(prefers-reduced-motion:reduce) { .codiic-surface,.codiic-stat-card,.codiic-field,.codiic-dialog,.codiic-skeleton { animation:none !important; transition:none !important; translate:none !important; scale:none !important; } }
+@media(prefers-reduced-motion:reduce) { .codiic-surface,.codiic-stat-card,.codiic-field,.codiic-dialog,.codiic-skeleton { animation:none !important; transition:none !important; translate:none !important; scale:none !important; } }.codiic-dialog-close { background:var(--cs-soft); color:var(--cs-muted); border-color:var(--cs-border); }
+.codiic-dialog-close:hover { color:var(--cs-ink); border-color:var(--cs-accent); }
+.codiic-dialog-close:focus-visible { outline:2px solid var(--cs-ring); outline-offset:2px; }

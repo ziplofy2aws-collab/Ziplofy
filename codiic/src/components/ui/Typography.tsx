@@ -35,7 +35,7 @@ export const Typography: React.FC<TypographyProps> = ({
 
   const colors = {
     primary: 'text-admin-accent',
-    secondary: 'text-gray-600',
+    secondary: 'text-admin-text-secondary',
     textPrimary: 'text-admin-text',
     textSecondary: 'text-admin-text-secondary',
     error: 'text-red-600',
@@ -57,7 +57,7 @@ export const Typography: React.FC<TypographyProps> = ({
     bold: 'font-bold'
   };
 
-  const Component = component || (variant.startsWith('h') ? variant : 'p');
+  const Component: keyof React.JSX.IntrinsicElements = component || (variant.startsWith('h') ? variant as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' : 'p');
 
   const classes = cn(
     variants[variant],
@@ -67,9 +67,5 @@ export const Typography: React.FC<TypographyProps> = ({
     className
   );
 
-  return (
-    <Component className={classes} {...props}>
-      {children}
-    </Component>
-  );
+  return React.createElement(Component, { ...props, className: classes }, children);
 };
