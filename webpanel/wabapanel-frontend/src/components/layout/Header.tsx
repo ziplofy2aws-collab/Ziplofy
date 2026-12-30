@@ -273,11 +273,17 @@ export default function Header({ isAdmin, variant = "default" }: HeaderProps = {
               aria-label="Go to dashboard"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={branding.logo || CODIIC_LOGO}
-                alt={branding.name || "Codiic"}
-                className="dashboard-header-logo h-auto max-w-full object-contain"
-              />
+              {!branding.logo || branding.logo === CODIIC_LOGO ? (
+                <span className="dashboard-header-logo codiic-themed-logo max-w-full">
+                  <img src={CODIIC_LOGO} alt="Codiic™" />
+                </span>
+              ) : (
+                <img
+                  src={branding.logo}
+                  alt={branding.name || "Codiic"}
+                  className="dashboard-header-logo h-auto max-w-full object-contain"
+                />
+              )}
             </Link>
             <div className="relative hidden xl:block" ref={planRef}>
               <button

@@ -213,3 +213,7 @@ h1, h2, h3, h4, h5, h6 {
   background: #4b5563;
   border-color: #6b7280;
 }
+[data-theme="dark"] :is(.navbar-logo, .admin-login-logo)[src="/codiic-logo-tm.svg"] {
+  content: url('/codiic-logo-tm-dark.svg');
+  background: transparent;
+}

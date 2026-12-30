@@ -1,0 +1,75 @@
+/* Workspace actions: a single palette and motion vocabulary for legacy CTAs,
+   shared components, page heroes and portaled dialogs. Store/customer designs,
+   status colors and third-party brand controls are not recolored. */
+body[data-dashboard-theme] {
+  --cb-fill: color-mix(in srgb, var(--dt-accent) 93%, black);
+  --cb-fill-end: color-mix(in srgb, var(--dt-accent) 86%, black);
+  --cb-ink: var(--dt-accent-ink);
+  --cb-surface: var(--dt-card);
+  --cb-soft: var(--dt-soft);
+  --cb-border: var(--dt-line);
+  --cb-shadow: 0 5px 14px color-mix(in srgb, var(--dt-accent) 22%, transparent);
+}
+
+/* Explicit semantic actions also work in portals outside the page shell. */
+body[data-dashboard-theme] :is(.cd-shared-primary, .cd-button-primary, .codiic-button[data-variant="primary"], .pl-btn-primary) {
+  background: linear-gradient(125deg, var(--cb-fill), var(--cb-fill-end)) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: var(--cb-shadow) !important;
+}
+body[data-dashboard-theme] :is(.cd-shared-secondary, .cd-button-secondary, .codiic-button[data-variant="secondary"], .codiic-button[data-variant="outline"]) {
+  background: var(--cb-surface) !important;
+  color: var(--dt-ink) !important;
+  border-color: var(--cb-border) !important;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--dt-ink) 7%, transparent);
+}
+body[data-dashboard-theme] .codiic-button[data-variant="ghost"] { color: var(--dt-ink) !important; background: transparent !important; }
+
+/* Legacy primary actions with explicit white foreground; avoid status chips,
+   color swatches, and non-interactive backgrounds. */
+body[data-dashboard-theme] :is(.client-orbitly-main, .client-orbitly-header, .client-orbitly-aside, [role="dialog"]) :is(button, a, label.cursor-pointer):is(.bg-admin-text,.bg-emerald-600,.bg-emerald-500,.bg-teal-600,.bg-black,.bg-gray-900,.bg-slate-900,.bg-gray-800,[class~="bg-[#00896F]"],[class~="bg-[#00896f]"],[class~="bg-[#059669]"],[class~="bg-[#111111]"],[class~="bg-[#005bd3]"],[class~="bg-[#0f766e]"]):is(.text-white):not([data-preserve-color],.codiic-flow-button,.codiic-flow-loading) {
+  background: linear-gradient(125deg, var(--cb-fill), var(--cb-fill-end)) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: var(--cb-shadow);
+}
+body[data-dashboard-theme] :is(.client-orbitly-main, [role="dialog"]) :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-indigo-500).text-white:not(.rounded-full,[data-preserve-color]) {
+  background: linear-gradient(125deg, var(--cb-fill), var(--cb-fill-end)) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: var(--cb-shadow);
+}
+body[data-dashboard-theme] :is(.client-orbitly-main, .client-orbitly-header, .client-orbitly-aside, [role="dialog"]) :is(button,a,label.cursor-pointer):is(.bg-white,[class~="bg-white/40"],[class~="bg-white/50"],[class~="bg-white/55"],[class~="bg-white/60"],[class~="bg-white/70"],[class~="bg-white/80"],.bg-admin-surface,.bg-gray-100,.bg-gray-50):not([data-preserve-color],.codiic-flow-button,.text-red-600,.text-red-500,.text-red-700,.text-red-400,.border-red-200) {
+  background: var(--cb-surface) !important;
+  color: var(--dt-ink) !important;
+  border-color: var(--cb-border) !important;
+}
+body[data-dashboard-theme] :is(.client-orbitly-main, .client-orbitly-header, .client-orbitly-aside, [role="dialog"]) :is(button,a):is(.text-emerald-600,.text-emerald-700,.text-blue-600,.text-blue-700,[class~="text-[#005bd3]"],[class~="text-[#0f766e]"],[class~="text-[#00896F]"]):not(.text-white,[data-preserve-color]) { color: var(--cb-ink) !important; }
+body[data-dashboard-theme] :is(.client-orbitly-main, .client-orbitly-aside, [role="dialog"]) :is(button,a):is(.bg-emerald-50,.bg-emerald-100,.bg-blue-50,[class~="bg-[#e0f0ff]"],[class~="bg-[#eef8f0]"]):not([data-preserve-color]) { background: var(--cb-soft) !important; color: var(--cb-ink) !important; border-color: var(--cb-border) !important; }
+
+/* Older hero CSS forces white, green icons and fixed hover colours. */
+html body[data-dashboard-theme] .client-orbitly-main .page-hero :is(button,label.cursor-pointer,a.hero-btn):not([data-preserve-color],.codiic-flow-button,.text-red-600,.text-red-500,.text-red-700,.text-red-400,.border-red-200) {
+  background: var(--cb-surface) !important;
+  color: var(--cb-ink) !important;
+  border-color: var(--cb-border) !important;
+  box-shadow: var(--cb-shadow) !important;
+}
+html body[data-dashboard-theme] .client-orbitly-main .page-hero :is(button,label.cursor-pointer,a.hero-btn):not([data-preserve-color],.codiic-flow-button) svg { color: currentColor !important; }
+
+/* Motion is subtle and never changes layout. Existing sizes, icons and action
+   handlers are untouched. Movement is limited to actual action buttons. */
+body[data-dashboard-theme] :is(.client-orbitly-main,.client-orbitly-header,.client-orbitly-aside,[role="dialog"]) :is(button,a[role="button"],.cd-shared-primary,.cd-shared-secondary,.cd-button,.codiic-button,.hero-btn):not(.codiic-flow-button,.codiic-flow-loading) {
+  transition: background-color 180ms, color 180ms, border-color 180ms, box-shadow 220ms, translate 160ms, scale 120ms, filter 180ms;
+}
+body[data-dashboard-theme] :is(.cd-shared-primary,.cd-shared-secondary,.cd-button,.codiic-button,.hero-btn) { border-radius: 11px; }
+body[data-dashboard-theme] :is(.client-orbitly-main,.client-orbitly-header,.client-orbitly-aside,[role="dialog"]) :is(button,a[role="button"],.cd-shared-primary,.cd-shared-secondary,.cd-button,.codiic-button,.hero-btn):focus-visible { outline: 2px solid var(--cb-ink); outline-offset: 3px; }
+body[data-dashboard-theme] :is(.client-orbitly-main,.client-orbitly-header,.client-orbitly-aside,[role="dialog"]) :is(button,a[role="button"],.cd-shared-primary,.cd-shared-secondary,.cd-button,.codiic-button,.hero-btn):not(:disabled,[aria-disabled="true"]):active { scale: .975; }
+@media (hover: hover) and (pointer: fine) {
+  body[data-dashboard-theme] :is(.cd-shared-primary,.cd-button-primary,.codiic-button[data-variant="primary"],.client-orbitly-main button.text-white,.client-orbitly-main a.text-white):not(:disabled,[aria-disabled="true"],[data-preserve-color],.rounded-full,.codiic-flow-button,.codiic-flow-loading):hover { translate: 0 -1px; filter: brightness(1.06); box-shadow: 0 8px 20px color-mix(in srgb,var(--dt-accent) 29%,transparent); }
+  body[data-dashboard-theme] :is(.cd-shared-secondary,.cd-button-secondary,.codiic-button[data-variant="secondary"],.codiic-button[data-variant="outline"],.codiic-button[data-variant="ghost"]):not(:disabled,[aria-disabled="true"]):hover { background: var(--cb-soft) !important; border-color: color-mix(in srgb,var(--dt-accent) 35%,var(--cb-border)) !important; translate: 0 -1px; }
+}
+body[data-dashboard-theme] :is(button,a[role="button"]):is(:disabled,[aria-disabled="true"]) { translate: none; scale: none; filter: none; cursor: not-allowed; box-shadow: none !important; opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-dashboard-theme] :is(.client-orbitly-main,.client-orbitly-header,.client-orbitly-aside,[role="dialog"]) :is(button,a[role="button"],.cd-button,.cd-shared-primary,.cd-shared-secondary,.hero-btn) { transition: none !important; translate: none !important; scale: none !important; transform: none !important; }
+}

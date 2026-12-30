@@ -37,7 +37,7 @@ function LoginForm() {
   const { login, loginWithGoogle, loadUser } = useAuthStore();
   const brand = useBranding();
   const brandName = brand.name || 'Codiic Panel';
-  const loginLogo = brand.logo || (brandName === 'Codiic Panel' || brandName === 'Codiic' ? '/codiic-logo.png' : '');
+  const loginLogo = brand.logo || (brandName === 'Codiic Panel' || brandName === 'Codiic' ? '/codiic-logo-tm.svg' : '');
   const submittingRef = useRef(false);
 
   const [email, setEmail] = useState('');

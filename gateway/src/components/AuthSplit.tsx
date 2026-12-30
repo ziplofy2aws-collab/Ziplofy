@@ -89,7 +89,7 @@ export default function AuthSplit({
         <div className="flex items-center justify-between gap-4">
           <Link to="/login" className="flex min-w-0 items-center" aria-label="CODIIC home">
             <img
-              src="/codiic-logo.png"
+              src="/codiic-logo-tm.svg"
               alt="CODIIC"
               className="h-auto w-36 sm:w-44 max-w-full object-contain"
               decoding="async"

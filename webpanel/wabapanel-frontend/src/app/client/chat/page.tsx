@@ -2350,7 +2350,7 @@ function ChatPageInner() {
               <button
                 key={v}
                 type="button"
-                data-inbox-filter="lead" onClick={() => setLeadFilter(v)} aria-pressed={leadFilter === v}
+                data-inbox-filter="lead" data-preserve-color={v === 'hot' || v === 'warm' || v === 'cold' ? '' : undefined} onClick={() => setLeadFilter(v)} aria-pressed={leadFilter === v}
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition ${leadFilter === v ? (v === 'hot' ? 'bg-red-600 text-white' : v === 'warm' ? 'bg-orange-500 text-white' : v === 'cold' ? 'bg-blue-600 text-white' : (isInboxChannelView && inboxTheme ? inboxTheme.pillOn : 'bg-admin-text text-white')) : (isInboxChannelView ? 'bg-white text-[#54656f] hover:bg-[#e9edef]' : 'bg-[#f1f1f1] text-admin-text-secondary hover:bg-[#e8e8e8]')}`}
               >
                 {icon ? <Flame className="w-2.5 h-2.5" /> : null}

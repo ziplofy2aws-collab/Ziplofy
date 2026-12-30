@@ -1,0 +1,9 @@
+/* Public Codiic site: polished action feedback with the existing purple/navy
+   brand. Keep each section's layout, contrast, and original CTA variants. */
+:root { --site-action-accent:#570099; --site-action-end:#020241; --site-action-focus:#7c3aed; }
+:is(a,button,input[type="submit"]):is(.btn-get-started,.btn-primary-cta,.btn-start-trial,.btn-about-primary,.btn-get-in-touch,.cauto__cta,.cta-btn) { background:linear-gradient(125deg,var(--site-action-accent),var(--site-action-end)); color:#fff; }
+:is(a,button,input[type="submit"]):is(.btn,[class^="btn-"],[class*=" btn-"],.cauto__cta,.signup-btn,.submit-btn,.cta-btn) { transition:background-color .2s,color .2s,border-color .2s,box-shadow .24s,translate .18s,scale .12s; }
+:is(a,button,input[type="submit"]):is(.btn,[class^="btn-"],[class*=" btn-"],.cauto__cta,.signup-btn,.submit-btn,.cta-btn):focus-visible { outline:2px solid var(--site-action-focus); outline-offset:4px; }
+@media(hover:hover) and (pointer:fine) { :is(a,button,input[type="submit"]):is(.btn-get-started,.btn-primary-cta,.btn-start-trial,.btn-about-primary,.btn-get-in-touch,.cauto__cta,.signup-btn,.submit-btn,.cta-btn):not(:disabled,[aria-disabled="true"]):hover { translate:0 -2px; box-shadow:0 9px 24px color-mix(in srgb,var(--site-action-accent) 23%,transparent); } }
+:is(a,button,input[type="submit"]):is(.btn,[class^="btn-"],[class*=" btn-"],.cauto__cta,.signup-btn,.submit-btn,.cta-btn):not(:disabled,[aria-disabled="true"]):active { scale:.98; }
+@media(prefers-reduced-motion:reduce) { :is(a,button,input[type="submit"]):is(.btn,[class^="btn-"],[class*=" btn-"],.cauto__cta,.signup-btn,.submit-btn,.cta-btn),:is(.btn,[class^="btn-"],[class*=" btn-"])::before { transition:none !important; animation:none !important; translate:none !important; scale:none !important; transform:none !important; } }

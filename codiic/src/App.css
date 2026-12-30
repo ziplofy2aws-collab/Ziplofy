@@ -66,3 +66,43 @@ body {
   padding: 4px;
   transition: background 160ms ease, box-shadow 160ms ease;
 }
+
+/* Codiic shared action motion: responsive to the palette, with an accessible
+   focus and reduced-motion fallback. No layout or event-handler changes. */
+.codiic-flow-button, .codiic-flow-loading {
+  --codiic-action-fill: var(--dt-accent, var(--brand, var(--auth-green, #059669)));
+  --codiic-action-ink: var(--dt-ink, #172b24);
+  --codiic-action-line: var(--dt-line, #c9ded2);
+  --codiic-action-surface: var(--dt-card, rgba(255,255,255,.55));
+}
+.codiic-flow-button:focus-visible { outline: 2px solid var(--codiic-action-fill); outline-offset: 4px; }
+.codiic-flow-button:not(:disabled):hover { box-shadow: 0 8px 24px color-mix(in srgb,var(--codiic-action-fill) 24%,transparent); }
+.codiic-flow-loading { background: var(--codiic-action-fill) !important; color: #fff !important; }
+@media (prefers-reduced-motion: reduce) {
+  .codiic-flow-button, .codiic-flow-button > *, .codiic-flow-loading { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  .codiic-flow-button:active { transform: none !important; }
+}
+/* Merchant admin actions use the application palette, not the storefront's
+   theme. Only the standard admin column and explicitly shared buttons. */
+.codiic-admin-actions, .codiic-ui-button {
+  --ca-accent: var(--color-admin-accent,#059669);
+  --ca-ink: var(--color-admin-text,#172b24);
+  --ca-soft: var(--color-admin-accent-soft,#ecfdf5);
+  --ca-border: var(--color-admin-border,#d1e7db);
+}
+.codiic-ui-button { border-radius: 10px; gap: 6px; }
+.codiic-ui-button[data-color="primary"][data-variant="contained"],
+.codiic-admin-actions :is(button,a).text-white:is(.bg-blue-600,.bg-emerald-600,.bg-admin-text,.bg-black,.bg-gray-900,.bg-slate-900,[class~="bg-[#303030]"],[class~="bg-[#00896F]"]):not(.rounded-full,[data-preserve-color],.codiic-ui-button[data-color="success"]) {
+  background: linear-gradient(125deg,color-mix(in srgb,var(--ca-accent) 90%,black),color-mix(in srgb,var(--ca-accent) 84%,black)) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 5px 14px color-mix(in srgb,var(--ca-accent) 22%,transparent);
+}
+.codiic-ui-button[data-color="primary"]:is([data-variant="outlined"],[data-variant="text"]) { color:var(--ca-accent); border-color:var(--ca-accent); }
+.codiic-ui-button[data-color="primary"]:is([data-variant="outlined"],[data-variant="text"]):hover { background:var(--ca-soft); }
+.codiic-ui-button[data-color="secondary"][data-variant="contained"] { background:var(--color-admin-surface,#fff); color:var(--ca-ink); border:1px solid var(--ca-border); }
+.codiic-admin-actions :is(button,a[role="button"],a.text-white), .codiic-ui-button { transition:background-color .18s,color .18s,border-color .18s,box-shadow .22s,translate .16s,scale .12s; }
+.codiic-admin-actions :is(button,a[role="button"],a.text-white):focus-visible,.codiic-ui-button:focus-visible { outline:2px solid var(--ca-accent); outline-offset:3px; }
+@media (hover:hover) and (pointer:fine) { .codiic-admin-actions :is(button.text-white,a.text-white):not(:disabled,.rounded-full,[aria-disabled="true"],[data-preserve-color]),.codiic-ui-button:not(:disabled) { cursor:pointer; } .codiic-admin-actions :is(button.text-white,a.text-white):not(:disabled,.rounded-full,[aria-disabled="true"],[data-preserve-color]):hover,.codiic-ui-button:not(:disabled):hover { translate:0 -1px; filter:brightness(1.06); } }
+.codiic-admin-actions :is(button,a[role="button"]):not(:disabled,[aria-disabled="true"]):active,.codiic-ui-button:not(:disabled):active { scale:.975; }
+@media (prefers-reduced-motion:reduce) { .codiic-admin-actions :is(button,a[role="button"],a.text-white),.codiic-ui-button { transition:none !important; translate:none !important; scale:none !important; transform:none !important; } }

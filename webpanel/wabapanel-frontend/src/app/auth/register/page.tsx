@@ -8,6 +8,7 @@ import {
   Eye, EyeOff, Info, MailCheck,
 } from 'lucide-react';
 import useBranding from '@/lib/useBranding';
+import { CODIIC_LOGO, isDefaultCodiicBrand } from '@/lib/brand';
 import { useAuthStore } from '@/stores/authStore';
 import toast from 'react-hot-toast';
 import { isAxiosError } from 'axios';
@@ -110,6 +111,7 @@ export default function RegisterPage() {
   }, []);
 
   const brandName = brand.name || 'Codiic Panel';
+  const registerLogo = brand.logo || (isDefaultCodiicBrand(brandName) ? CODIIC_LOGO : '');
   const canSubmit = useMemo(
     () => !!(name.trim() && email.trim() && phone.trim() && password && confirmPassword && password === confirmPassword && password.length >= 6) && !loading,
     [name, email, phone, password, confirmPassword, loading],
@@ -203,8 +205,8 @@ export default function RegisterPage() {
         <div className="absolute -left-16 bottom-20 w-64 h-64 rounded-full bg-[#99f6e4]/20 blur-3xl pointer-events-none" />
 
         <Link href="/" className="relative flex items-center gap-2.5 mb-10">
-          {brand.logo ? (
-            <img src={brand.logo} alt={brandName} className="h-9 w-auto object-contain" />
+          {registerLogo ? (
+            <img src={registerLogo} alt={brandName} className="h-auto max-h-9 w-auto max-w-[176px] object-contain" />
           ) : (
             <>
               <div className="w-9 h-9 rounded-lg bg-[#059669] flex items-center justify-center shadow-sm">
@@ -270,8 +272,8 @@ export default function RegisterPage() {
       <section className="bg-white/90 flex flex-col min-h-screen px-5 sm:px-10 lg:px-12 xl:px-16 py-6 lg:py-8 backdrop-blur-sm">
         <div className="flex items-center justify-between lg:justify-end mb-6">
           <Link href="/" className="lg:hidden flex items-center gap-2">
-            {brand.logo ? (
-              <img src={brand.logo} alt={brandName} className="h-8 w-auto" />
+            {registerLogo ? (
+              <img src={registerLogo} alt={brandName} className="h-auto max-h-8 w-auto max-w-[136px] object-contain" />
             ) : (
               <>
                 <div className="w-8 h-8 rounded-lg bg-[#059669] flex items-center justify-center">

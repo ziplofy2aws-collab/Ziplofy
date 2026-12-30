@@ -60,7 +60,7 @@ export const Button: React.FC<ButtonProps> = ({
   );
 
   return (
-    <button className={classes} disabled={disabled} {...props}>
+    <button className={cn('codiic-ui-button', classes)} data-variant={variant} data-color={color} disabled={disabled} {...props}>
       {startIcon && <span className="mr-2">{startIcon}</span>}
       {children}
       {endIcon && <span className="ml-2">{endIcon}</span>}

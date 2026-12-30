@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import useBranding from '@/lib/useBranding';
+import { CODIIC_LOGO, isDefaultCodiicBrand } from '@/lib/brand';
 import ThemePicker from './ThemePicker';
 import { usePathname } from 'next/navigation';
 import {
@@ -104,7 +105,15 @@ export default function AdminSidebar() {
     <div className="flex flex-col h-full">
       <div className="px-4 py-4 border-b border-gray-200">
         <div className="relative flex items-center justify-center min-h-[3rem]">
-          <div className="flex items-center justify-center min-w-0">{(brand.logo || brand.name === 'Codiic Panel' || brand.name === 'Codiic') ? <img src={brand.logo || '/codiic-logo.png'} alt={brand.name} className="max-w-full w-auto h-auto max-h-12 object-contain mx-auto" /> : <h1 className="text-xl font-bold text-emerald-600 truncate">{brand.name}</h1>}</div>
+          <div className="flex items-center justify-center min-w-0">
+            {brand.logo === CODIIC_LOGO || (!brand.logo && isDefaultCodiicBrand(brand.name)) ? (
+              <span className="codiic-themed-logo w-40 max-w-full mx-auto">
+                <img src={CODIIC_LOGO} alt="Codiic™" />
+              </span>
+            ) : brand.logo ? (
+              <img src={brand.logo} alt={brand.name} className="max-w-full w-auto h-auto max-h-12 object-contain mx-auto" />
+            ) : <h1 className="text-xl font-bold text-emerald-600 truncate">{brand.name}</h1>}
+          </div>
           <div className="absolute right-0 top-1/2 -translate-y-1/2">
             <ThemePicker />
           </div>

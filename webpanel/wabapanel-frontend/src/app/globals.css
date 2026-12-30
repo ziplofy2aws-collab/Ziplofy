@@ -2,6 +2,34 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Original Codiic wordmark and TM silhouette; only the two colour regions
+   follow the UI palette. Third-party/white-label images are never masked. */
+.codiic-themed-logo {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  aspect-ratio: 1670 / 236;
+  --codiic-logo-ink: #080808;
+  --codiic-logo-accent: var(--brand, #10ce10);
+}
+.codiic-themed-logo > img { display: block; width: 100%; height: auto; object-fit: contain; }
+html.dark .codiic-themed-logo { --codiic-logo-ink: #f8fafc; }
+html.dark .codiic-themed-logo > img { content: url('/codiic-logo-tm-dark.svg'); }
+@supports (mask-image: url('/codiic-logo-tm.svg')) {
+  .codiic-themed-logo > img { opacity: 0; }
+  .codiic-themed-logo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to right,
+      var(--codiic-logo-ink) 0 59.28%,
+      var(--codiic-logo-accent) 59.28% 72.46%,
+      var(--codiic-logo-ink) 72.46% 100%);
+    mask: url('/codiic-logo-tm.svg') center / contain no-repeat;
+  }
+}
+
 /* Hide scrollbars while keeping scroll / swipe */
 .scrollbar-hide {
   -ms-overflow-style: none;
@@ -628,3 +656,37 @@ html.dark ::-webkit-scrollbar-track { background-color: #1f2937; }
 .offer-marquee:hover .offer-marquee-track {
   animation-play-state: paused;
 }
+
+/* Codiic shared action motion: responsive to the palette, with an accessible
+   focus and reduced-motion fallback. No layout or event-handler changes. */
+.codiic-flow-button, .codiic-flow-loading {
+  --codiic-action-fill: var(--dt-accent, var(--brand, var(--auth-green, #059669)));
+  --codiic-action-ink: var(--dt-ink, #172b24);
+  --codiic-action-line: var(--dt-line, #c9ded2);
+  --codiic-action-surface: var(--dt-card, rgba(255,255,255,.55));
+}
+.codiic-flow-button:focus-visible { outline: 2px solid var(--codiic-action-fill); outline-offset: 4px; }
+.codiic-flow-button:not(:disabled):hover { box-shadow: 0 8px 24px color-mix(in srgb,var(--codiic-action-fill) 24%,transparent); }
+.codiic-flow-loading { background: var(--codiic-action-fill) !important; color: #fff !important; }
+@media (prefers-reduced-motion: reduce) {
+  .codiic-flow-button, .codiic-flow-button > *, .codiic-flow-loading { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  .codiic-flow-button:active { transform: none !important; }
+}
+/* Shared Button also remains theme aware outside the authenticated shell. */
+.codiic-button {
+  --button-accent: var(--dt-accent, var(--brand, #00896f));
+  --button-ink: var(--dt-ink, #21332b);
+  --button-surface: var(--dt-card, #fff);
+  --button-border: var(--dt-line, #dbe6df);
+  --button-soft: var(--dt-soft, #edf7f2);
+  border-radius: 11px;
+  transition: background-color 180ms, color 180ms, border-color 180ms, box-shadow 220ms, translate 160ms, scale 120ms;
+}
+html.dark .codiic-button { --button-ink: var(--dt-ink,#edf4ff); --button-surface: var(--dt-card,#1f2937); --button-border: var(--dt-line,#374151); --button-soft: var(--dt-soft,#293649); }
+.codiic-button[data-variant="primary"] { background: linear-gradient(125deg,var(--button-accent),color-mix(in srgb,var(--button-accent) 86%,black)); color:#fff; box-shadow:0 5px 14px color-mix(in srgb,var(--button-accent) 22%,transparent); }
+.codiic-button:is([data-variant="secondary"],[data-variant="outline"]) { background:var(--button-surface); color:var(--button-ink); border-color:var(--button-border); }
+.codiic-button[data-variant="ghost"] { background:transparent; color:var(--button-ink); }
+.codiic-button:focus-visible { outline:2px solid var(--button-accent); outline-offset:3px; }
+.codiic-button:not(:disabled):active { scale:.975; }
+@media (hover:hover) and (pointer:fine) { .codiic-button:not(:disabled):hover { translate:0 -1px; } .codiic-button:is([data-variant="secondary"],[data-variant="outline"],[data-variant="ghost"]):not(:disabled):hover { background:var(--button-soft); } }
+@media (prefers-reduced-motion:reduce) { .codiic-button { transition:none !important; translate:none !important; scale:none !important; transform:none !important; } }

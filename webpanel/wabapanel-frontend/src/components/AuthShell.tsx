@@ -26,7 +26,7 @@ export default function AuthShell({ title, subtitle, children, footer }: AuthShe
         <div className="text-center mb-7">
           <Link href="/" className="inline-flex flex-col items-center gap-3 group">
             <img
-              src={brand.logo || '/codiic-logo.png'}
+              src={brand.logo || '/codiic-logo-tm.svg'}
               alt={brand.name || 'Codiic'}
               className="h-12 w-auto object-contain"
             />

@@ -402,3 +402,18 @@
   background: #1f2937;
   color: #f9fafb;
 }
+
+/* Consistent admin action styling, using the selected light/dark tokens. */
+:root { --admin-action-solid:#2665f7; --admin-action-end:#1d4ed8; }
+:root[data-theme="dark"] { --admin-action-solid:#2563eb; --admin-action-end:#1d4ed8; }
+:is(button,a):is(.btn-primary,.mp-btn-primary,.admin-login-submit,.admin-login .submit):not(.btn-success,.btn-danger,.btn-disabled) {
+  background: linear-gradient(125deg,var(--admin-action-solid),var(--admin-action-end)) !important;
+  color:#fff !important; border-color:transparent !important;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--admin-action-solid) 22%,transparent);
+}
+:is(button,a):is(.btn-secondary,.mp-btn-secondary):not(.btn-danger) { background:var(--z-bg) !important; color:var(--z-text) !important; border-color:var(--z-border) !important; }
+:is(button,a):is(.btn,.btn-primary,.btn-secondary,.mp-btn-primary,.mp-btn-secondary,.admin-login-submit,.admin-login .submit) { border-radius:10px; transition:background-color .18s,color .18s,border-color .18s,box-shadow .22s,translate .16s,scale .12s; }
+:is(button,a):is(.btn,.btn-primary,.btn-secondary,.mp-btn-primary,.mp-btn-secondary,.admin-login-submit,.admin-login .submit):focus-visible { outline:2px solid var(--z-primary); outline-offset:3px; }
+@media(hover:hover) and (pointer:fine) { :is(button,a):is(.btn-primary,.mp-btn-primary,.btn-secondary,.mp-btn-secondary,.admin-login-submit,.admin-login .submit):not(:disabled,[aria-disabled="true"],.btn-disabled):hover { translate:0 -1px; filter:brightness(1.06); } :is(button,a):is(.btn-secondary,.mp-btn-secondary):not(:disabled,[aria-disabled="true"]):hover { background:var(--z-primary-surface) !important; } }
+:is(button,a):is(.btn,.btn-primary,.btn-secondary,.mp-btn-primary,.mp-btn-secondary,.admin-login-submit,.admin-login .submit):not(:disabled,[aria-disabled="true"],.btn-disabled):active { scale:.975; }
+@media(prefers-reduced-motion:reduce) { :is(button,a):is(.btn,.btn-primary,.btn-secondary,.mp-btn-primary,.mp-btn-secondary,.admin-login-submit,.admin-login .submit) { transition:none !important; translate:none !important; scale:none !important; transform:none !important; } }

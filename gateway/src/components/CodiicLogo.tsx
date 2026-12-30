@@ -6,7 +6,7 @@ export default function CodiicLogo({ className = '' }: Props) {
     <div className={`codiic-logo ${className}`.trim()}>
       <img
         className="codiic-logo__img"
-        src="/codiic-logo.png"
+        src="/codiic-logo-tm.svg"
         alt="CODIIC"
         decoding="async"
       />

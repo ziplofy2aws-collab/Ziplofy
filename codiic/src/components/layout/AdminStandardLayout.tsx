@@ -33,14 +33,14 @@ const AdminStandardLayout: React.FC = () => {
 
   if (isViewportLockedPath(pathname)) {
     return (
-      <div className={`${adminContentColumnClass} flex h-full min-h-0 flex-1 flex-col overflow-hidden`}>
+      <div className={`${adminContentColumnClass} codiic-admin-actions flex h-full min-h-0 flex-1 flex-col overflow-hidden`}>
         <Outlet />
       </div>
     );
   }
 
   return (
-    <div className={adminContentColumnClass}>
+    <div className={`${adminContentColumnClass} codiic-admin-actions`}>
       <Outlet />
     </div>
   );

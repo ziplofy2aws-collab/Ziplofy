@@ -1,6 +1,6 @@
 export const DEFAULT_BRAND = 'Codiic Panel';
 export const CODIIC = 'Codiic';
-export const CODIIC_LOGO = '/codiic-logo.png';
+export const CODIIC_LOGO = '/codiic-logo-tm.svg';
 export const CODIIC_FAVICON = '/codiic-favicon.png';
 
 export function isDefaultCodiicBrand(name?: string | null): boolean {

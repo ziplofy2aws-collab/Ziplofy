@@ -433,3 +433,19 @@ body::-webkit-scrollbar { display: none; }
 }
 .switch { text-align: center; margin-top: 16px; font-size: 14px; color: var(--muted); }
 .switch a { color: var(--auth-green); font-weight: 600; }
+
+/* Codiic shared action motion: responsive to the palette, with an accessible
+   focus and reduced-motion fallback. No layout or event-handler changes. */
+.codiic-flow-button, .codiic-flow-loading {
+  --codiic-action-fill: var(--dt-accent, var(--brand, var(--auth-green, #059669)));
+  --codiic-action-ink: var(--dt-ink, #172b24);
+  --codiic-action-line: var(--dt-line, #c9ded2);
+  --codiic-action-surface: var(--dt-card, rgba(255,255,255,.55));
+}
+.codiic-flow-button:focus-visible { outline: 2px solid var(--codiic-action-fill); outline-offset: 4px; }
+.codiic-flow-button:not(:disabled):hover { box-shadow: 0 8px 24px color-mix(in srgb,var(--codiic-action-fill) 24%,transparent); }
+.codiic-flow-loading { background: var(--codiic-action-fill) !important; color: #fff !important; }
+@media (prefers-reduced-motion: reduce) {
+  .codiic-flow-button, .codiic-flow-button > *, .codiic-flow-loading { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  .codiic-flow-button:active { transform: none !important; }
+}

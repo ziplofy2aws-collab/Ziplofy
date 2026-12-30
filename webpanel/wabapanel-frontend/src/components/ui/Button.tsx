@@ -27,13 +27,10 @@ const sizes = {
 export default function Button({
   variant = 'primary', size = 'md', loading, icon, children, className = '', disabled, ...props
 }: ButtonProps) {
-  const primaryStyle = variant === 'primary'
-    ? { background: 'linear-gradient(95deg, #059669 0%, #0d9488 55%, #14b8a6 100%)' }
-    : undefined;
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
-      style={primaryStyle}
+      data-variant={variant}
+      className={`codiic-button inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >
