@@ -1,0 +1,789 @@
+@import "tailwindcss";
+
+:root {
+  --font-geist-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* ── CODIIC design system ─────────────────────────────────── */
+  --color-forest: #063B2E;        /* deep forest green — immersive sections */
+  --color-emerald: #075C46;       /* dark emerald — hubs, strong emphasis */
+  --color-brand: #008F68;         /* CODIIC brand green — CTAs, accents */
+  --color-mint: #9AE6C5;          /* mint accent — highlighted words, strokes */
+  --color-mint-soft: #DDF4E9;     /* soft mint — tinted surfaces */
+  --color-mint-bright: #36D6A6;   /* bright mint — primary CTA on dark */
+  --color-cream: #F7F6F0;         /* warm cream — content sections */
+  --color-ink: #101828;           /* primary text */
+  --color-muted: #586579;         /* secondary text */
+  --color-line: #E5E7DF;          /* subtle borders */
+  --color-gold: #C8A45D;          /* gold accent — sparing highlights */
+
+  /* Legacy aliases — kept mapped to the design system */
+  --color-charcoal: #101828;
+  --color-primary-green: #075C46;
+  --color-deep-green: #063B2E;
+  --color-light-mint: #F1F0EA;
+  --color-soft-bg: #F7F6F0;
+  --color-white: #ffffff;
+  --color-text-main: #101828;
+  --color-text-muted: #586579;
+  --color-border: #E5E7DF;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  background-color: #F7F7F2;
+  color: #111827;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #F1F0EA;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #C9CFC0;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #064E3B;
+}
+
+/* Subtle dot / grid pattern with brand green tint */
+.bg-grid-pattern {
+  background-size: 36px 36px;
+  background-image:
+    linear-gradient(to right, rgba(17,24,39, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17,24,39, 0.035) 1px, transparent 1px);
+}
+
+.bg-radial-mint {
+  background: radial-gradient(circle at 50% 10%, rgba(17,24,39, 0.05) 0%, rgba(241,240,234, 0.3) 45%, transparent 75%);
+}
+
+
+/* Coverflow caption fade-up entrance */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Animated SVG integration connector paths */
+@keyframes dashAnimation {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.animate-connector-flow {
+  stroke-dasharray: 4 8;
+  animation: dashAnimation 1.8s linear infinite;
+}
+
+/* Tile pop entrance for integration SVG icons */
+@keyframes tilePop {
+  0% { opacity: 0; transform: scale(0.72); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.animate-tile-pop {
+  animation: tilePop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tile-pop { animation: none; opacity: 1; }
+}
+
+/* Staggered path draw on entrance */
+@keyframes pathDrawIn {
+  from {
+    stroke-dashoffset: 600;
+    opacity: 0.2;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.animate-path-draw {
+  stroke-dasharray: 600;
+  animation: pathDrawIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hub scale & fade entrance */
+@keyframes hubEnter {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.animate-hub-enter {
+  animation: hubEnter 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Card fade & scale reveal */
+@keyframes cardEnter {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.animate-card-enter {
+  animation: cardEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Pulse animation for node indicators */
+@keyframes pulseGreen {
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: scale(1.18);
+    opacity: 0.4;
+  }
+}
+
+.animate-pulse-green {
+  animation: pulseGreen 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Subtle continuous ripple for central hub */
+@keyframes hubRipple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+
+  50% {
+    transform: scale(1.12);
+    opacity: 0.15;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+}
+
+.animate-hub-ripple {
+  animation: hubRipple 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Respect reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-connector-flow,
+  .animate-pulse-green,
+  .animate-hub-ripple,
+  .animate-path-draw,
+  .animate-hub-enter,
+  .animate-card-enter {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* Smooth card lift */
+.hover-lift {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -8px rgba(17,24,39, 0.08), 0 4px 12px -2px rgba(17,24,39, 0.03);
+}
+
+/* Dropship.io-inspired infinite marquee ticker */
+@keyframes marqueeLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marqueeRight {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-marquee-left {
+  display: flex;
+  width: max-content;
+  animation: marqueeLeft 38s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-right {
+  display: flex;
+  width: max-content;
+  animation: marqueeRight 42s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-left-slow {
+  display: flex;
+  width: max-content;
+  animation: marqueeLeft 48s linear infinite;
+  will-change: transform;
+}
+
+.pause-on-hover:hover .animate-marquee-left,
+.pause-on-hover:hover .animate-marquee-right,
+.pause-on-hover:hover .animate-marquee-left-slow {
+  animation-play-state: paused;
+}
+
+/* Subtle badge sparkle fade */
+@keyframes badgeSparkle {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+}
+
+.animate-badge-sparkle {
+  animation: badgeSparkle 2.4s ease-in-out infinite;
+}
+
+/* Dropship.io-inspired tab progress bar */
+@keyframes tabProgress {
+  0% {
+    width: 0%;
+  }
+
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-tab-progress {
+  animation: tabProgress 6s linear forwards;
+  will-change: width;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tools showcase stage transitions */
+@keyframes toolStageIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toolFloat {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes toolCaret {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0;
+  }
+}
+
+.animate-tool-in {
+  animation: toolStageIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tool-float {
+  animation: toolFloat 5s ease-in-out infinite;
+}
+
+.animate-tool-float-delayed {
+  animation: toolFloat 6s ease-in-out 1.2s infinite;
+}
+
+.animate-tool-caret {
+  animation: toolCaret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-tool-in,
+  .animate-tool-float,
+  .animate-tool-float-delayed,
+  .animate-tool-caret {
+    animation: none;
+  }
+}
+
+/* Integration flow: cards travel left → right through the hub */
+@keyframes integrationFlow {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-integration-flow {
+  animation: integrationFlow 45s linear infinite;
+  will-change: transform;
+}
+
+@keyframes hubGlow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-hub-glow {
+  animation: hubGlow 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-integration-flow,
+  .animate-hub-glow {
+    animation: none;
+  }
+}
+
+/* Frosted emerald backdrop + hero glass shapes */
+@keyframes emeraldDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(6%, 4%, 0) scale(1.08);
+  }
+}
+
+@keyframes glassFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(3deg);
+  }
+}
+
+@keyframes glassSheen {
+  0%,
+  55% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(520%);
+  }
+}
+
+.animate-emerald-drift {
+  animation: emeraldDrift 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-emerald-drift-slow {
+  animation: emeraldDrift 30s ease-in-out -8s infinite reverse;
+  will-change: transform;
+}
+
+.animate-glass-float {
+  animation: glassFloat 7s ease-in-out infinite;
+}
+
+.animate-glass-float-slow {
+  animation: glassFloat 9s ease-in-out -3s infinite;
+}
+
+.animate-glass-sheen {
+  animation: glassSheen 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-emerald-drift,
+  .animate-emerald-drift-slow,
+  .animate-glass-float,
+  .animate-glass-float-slow,
+  .animate-glass-sheen {
+    animation: none;
+  }
+}
+
+/* Hero headline shine */
+@keyframes textShine {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* Pencil-sketch underline: draw-in */
+@keyframes sketchDraw {
+  0% {
+    stroke-dashoffset: 260;
+    opacity: 0.4;
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* Pencil-sketch underline: gentle living wobble after draw-in */
+@keyframes sketchLoop {
+  0%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  45% {
+    stroke-dashoffset: -8;
+    opacity: 0.85;
+  }
+
+  55% {
+    stroke-dashoffset: 8;
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  path[style*="sketchDraw"] {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}
+
+.animate-text-shine {
+  animation: textShine 5s linear infinite;
+}
+
+/* Tour modal entrance */
+@keyframes tourIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-tour-in {
+  animation: tourIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tourProgress {
+  from {
+    width: 0%;
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
+.animate-tour-progress {
+  animation: tourProgress 6.5s linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-text-shine,
+  .animate-tour-in {
+    animation: none;
+  }
+}
+
+/* Tool screenshots: wipe-in reveal, scan beam, slow zoom, autoplay progress */
+@keyframes shotReveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+    filter: blur(6px) saturate(0.6);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    filter: blur(0) saturate(1);
+  }
+}
+
+@keyframes shotScan {
+  0% {
+    left: 0;
+    opacity: 1;
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes shotZoom {
+  from {
+    transform: scale(1.06);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes shotProgress {
+  from {
+    width: 0%;
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes orbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitSpinRev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.animate-shot-reveal {
+  animation: shotReveal 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.animate-shot-scan {
+  animation: shotScan 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.animate-shot-zoom {
+  animation: shotZoom 3.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-shot-progress {
+  animation: shotProgress 3.3s linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .animate-shot-reveal,
+  .animate-shot-zoom,
+  .animate-shot-progress {
+    animation: none;
+  }
+
+  .animate-shot-scan {
+    display: none;
+  }
+}
+/* ─── Scroll-reveal utility (shared across sub-pages) ─────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.65s ease-out,
+    transform 0.65s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* "Imagine without CODIIC" annotation layer */
+@media (prefers-reduced-motion: reduce) {
+  .without-note {
+    transition: none !important;
+  }
+}
+
+/* Subtle emerald dot-grid texture for hero areas */
+.dot-grid {
+  background-image: radial-gradient(rgba(6,78,59, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Comparison-table check badge — soft emerald glow pulse */
+@keyframes checkGlow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 0 6px rgba(52, 211, 153, 0.25),
+      0 0 0 0 rgba(52, 211, 153, 0.35);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 0 16px rgba(52, 211, 153, 0.5),
+      0 0 0 5px rgba(52, 211, 153, 0);
+  }
+}
+
+.animate-check-glow {
+  animation: checkGlow 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-check-glow {
+    animation: none;
+  }
+}
+
+/* ─── Pointer-tracked glow border (data-glow) ─────────────────────────────── */
+[data-glow]::before,
+[data-glow]::after {
+  pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: calc(var(--border-size) * -1);
+  border: var(--border-size) solid transparent;
+  border-radius: calc(var(--radius) * 1px);
+  background-attachment: fixed;
+  background-size: calc(100% + (2 * var(--border-size))) calc(100% + (2 * var(--border-size)));
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+  -webkit-mask:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(#fff, #fff);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(#fff, #fff);
+  mask-composite: exclude;
+}
+
+[data-glow]::before {
+  background-image: radial-gradient(
+    calc(var(--spotlight-size) * 0.75) calc(var(--spotlight-size) * 0.75) at
+    calc(var(--x, 0) * 1px)
+    calc(var(--y, 0) * 1px),
+    hsl(var(--hue, 160) calc(var(--saturation, 80) * 1%) calc(var(--lightness, 55) * 1%) / var(--border-spot-opacity, 0.9)),
+    transparent 100%
+  );
+  filter: brightness(1.8);
+}
+
+[data-glow]::after {
+  background-image: radial-gradient(
+    calc(var(--spotlight-size) * 0.5) calc(var(--spotlight-size) * 0.5) at
+    calc(var(--x, 0) * 1px)
+    calc(var(--y, 0) * 1px),
+    hsl(0 0% 100% / var(--border-light-opacity, 0.65)),
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-glow]::before,
+  [data-glow]::after {
+    display: none;
+  }
+}
