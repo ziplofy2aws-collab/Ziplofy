@@ -7,6 +7,7 @@ import PwaProvider from '@/components/PwaProvider';
 import OfflineGuard from '@/components/status/OfflineGuard';
 import PreloadLoadingAnimation from '@/components/status/PreloadLoadingAnimation';
 import './globals.css';
+import './codiic-system.css';
 import { normalizeBrandName, isLegacySeoText, sanitizeSeoField, isDefaultCodiicBrand, CODIIC_FAVICON } from '@/lib/brand';
 import { LOADING_ANIMATION_SRC } from '@/lib/loadingAnimation';
 
@@ -202,7 +203,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <PreloadLoadingAnimation />
         <OfflineGuard />
         {children}
-        <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
+        <Toaster position="top-right" toastOptions={{ duration: 3500, className: "codiic-toast", success: { iconTheme: { primary: "#16a34a", secondary: "#fff" } }, error: { iconTheme: { primary: "#dc2626", secondary: "#fff" } } }} />
       </body>
     </html>
   );

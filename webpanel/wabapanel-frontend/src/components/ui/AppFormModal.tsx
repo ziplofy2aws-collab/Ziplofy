@@ -1,18 +1,20 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogAccessibility } from './useDialogAccessibility';
 import { X } from 'lucide-react';
 import { FlowButton, FlowButtonLoading } from '@/components/ui/flow-button';
 import { hideBusy, showBusy } from '@/stores/busyStore';
 
 /** Previous workspace glass shell — used by all create/edit dialogs. */
 export const appModalGlassPanel =
-  'overflow-hidden rounded-[28px] border border-white/70 bg-white/45 shadow-[0_24px_60px_rgba(15,23,42,0.10)] backdrop-blur-2xl';
+  'codiic-dialog rounded-2xl border';
 
 export const appModalFieldClass =
-  'mt-1.5 w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-3 text-[14px] text-slate-900 outline-none transition placeholder:text-slate-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] focus:border-emerald-400/70 focus:bg-white/90 focus:ring-4 focus:ring-emerald-500/15 disabled:opacity-60';
+  'codiic-dialog-field mt-1.5 w-full rounded-xl border px-3.5 py-3 text-[14px] outline-none disabled:opacity-60';
 
-export const appModalLabelClass = 'block text-[13px] font-semibold text-slate-800';
+export const appModalLabelClass = 'codiic-field-label block text-[13px] font-semibold';
 
 type AppFormModalProps = {
   open: boolean;
@@ -46,6 +48,11 @@ export default function AppFormModal({
   zIndexClass = 'z-[1400]',
 }: AppFormModalProps) {
   const held = useRef(false);
+  const panelRef = useRef<HTMLDivElement | HTMLFormElement | null>(null);
+  const titleId = useId();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useDialogAccessibility(open && mounted, panelRef, onClose, !loading);
 
   const holdBusy = () => {
     if (held.current) return;
@@ -68,10 +75,9 @@ export default function AppFormModal({
     else releaseBusy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, loading, confirmLoadingLabel]);
+  useEffect(() => () => { if (held.current) { held.current = false; hideBusy(); } }, []);
 
-  if (!open) return null;
-
-  const titleId = `app-form-modal-${title.replace(/\s+/g, '-').toLowerCase()}`;
+  if (!open || !mounted) return null;
 
   const body = (
     <>
@@ -106,7 +112,7 @@ export default function AppFormModal({
 
       <div className="mt-4 space-y-4">
         {children}
-        {error ? <p className="text-[12px] text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="codiic-field-error text-[12px]">{error}</p> : null}
       </div>
 
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
@@ -129,7 +135,7 @@ export default function AppFormModal({
               asForm
                 ? undefined
                 : onSubmit
-                  ? () => onSubmit({} as React.FormEvent)
+                  ? (e) => onSubmit(e)
                   : undefined
             }
           />
@@ -138,7 +144,7 @@ export default function AppFormModal({
     </>
   );
 
-  return (
+  return createPortal(
     <div className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}>
       <button
         type="button"
@@ -150,6 +156,8 @@ export default function AppFormModal({
       />
       {asForm ? (
         <form
+          ref={(node) => { panelRef.current = node; }}
+          tabIndex={-1}
           onSubmit={onSubmit}
           role="dialog"
           aria-modal="true"
@@ -160,6 +168,8 @@ export default function AppFormModal({
         </form>
       ) : (
         <div
+          ref={(node) => { panelRef.current = node; }}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -168,6 +178,6 @@ export default function AppFormModal({
           {body}
         </div>
       )}
-    </div>
+    </div>, document.body
   );
 }

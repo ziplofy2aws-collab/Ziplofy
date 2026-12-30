@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import { useFieldAccessibility } from './useFieldAccessibility';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -8,17 +9,21 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export default function Input({ label, error, icon, className = '', ...props }: InputProps) {
+  const { fieldId, errorId, description } = useFieldAccessibility(props.id, error, props['aria-describedby']);
   return (
     <div className="w-full">
-      {label && <label className="mb-1.5 block text-[13px] font-semibold text-slate-800">{label}</label>}
+      {label && <label htmlFor={fieldId} className="codiic-field-label mb-1.5 block text-[13px] font-semibold">{label}</label>}
       <div className="relative">
         {icon && <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#8a9a93]">{icon}</div>}
         <input
-          className={`w-full rounded-2xl border border-white/80 bg-white/75 px-3.5 py-2.5 text-sm text-slate-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition placeholder:text-slate-400 focus:border-emerald-400/70 focus:bg-white/90 focus:ring-4 focus:ring-emerald-500/15 disabled:opacity-60 ${icon ? 'pl-10' : ''} ${error ? 'border-red-400 focus:border-red-400 focus:ring-red-500/20' : ''} ${className}`}
+          className={`codiic-field w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none ${icon ? 'pl-10' : ''} ${className}`}
           {...props}
+          id={fieldId}
+          aria-invalid={error ? true : props['aria-invalid']}
+          aria-describedby={description}
         />
       </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p id={errorId} role="alert" className="codiic-field-error mt-1 text-xs">{error}</p>}
     </div>
   );
 }

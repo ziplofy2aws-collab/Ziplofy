@@ -20,7 +20,7 @@ export const Chip: React.FC<ChipProps> = ({
   className,
   ...props
 }) => {
-  const baseClasses = 'inline-flex items-center font-medium rounded-full transition-colors';
+  const baseClasses = 'codiic-admin-chip inline-flex items-center font-medium rounded-full transition-colors';
   
   const variants = {
     filled: {
@@ -56,10 +56,11 @@ export const Chip: React.FC<ChipProps> = ({
   );
 
   return (
-    <div className={classes} {...props}>
+    <div data-color={color} data-variant={variant} className={classes} {...props}>
       <span>{label}</span>
       {onDelete && (
         <button
+          aria-label={`Remove ${label}`}
           onClick={onDelete}
           className="ml-1 hover:bg-black hover:bg-opacity-10 rounded-full p-0.5 transition-colors"
           type="button"

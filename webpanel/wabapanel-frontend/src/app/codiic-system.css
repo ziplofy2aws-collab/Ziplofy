@@ -1,0 +1,76 @@
+/* Codiic UI primitives. The dashboard palette is inherited from body, so
+   portals (dialogs/toasts) and shared primitives receive identical tokens. */
+:root {
+  --cs-surface: #fff; --cs-soft: #f3f8f5; --cs-border: #dce8e1;
+  --cs-ink: #172b24; --cs-muted: #536960; --cs-accent: #00896f;
+  --cs-accent-ink: #006753; --cs-danger: #b91c1c; --cs-success: #166534;
+  --cs-warning: #92400e; --cs-ring: #00896f; --cs-shadow: 0 4px 18px rgba(15,61,46,.07);
+  --cs-radius: 16px; --cs-field-radius: 11px;
+}
+html.dark { --cs-surface:#1f2937; --cs-soft:#263447; --cs-border:#415065; --cs-ink:#f1f5f9; --cs-muted:#cbd5e1; --cs-accent:#60a5fa; --cs-accent-ink:#bfdbfe; --cs-ring:#93c5fd; --cs-danger:#fca5a5; --cs-success:#86efac; --cs-warning:#fcd34d; --cs-shadow:0 5px 20px #0003; }
+body[data-dashboard-theme] {
+  --cs-surface:var(--dt-card); --cs-soft:var(--dt-soft); --cs-border:var(--dt-line);
+  --cs-ink:var(--dt-ink); --cs-muted:var(--dt-muted); --cs-accent:var(--dt-accent);
+  --cs-accent-ink:var(--dt-accent-ink); --cs-ring:var(--dt-accent-ink); --cs-shadow:var(--dt-shadow);
+}
+body[data-dashboard-theme="night"] { --cs-danger:#fca5a5; --cs-success:#86efac; --cs-warning:#fcd34d; }
+.codiic-surface, .codiic-table, .codiic-dialog {
+  background:var(--cs-surface) !important; border-color:var(--cs-border) !important;
+  color:var(--cs-ink) !important; box-shadow:var(--cs-shadow) !important;
+  backdrop-filter:none; min-width:0;
+}
+.codiic-surface { border-radius:var(--cs-radius); transition:border-color .18s,box-shadow .2s; }
+.codiic-stat-card { transition:translate .18s,box-shadow .2s,border-color .18s; }
+@media(hover:hover) and (pointer:fine) { .codiic-stat-card:hover { translate:0 -2px; border-color:color-mix(in srgb,var(--cs-accent) 35%,var(--cs-border)) !important; } }
+.codiic-muted,.codiic-field-label { color:var(--cs-muted) !important; }
+.codiic-accent { color:var(--cs-accent-ink) !important; }
+.codiic-stat-icon { background:color-mix(in srgb,var(--cs-accent) 12%,var(--cs-surface)) !important; color:var(--cs-accent-ink); }
+.codiic-stat-icon[data-tone="red"] { background:color-mix(in srgb,#ef4444 12%,var(--cs-surface)) !important; color:var(--cs-danger); }
+.codiic-stat-icon:is([data-tone="orange"],[data-tone="yellow"]) { background:color-mix(in srgb,#f59e0b 13%,var(--cs-surface)) !important; color:var(--cs-warning); }
+.codiic-stat-icon[data-tone="blue"] { background:color-mix(in srgb,#3b82f6 12%,var(--cs-surface)) !important; }
+.codiic-stat-icon[data-tone="purple"] { background:color-mix(in srgb,#8b5cf6 12%,var(--cs-surface)) !important; }
+.codiic-field, .cd-shared-field, .codiic-dialog-field {
+  background:var(--cs-surface) !important; border:1px solid var(--cs-border) !important;
+  border-radius:var(--cs-field-radius); color:var(--cs-ink) !important; box-shadow:none;
+  transition:border-color .18s,box-shadow .18s,background-color .18s;
+}
+.codiic-field::placeholder,.cd-shared-field::placeholder,.codiic-dialog-field::placeholder { color:var(--cs-muted) !important; opacity:.8; }
+.codiic-field:focus,.cd-shared-field:focus,.codiic-dialog-field:focus { outline:none; border-color:var(--cs-ring) !important; box-shadow:0 0 0 3px color-mix(in srgb,var(--cs-ring) 20%,transparent) !important; }
+.codiic-field[aria-invalid="true"] { border-color:var(--cs-danger) !important; }
+.codiic-field[aria-invalid="true"]:focus { box-shadow:0 0 0 3px color-mix(in srgb,var(--cs-danger) 18%,transparent) !important; }
+.codiic-field-error { color:var(--cs-danger) !important; }
+.codiic-field:disabled { opacity:.65; cursor:not-allowed; }
+.codiic-field option { color:var(--cs-ink); background:var(--cs-surface); }
+.codiic-badge { --badge-ink:var(--cs-muted); --badge-color:var(--cs-muted); color:var(--badge-ink) !important; background:color-mix(in srgb,var(--badge-color) 10%,var(--cs-surface)) !important; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--badge-color) 22%,transparent) !important; }
+.codiic-badge[data-variant="success"] { --badge-ink:var(--cs-success); --badge-color:#16a34a; }
+.codiic-badge[data-variant="warning"] { --badge-ink:var(--cs-warning); --badge-color:#f59e0b; }
+.codiic-badge[data-variant="danger"] { --badge-ink:var(--cs-danger); --badge-color:#ef4444; }
+.codiic-badge[data-variant="info"] { --badge-ink:var(--cs-accent-ink); --badge-color:var(--cs-accent); }
+.codiic-tablist { background:var(--cs-soft) !important; border:1px solid var(--cs-border); }
+.codiic-tab { color:var(--cs-muted) !important; }
+.codiic-tab[aria-selected="true"] { background:var(--cs-surface) !important; color:var(--cs-accent-ink) !important; box-shadow:0 1px 5px #0001; }
+.codiic-tab:focus-visible,.codiic-table [tabindex="0"]:focus-visible { outline:2px solid var(--cs-ring); outline-offset:-2px; }
+.codiic-table { border-radius:var(--cs-radius); }
+.codiic-table :is(thead tr,.codiic-table-selection) { background:var(--cs-soft) !important; border-color:var(--cs-border) !important; }
+.codiic-table :is(thead th,tbody td,.codiic-table-footer) { color:var(--cs-muted) !important; }
+.codiic-table tbody tr { background:var(--cs-surface) !important; border-color:var(--cs-border) !important; }
+.codiic-table tbody tr:is(:hover,[data-selected="true"]) { background:var(--cs-soft) !important; }
+.codiic-table input[type="checkbox"] { accent-color:var(--cs-accent); }
+.codiic-table-footer { border-color:var(--cs-border) !important; }
+.codiic-empty { display:flex; flex-direction:column; align-items:center; gap:8px; min-height:110px; justify-content:center; color:var(--cs-muted); }
+.codiic-empty-icon { display:grid; place-items:center; width:42px; height:42px; color:var(--cs-accent-ink); background:var(--cs-soft); border:1px solid var(--cs-border); border-radius:12px; }
+.codiic-skeleton { height:12px; border-radius:6px; background:linear-gradient(90deg,var(--cs-soft) 10%,color-mix(in srgb,var(--cs-border) 70%,var(--cs-surface)) 45%,var(--cs-soft) 80%); background-size:220% 100%; animation:codiic-skeleton-wave 1.5s linear infinite; }
+@keyframes codiic-skeleton-wave { from {background-position:200% 0} to {background-position:-40% 0} }
+.codiic-dialog { border-radius:20px !important; max-height:calc(100dvh - 24px); overflow-y:auto; overscroll-behavior:contain; animation:codiic-dialog-enter .19s ease-out both; }
+.codiic-dialog :is(h2,h3) { color:var(--cs-ink) !important; }
+.codiic-dialog :is(.text-slate-600,.text-slate-500,.text-gray-600) { color:var(--cs-muted) !important; }
+.codiic-dialog .border-white\/50 { border-color:var(--cs-border) !important; }
+.codiic-dialog .codiic-field-label { color:var(--cs-ink) !important; }
+@keyframes codiic-dialog-enter { from {opacity:0;translate:0 6px;scale:.99} to {opacity:1;translate:0 0;scale:1} }
+.codiic-toast { background:var(--cs-surface) !important; border:1px solid var(--cs-border); color:var(--cs-ink) !important; box-shadow:var(--cs-shadow) !important; border-radius:13px !important; font-size:13px; max-width:min(420px,calc(100vw - 24px)) !important; }
+/* Chart chrome only: series retain their semantic/data colours. */
+body[data-dashboard-theme] .client-orbitly-main .recharts-cartesian-axis-tick-value { fill:var(--cs-muted); }
+body[data-dashboard-theme] .client-orbitly-main .recharts-cartesian-grid :is(line,path) { stroke:var(--cs-border); }
+body[data-dashboard-theme] .client-orbitly-main .recharts-default-tooltip { background:var(--cs-surface) !important; border-color:var(--cs-border) !important; color:var(--cs-ink) !important; border-radius:12px; box-shadow:var(--cs-shadow); }
+@media(max-width:640px) { .codiic-field,.codiic-dialog-field { font-size:16px !important; } .codiic-dialog { border-radius:16px !important; } }
+@media(prefers-reduced-motion:reduce) { .codiic-surface,.codiic-stat-card,.codiic-field,.codiic-dialog,.codiic-skeleton { animation:none !important; transition:none !important; translate:none !important; scale:none !important; } }

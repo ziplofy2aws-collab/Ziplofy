@@ -30,7 +30,7 @@ export const Paper: React.FC<PaperProps> = ({
   };
 
   const classes = cn(
-    'bg-white',
+    'codiic-admin-surface bg-white',
     variants[variant],
     !square && 'rounded-lg',
     className

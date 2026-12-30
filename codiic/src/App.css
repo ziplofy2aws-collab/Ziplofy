@@ -106,3 +106,16 @@ body {
 @media (hover:hover) and (pointer:fine) { .codiic-admin-actions :is(button.text-white,a.text-white):not(:disabled,.rounded-full,[aria-disabled="true"],[data-preserve-color]),.codiic-ui-button:not(:disabled) { cursor:pointer; } .codiic-admin-actions :is(button.text-white,a.text-white):not(:disabled,.rounded-full,[aria-disabled="true"],[data-preserve-color]):hover,.codiic-ui-button:not(:disabled):hover { translate:0 -1px; filter:brightness(1.06); } }
 .codiic-admin-actions :is(button,a[role="button"]):not(:disabled,[aria-disabled="true"]):active,.codiic-ui-button:not(:disabled):active { scale:.975; }
 @media (prefers-reduced-motion:reduce) { .codiic-admin-actions :is(button,a[role="button"],a.text-white),.codiic-ui-button { transition:none !important; translate:none !important; scale:none !important; transform:none !important; } }
+/* Shared merchant-admin surface and field primitives. Store previews use their own theme CSS. */
+.codiic-admin-surface { background:var(--color-admin-surface,#fff); border-color:var(--color-admin-border,#dce8e1); color:var(--color-admin-text,#172b24); }
+.codiic-admin-field-label { color:var(--color-admin-text-secondary,#475569); }
+.codiic-admin-field { color:var(--color-admin-text,#172b24); border-color:var(--color-admin-border,#dce8e1); background:var(--color-admin-surface,#fff); transition:border-color .18s,box-shadow .18s; }
+.codiic-admin-field[data-variant="outlined"] { border-radius:11px; }
+.codiic-admin-field:focus { border-color:var(--color-admin-accent,#059669); box-shadow:0 0 0 3px color-mix(in srgb,var(--color-admin-accent,#059669) 19%,transparent); }
+.codiic-admin-field[aria-invalid="true"] { border-color:#dc2626; }
+.codiic-admin-field[aria-invalid="true"]:focus { box-shadow:0 0 0 3px #dc262626; }
+.codiic-admin-chip:is([data-color="primary"],[data-color="info"]) { color:var(--color-admin-accent,#047857); border-color:var(--color-admin-border,#dce8e1); }
+.codiic-admin-chip:is([data-color="primary"],[data-color="info"])[data-variant="filled"] { background:var(--color-admin-accent-soft,#ecfdf5); }
+.codiic-admin-chip button:focus-visible { outline:2px solid var(--color-admin-accent,#059669); outline-offset:2px; }
+@media(max-width:640px) { .codiic-admin-field { font-size:16px; } }
+@media(prefers-reduced-motion:reduce) { .codiic-admin-field,.codiic-admin-chip { transition:none !important; } }

@@ -1,5 +1,5 @@
 import { CODIIC_PRODUCTION, isCodiicProductionHost } from './codiic-domains';
-import { viteEnv } from '../shims/vite-env';
+import { viteEnv, viteEnvGet } from '../shims/vite-env';
 
 type FrontendEnv = {
   apiUrl: string;
@@ -36,24 +36,24 @@ const runtime = codiicRuntimeFallbacks();
 
 export const frontendEnv: FrontendEnv = {
   apiUrl: requireEnv(
-    viteEnv.VITE_API_URL,
+    viteEnvGet('VITE_API_URL'),
     'apiUrl',
     'http://127.0.0.1:5000/api',
     runtime?.apiUrl,
   ),
   socketUrl: requireEnv(
-    viteEnv.VITE_SOCKET_URL,
+    viteEnvGet('VITE_SOCKET_URL'),
     'socketUrl',
     'http://127.0.0.1:5000',
     runtime?.socketUrl,
   ),
   authMicroserviceFrontendUrl: requireEnv(
-    viteEnv.VITE_AUTH_MICROSERVICE_FRONTEND_URL,
+    viteEnvGet('VITE_AUTH_MICROSERVICE_FRONTEND_URL'),
     'authMicroserviceFrontendUrl',
     'http://localhost:3000',
     runtime?.authMicroserviceFrontendUrl,
   ),
-  googleClientId: viteEnv.VITE_GOOGLE_CLIENT_ID ?? '',
+  googleClientId: viteEnvGet('VITE_GOOGLE_CLIENT_ID') ?? '',
   appEnv:
   (viteEnv.VITE_APP_ENV as FrontendEnv['appEnv'] | undefined) ||
     runtime?.appEnv ||

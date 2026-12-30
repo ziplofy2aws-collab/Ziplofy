@@ -7,12 +7,11 @@ interface CardProps {
   padding?: boolean;
 }
 
-const glass =
-  'rounded-2xl border border-white/50 bg-white/55 shadow-[0_8px_28px_rgba(15,61,46,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl';
+const glass = 'codiic-surface rounded-2xl border min-w-0';
 
 export default function Card({ children, className = '', padding = true }: CardProps) {
   return (
-    <div className={`${glass} transition-all duration-200 hover:bg-white/65 ${padding ? 'p-6' : ''} ${className}`}>
+    <div className={`${glass} ${padding ? 'p-4 sm:p-6' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -30,14 +29,14 @@ export function StatCard({ title, value, icon, change, color = 'emerald' }: {
     yellow: 'bg-[#eef8f0] text-[#0f766e]',
   };
   return (
-    <div className={`${glass} p-6 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/65 hover:shadow-[0_14px_36px_rgba(15,61,46,0.1)]`}>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-[#6b7a74]">{title}</p>
-          <p className="mt-1 text-2xl font-bold text-[#101828]">{value}</p>
-          {change && <p className="mt-1 text-xs text-[#0f766e]">{change}</p>}
+    <div className={`${glass} codiic-stat-card p-4 sm:p-6`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="codiic-muted text-sm">{title}</p>
+          <p className="mt-1 break-words text-2xl font-bold tabular-nums">{value}</p>
+          {change && <p className="codiic-accent mt-1 text-xs">{change}</p>}
         </div>
-        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-inner ${colors[color] || colors.emerald}`}>
+        <div data-tone={color} className={`codiic-stat-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${colors[color] || colors.emerald}`}>
           {icon}
         </div>
       </div>

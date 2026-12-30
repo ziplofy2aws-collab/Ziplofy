@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trash2, Inbox } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export interface Column<T> {
@@ -20,8 +20,7 @@ interface TableProps<T> {
   onBulkDelete?: (ids: string[]) => void | Promise<void>;
 }
 
-const shell =
-  'overflow-hidden rounded-2xl border border-white/50 bg-white/55 shadow-[0_8px_28px_rgba(15,61,46,0.06),inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-xl';
+const shell = 'codiic-table overflow-hidden rounded-2xl border min-w-0';
 
 export default function Table<T extends { _id?: string }>({
   columns, data, loading, pagination, onRowClick, emptyText = 'No data found', onBulkDelete,
@@ -52,9 +51,13 @@ export default function Table<T extends { _id?: string }>({
 
   if (loading) {
     return (
-      <div className={`${shell} p-10 text-center`}>
-        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#e8efe9] border-t-[#00896F]" />
-        <p className="mt-2 text-[13px] text-[#6b7a74]">Loading…</p>
+      <div className={`${shell} p-4 sm:p-5`} role="status" aria-busy="true" aria-label="Loading table">
+        <div className="sr-only">Loading table</div>
+        {Array.from({ length: 5 }, (_, row) => (
+          <div key={row} aria-hidden="true" className="flex items-center gap-4 py-3">
+            {columns.slice(0, 5).map((col, i) => <div key={col.key} className="codiic-skeleton flex-1" style={{ maxWidth: i % 2 ? '65%' : '100%' }} />)}
+          </div>
+        ))}
       </div>
     );
   }
@@ -64,7 +67,7 @@ export default function Table<T extends { _id?: string }>({
   return (
     <div className={shell}>
       {selectable && selected.length > 0 && (
-        <div className="flex items-center justify-between border-b border-white/50 bg-[#eef8f0]/80 px-4 py-2">
+        <div className="codiic-table-selection flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
           <span className="text-[13px] font-medium text-[#101828]">{selected.length} selected</span>
           <div className="flex items-center gap-2">
             <button type="button" onClick={toggleAll} className="rounded-xl border border-white/70 bg-white/60 px-2.5 py-1 text-[13px] font-medium text-[#303030] hover:bg-white/85">
@@ -78,17 +81,17 @@ export default function Table<T extends { _id?: string }>({
         </div>
       )}
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full" aria-label="Data table">
           <thead>
             <tr className="border-b border-white/50 bg-[#f7fbf8]/90">
               {selectable && (
                 <th className="w-10 px-3 py-2.5">
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll}
+                  <input type="checkbox" aria-label="Select all rows" checked={allSelected} onChange={toggleAll}
                     className="h-4 w-4 cursor-pointer rounded border-[#e8efe9] text-[#00896F] focus:ring-[#00896F]/30" />
                 </th>
               )}
               {columns.map((col) => (
-                <th key={col.key} className="whitespace-nowrap px-3 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-[#8a9a93]">
+                <th key={col.key} scope="col" className="whitespace-nowrap px-3 py-2.5 text-left text-[12px] font-semibold uppercase tracking-wide text-[#8a9a93]">
                   {col.title}
                 </th>
               ))}
@@ -98,7 +101,7 @@ export default function Table<T extends { _id?: string }>({
             {data.length === 0 ? (
               <tr>
                 <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-4 py-10 text-center text-[13px] text-[#8a9a93]">
-                  {emptyText}
+                  <div className="codiic-empty"><span className="codiic-empty-icon" aria-hidden="true"><Inbox className="h-5 w-5" /></span><span>{emptyText}</span></div>
                 </td>
               </tr>
             ) : (
@@ -106,12 +109,15 @@ export default function Table<T extends { _id?: string }>({
                 <tr
                   key={item._id || i}
                   className={`border-b border-[#e8efe9]/70 bg-white/25 transition-colors last:border-0 hover:bg-[#eef8f0]/70 ${onRowClick ? 'cursor-pointer' : ''} ${item._id && selected.includes(item._id) ? 'bg-[#eef8f0]/90' : ''}`}
-                  onClick={() => onRowClick?.(item)}
+                  data-selected={Boolean(item._id && selected.includes(item._id))}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={(event) => { if (!(event.target as HTMLElement).closest('button,a,input,select,textarea,[role=button]')) onRowClick?.(item); }}
+                  onKeyDown={(event) => { if (onRowClick && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onRowClick(item); } }}
                 >
                   {selectable && (
                     <td className="w-10 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                       {item._id && (
-                        <input type="checkbox" checked={selected.includes(item._id)} onChange={() => toggle(item._id as string)}
+                        <input type="checkbox" aria-label={`Select row ${i + 1}`} checked={selected.includes(item._id)} onChange={() => toggle(item._id as string)}
                           className="h-4 w-4 cursor-pointer rounded border-[#e8efe9] text-[#00896F] focus:ring-[#00896F]/30" />
                       )}
                     </td>
@@ -128,14 +134,14 @@ export default function Table<T extends { _id?: string }>({
         </table>
       </div>
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-white/50 px-4 py-2.5">
+        <div className="codiic-table-footer flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5">
           <p className="text-[13px] text-[#6b7a74]">
             Page {pagination.page} of {pagination.totalPages} ({pagination.total} items)
           </p>
           <div className="flex gap-1">
             <button
               type="button"
-              onClick={() => pagination.onPageChange(pagination.page - 1)}
+              aria-label="Previous page" onClick={() => pagination.onPageChange(pagination.page - 1)}
               disabled={pagination.page <= 1}
               className="rounded-xl border border-white/70 bg-white/50 p-1.5 text-[#303030] hover:bg-white/80 disabled:opacity-40"
             >
@@ -143,7 +149,7 @@ export default function Table<T extends { _id?: string }>({
             </button>
             <button
               type="button"
-              onClick={() => pagination.onPageChange(pagination.page + 1)}
+              aria-label="Next page" onClick={() => pagination.onPageChange(pagination.page + 1)}
               disabled={pagination.page >= pagination.totalPages}
               className="rounded-xl border border-white/70 bg-white/50 p-1.5 text-[#303030] hover:bg-white/80 disabled:opacity-40"
             >

@@ -24,7 +24,7 @@ export function avatarPalette(key: string) {
 export function avatarInitials(name: string) {
   const words = name.trim().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   if (!words.length) return '?';
-  const first = Array.from(words[0])[0];
-  const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : '';
+  const first = Array.from(words[0] ?? '')[0] ?? '';
+  const last = words.length > 1 ? (Array.from(words[words.length - 1] ?? '')[0] ?? '') : '';
   return (first + last).toUpperCase();
 }

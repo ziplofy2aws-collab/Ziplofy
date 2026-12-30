@@ -3,7 +3,7 @@ import { cn } from '../../utils/cn';
 
 interface TypographyProps extends React.HTMLAttributes<HTMLElement> {
   variant?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'body1' | 'body2' | 'caption' | 'subtitle1' | 'subtitle2';
-  component?: keyof JSX.IntrinsicElements;
+  component?: keyof React.JSX.IntrinsicElements;
   color?: 'primary' | 'secondary' | 'textPrimary' | 'textSecondary' | 'error' | 'success';
   align?: 'left' | 'center' | 'right' | 'justify';
   fontWeight?: 'light' | 'normal' | 'medium' | 'semibold' | 'bold';
@@ -20,8 +20,8 @@ export const Typography: React.FC<TypographyProps> = ({
   ...props
 }) => {
   const variants = {
-    h1: 'text-4xl font-bold',
-    h2: 'text-3xl font-bold',
+    h1: 'text-2xl sm:text-4xl font-bold',
+    h2: 'text-xl sm:text-3xl font-bold',
     h3: 'text-2xl font-bold',
     h4: 'text-xl font-semibold',
     h5: 'text-lg font-semibold',
@@ -34,10 +34,10 @@ export const Typography: React.FC<TypographyProps> = ({
   };
 
   const colors = {
-    primary: 'text-blue-600',
+    primary: 'text-admin-accent',
     secondary: 'text-gray-600',
-    textPrimary: 'text-gray-900',
-    textSecondary: 'text-gray-600',
+    textPrimary: 'text-admin-text',
+    textSecondary: 'text-admin-text-secondary',
     error: 'text-red-600',
     success: 'text-green-600'
   };

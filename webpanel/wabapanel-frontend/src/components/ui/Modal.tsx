@@ -1,9 +1,10 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { FlowButton } from '@/components/ui/flow-button';
 import { appModalGlassPanel } from '@/components/ui/AppFormModal';
+import { useDialogAccessibility } from './useDialogAccessibility';
 
 interface ModalProps {
   isOpen: boolean;
@@ -27,22 +28,22 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', g
   const [dirty, setDirty] = useState(false);
   const [warn, setWarn] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const warningRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const warningId = useId();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
-    setDirty(false);
+setDirty(false);
     setWarn(false);
-    return () => {
-      document.body.style.overflow = '';
-    };
+
   }, [isOpen]);
 
-  if (!isOpen || !mounted) return null;
+
 
   const requestClose = () => {
     if (guard && dirty) {
@@ -51,6 +52,10 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', g
     }
     onClose();
   };
+
+  useDialogAccessibility(isOpen && mounted, dialogRef, requestClose);
+  useDialogAccessibility(isOpen && mounted && warn, warningRef, () => setWarn(false));
+  if (!isOpen || !mounted) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[1300] flex items-center justify-center p-4">
@@ -61,13 +66,19 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', g
         onClick={requestClose}
       />
       <div
-        className={`relative z-10 flex max-h-[90vh] w-full flex-col ${appModalGlassPanel} ${sizeMap[size]}`}
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal={!warn}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'Dialog'}
+        className={`relative z-10 flex max-h-[90dvh] w-full flex-col ${appModalGlassPanel} ${sizeMap[size]}`}
         onInput={() => setDirty(true)}
         onChangeCapture={() => setDirty(true)}
       >
         {title && (
           <div className="flex items-start justify-between gap-3 border-b border-white/50 px-5 py-4 sm:px-7">
-            <h3 className="text-[18px] font-semibold tracking-tight text-slate-900">{title}</h3>
+            <h3 id={titleId} className="text-[18px] font-semibold tracking-tight text-slate-900">{title}</h3>
             <button
               type="button"
               onClick={requestClose}
@@ -88,11 +99,11 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', g
             className="absolute inset-0 bg-slate-900/25 backdrop-blur-[3px]"
             onClick={() => setWarn(false)}
           />
-          <div className={`relative w-full max-w-md ${appModalGlassPanel} px-5 py-6 sm:px-7`}>
+          <div ref={warningRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby={warningId} className={`relative w-full max-w-md ${appModalGlassPanel} px-5 py-6 sm:px-7`}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800/75">
               Warning
             </p>
-            <h3 className="mt-1 text-[18px] font-semibold tracking-tight text-slate-900">
+            <h3 id={warningId} className="mt-1 text-[18px] font-semibold tracking-tight text-slate-900">
               Unsaved changes
             </h3>
             <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
