@@ -17,6 +17,12 @@ type AiSection = {
   html?: string;
 };
 
+type AiBlueprintPage = {
+  name?: string;
+  handle?: string;
+  sections?: AiSection[];
+};
+
 type AiBlueprint = {
   themeName?: string;
   businessName?: string;
@@ -24,6 +30,8 @@ type AiBlueprint = {
   palette?: string[];
   typography?: { heading?: string; body?: string };
   sections?: AiSection[];
+  /** Multi-page site — each page renders at /pages/:handle ('home' at /). */
+  pages?: AiBlueprintPage[];
 };
 
 const sanitize = (html: string) =>
@@ -116,7 +124,13 @@ function StructuredFallback({ s, accent, text, headingFont, bodyFont }: {
 export function AiGeneratedStorefront() {
   const { themeConfig, storeFrontMeta } = useStorefront();
   const bp = (themeConfig?.aiBlueprint || null) as AiBlueprint | null;
-  const sections = Array.isArray(bp?.sections) ? bp!.sections! : [];
+  const fallbackSections = Array.isArray(bp?.sections) ? bp!.sections! : [];
+  // Multi-page site: pages[0] = Home at '/', others at /pages/:handle.
+  // Legacy single-page blueprints (no pages[]) fall through to `sections`.
+  const pages: AiBlueprintPage[] =
+    Array.isArray(bp?.pages) && bp.pages.length > 0
+      ? bp.pages
+      : [{ name: 'Home', handle: 'home', sections: fallbackSections }];
 
   const pageRef = useRef<HTMLDivElement | null>(null);
   useAiFormCapture(pageRef, storeFrontMeta?.storeId, bp?.themeName);
@@ -128,44 +142,52 @@ export function AiGeneratedStorefront() {
   const headingFont = fontStack(bp?.typography?.heading, 'Georgia, serif');
   const bodyFont = fontStack(bp?.typography?.body, 'Inter, system-ui, sans-serif');
 
-  const page = (
-    <div ref={pageRef} style={{ background: bg, minHeight: '100vh', fontFamily: bodyFont }}>
-      <style>{`@import url('${AI_GOOGLE_FONTS_URL}');`}</style>
-      {sections.length === 0 ? (
-        <div style={{ padding: '80px 24px', textAlign: 'center', fontFamily: bodyFont }}>
-          <h1 style={{ fontFamily: headingFont, fontSize: 30, color: text }}>
-            {bp?.businessName || storeFrontMeta?.storeName || 'Welcome'}
-          </h1>
-          <p style={{ color: text, opacity: 0.7 }}>{bp?.tagline || 'This AI-generated site is being prepared.'}</p>
-        </div>
-      ) : (
-        sections.map((s, i) =>
-          s.html ? (
-            <div
-              key={`${s.id}-${i}`}
-              data-ai-sec={s.id}
-              dangerouslySetInnerHTML={{ __html: sanitize(responsivePatch(s.html)) }}
-            />
-          ) : (
-            <StructuredFallback
-              key={`${s.id}-${i}`}
-              s={s}
-              accent={accent}
-              text={text}
-              headingFont={headingFont}
-              bodyFont={bodyFont}
-            />
+  const renderPage = (pg: AiBlueprintPage) => {
+    const secs = Array.isArray(pg.sections) ? pg.sections : [];
+    return (
+      <div ref={pageRef} style={{ background: bg, minHeight: '100vh', fontFamily: bodyFont }}>
+        <style>{`@import url('${AI_GOOGLE_FONTS_URL}');`}</style>
+        {secs.length === 0 ? (
+          <div style={{ padding: '80px 24px', textAlign: 'center', fontFamily: bodyFont }}>
+            <h1 style={{ fontFamily: headingFont, fontSize: 30, color: text }}>
+              {pg.name || bp?.businessName || storeFrontMeta?.storeName || 'Welcome'}
+            </h1>
+            <p style={{ color: text, opacity: 0.7 }}>This page is being prepared.</p>
+          </div>
+        ) : (
+          secs.map((s, i) =>
+            s.html ? (
+              <div
+                key={`${s.id}-${i}`}
+                data-ai-sec={s.id}
+                dangerouslySetInnerHTML={{ __html: sanitize(responsivePatch(s.html)) }}
+              />
+            ) : (
+              <StructuredFallback
+                key={`${s.id}-${i}`}
+                s={s}
+                accent={accent}
+                text={text}
+                headingFont={headingFont}
+                bodyFont={bodyFont}
+              />
+            )
           )
-        )
-      )}
-    </div>
-  );
+        )}
+      </div>
+    );
+  };
 
-  // Landing-page theme — every path renders the single generated page.
+  const home = pages[0];
+  const subPages = pages.slice(1);
   return (
     <Router>
       <Routes>
-        <Route path="*" element={page} />
+        {subPages.map((pg, i) => (
+          <Route key={`${pg.handle || i}-${i}`} path={`/pages/${pg.handle || i}`} element={renderPage(pg)} />
+        ))}
+        {/* Home + catch-all (sub-paths like /collections still hit theme routes upstream). */}
+        <Route path="*" element={renderPage(home)} />
       </Routes>
     </Router>
   );

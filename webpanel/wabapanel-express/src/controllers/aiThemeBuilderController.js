@@ -341,10 +341,27 @@ Return STRICT JSON only (NO html fields — markup is generated later):
       "settings": {"heading":"...","subheading":"...","text":"...","button_label":"...","image_keyword":"<2-4 word photo subject>"},
       "items": [{"heading":"...","text":"..."}]
     }
+  ],
+  "pages": [
+    {
+      "name": "<page title, e.g. Shop>",
+      "handle": "<lowercase url slug, e.g. shop>",
+      "sections": [ { "id":"...", "label":"...", "settings":{...}, "items":[...] } ]
+    }
   ]
 }
 
 SECTION PLAN RULES:
+- MULTI-PAGE SITES (Wix-style, hard requirement when page-worthy apps are selected): the top-level "sections" are the HOME page (handle 'home', url '/'). The "pages" array holds ADDITIONAL pages only — never repeat Home there. Each selected page-worthy app gets its OWN dedicated page:
+  * 'Online Store' → {"name":"Shop","handle":"shop"} with real product/pricing sections
+  * 'Bookings' → {"name":"Book Now","handle":"book-now"} with service list + booking section
+  * 'Events' → "events"; 'Blog' → "blog"; 'Gallery' → "gallery"; 'Portfolio' → "portfolio"; 'Pricing Table' → "pricing"; 'Meet the Team' → "team"; 'Forms'/'Map & Location' → {"name":"Contact","handle":"contact"}
+  * If the business clearly offers distinct catalogs/services implied by the profile (restaurant → 'Menu'/menu, travel agency → 'Tours'/tours, services firm → 'Services'/services), create a dedicated page for each even without an explicit app pick.
+  * Each extra page = 4-7 sections, ALWAYS starting with the same slim navbar (brand + links to EVERY page) and ending with the multi-column footer — every page must look like part of the same site.
+  * Section ids must be unique across the WHOLE site — prefix with the page handle (e.g. 'shop-hero', 'menu-grid').
+  * Section-level apps (Newsletter, FAQ, Testimonials, Live Chat, WhatsApp Button, Countdown, Video, Social Feed, Offers & Loyalty, Stats, Forms when no Contact page) stay as sections placed on the page where they fit best.
+  * The Home page keeps a compact teaser section per selected app page (featured products → Shop, booking CTA → Book Now) whose button_label directs visitors to that page.
+  * CONTENT UNIQUENESS (hard requirement): only the navbar and footer may repeat across pages — every other section must be UNIQUE to that page's purpose (Shop = product grid/collection highlights/pricing; Book Now = service list + slot-picker + booking CTA; Menu = categories + dish cards; Tours = destination cards + itinerary). NEVER copy the Home hero or Home sections onto another page — each extra page opens with a COMPACT page-header band (page title + subline + one CTA, max ~55vh), NOT a repeat of the site hero, and uses different image subjects than the Home page.
 - DESIGN SPEC FIDELITY (hard requirement): if a DESIGN SPEC is provided in the input, it is the authoritative creative direction — typography.display/body map to your typography field verbatim, the colorSystem vars inform palette (a USER-SELECTED PALETTE still wins when present), copyVoice governs ALL copy you write, and layoutRhythm/sectionPlan guide section structure.
 - TONE FIDELITY (hard requirement): the site's voice, copy style, and visual energy MUST match the user's selected tone exactly — e.g. "bold" = punchy headlines, high contrast, dramatic accents, strong CTAs; "direct professional" = clean, minimal, corporate restraint; "playful" = rounded shapes, bright colors, friendly copy. Never default to a generic neutral tone.
 - EVERY GENERATION MUST BE A DIFFERENT WEBSITE: vary section order, layout structures, decorative motifs, card arrangements, and visual style each run. Do not converge on the same hero/services/footer pattern twice — the user regenerates expecting a visibly different site.
@@ -397,9 +414,11 @@ HTML CONTRACT (critical — violations break the editor):
 - FORM AREAS (contact/newsletter/signup/quote — these capture real leads): every <input>/<select>/<textarea> MUST carry a semantic name= attribute (name, email, phone, message, subject, company...) AND a real placeholder (or aria-label). The submit control is exactly one <button type="button"> inside the SAME container as its fields — never an <a href="#"> used as a submit. Honeypot-free: no hidden trap fields.
 - Photos: src="{{image:2-4 word subject}}" or background-image:url('{{image:subject}}') — never invent image URLs. Match image_keyword.
 - Render the EXACT copy from settings/items — do not paraphrase. settings.heading → the section's h-tag; items[] → every card/step/testimonial/FAQ item.
+- EDIT REQUESTS: when a section carries a "change" field, implement that visual/copy change faithfully while keeping the section's purpose and the site's design family — evolve, don't replace.
 - Visual recipes (follow these patterns):
   * Hero (SHOWPIECE — invest the most detail and layers here): the root div's inline style MUST include min-height:88vh;display:flex;align-items:center — a short banner-shaped hero is a FAILURE. COMPOSITION: prefer a structured split hero (copy + CTAs on one side, framed visual/mockup on the other) or a disciplined left-aligned editorial hero (clear vertical rhythm ~20-24px gaps: eyebrow badge → H1 → subline → CTA row → trust row). NEVER dead-center a label + H1 + single button over a busy photo. If a photo IS the backdrop, it needs a STRONG directional scrim — linear-gradient(black .85 → black .55 → black .35) bottom-up or a left-aligned dark gradient — and text sits in its darkest zone; pick calm, uncluttered imagery that matches the aesthetic. Content: eyebrow pill (colored dot + uppercase text) → display headline in heading font at clamp(44px→72px), ≤8 words, ONE phrase rendered in accent gradient (background-clip:text) or italic accent color → supporting subline → 2 CTAs (solid accent pill + ghost/outline — buttons must have clear fill/border/elevation so they never blend into dark imagery) → trust row (3 overlapping avatar-initial circles + "★★★★★ 4.9" + "loved by 500+ customers"). Compose 2-3 floating glass stat cards (bob animation, staggered delays) over/around the visual + a soft radial accent glow behind the focal point. The hero must visibly outshine every other section on the page.
   * Nav / header bar: slim sticky top bar (min-height 64-72px) — brand wordmark/logo left, 3-4 concise nav links center/right, one compact accent action button far right; hairline bottom border, subtle backdrop blur surface. NEVER merge it into the hero markup — it's its own section.
+  * MULTI-PAGE NAV LINKS (hard requirement): SITE CONTEXT contains sitePages[] = {name, url}. Navbar and footer links MUST use exactly those urls (Home='/', other pages='/pages/<handle>') — one link per page, never '#' placeholders for real pages. Home-page teaser CTAs that reference an app page (Shop, Book Now, Menu…) link to that page's url from sitePages.
   * Grids: section header (eyebrow → title → subtitle, centered, hairline accent divider) then a responsive card grid (auto-fit/minmax or 4→2→1 breakpoints) — EVERY card needs a visual anchor: colored icon chip (inline svg inside a tinted rounded square — vary the tint per card), number badge, avatar initials, or small image. Card surface: soft shadow + 1px tinted border or gradient top border; hover lifts -4px, border turns accent, icon chip inverts to accent bg. NEVER a bare white card with only a bold title and gray text — that reads unfinished.
   * Dark bands: deep palette[4] bg, radial accent glow blobs, glass cards (rgba(255,255,255,.06) bg, 1px rgba(255,255,255,.12) border, backdrop-filter:blur(10px)).
   * FAQ: NEVER a stack of plain gray rows — each item is a designed card: number badge or question icon chip on the left, bold question, answer text below it; accent-tinted left border or gradient border, soft shadow, hover lifts the border to accent. 6+ items may use a 2-column layout. Header = eyebrow pill + display title + subtitle.
@@ -760,11 +779,14 @@ function normalizeBlueprint(raw, profile) {
         .map(([k, v]) => [String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_'), String(v).slice(0, 2000)])
     );
   let imgCursor = 0;
-  const sections = (Array.isArray(bp.sections) ? bp.sections : [])
+  const normSections = (list) =>
+    (Array.isArray(list) ? list : [])
     .filter((s) => s && s.id)
-    .slice(0, 14)
+    .slice(0, 20)
     .map((s) => {
-      const settings = strMap(s.settings);
+      // Keep original keys/types (imported sections carry nested config) and
+      // overlay normalized snake_case scalar keys on top.
+      const settings = { ...(s.settings || {}), ...strMap(s.settings) };
       // Resolve descriptive image keywords to real photo URLs.
       if (settings.image_keyword) {
         settings.image = imageForKeyword(settings.image_keyword, industry, imgCursor++);
@@ -772,9 +794,9 @@ function normalizeBlueprint(raw, profile) {
       }
       const items = (Array.isArray(s.items) ? s.items : [])
         .filter((it) => it && typeof it === 'object')
-        .slice(0, 6)
+        .slice(0, 12)
         .map((it) => {
-          const m = strMap(it);
+          const m = { ...it, ...strMap(it) };
           if (m.image_keyword) {
             m.image = imageForKeyword(m.image_keyword, industry, imgCursor++);
             delete m.image_keyword;
@@ -797,17 +819,40 @@ function normalizeBlueprint(raw, profile) {
         ...(items.length ? { items } : {}),
         ...(html ? { html } : {}),
       };
-    });
+      });
   // The hero is the showpiece — enforce a tall viewport-height root div even if
   // the model rendered it short. Applies to the first hero-labeled section, else
   // the first section with markup.
-  const heroSec =
-    sections.find((s) => s.html && /hero|banner|slideshow|intro|masthead|jumbotron/i.test(`${s.id} ${s.label || ''}`)) ||
-    sections.find((s) => s.html);
-  if (heroSec && !/min-height/i.test(heroSec.html)) {
-    // The first style="" in the markup is the root div's — prepend the height + centering.
-    heroSec.html = heroSec.html.replace(/style="/i, 'style="min-height:88vh;display:flex;align-items:center;');
-  }
+  const heroFix = (list) => {
+    const heroSec =
+      list.find((s) => s.html && /hero|banner|slideshow|intro|masthead|jumbotron/i.test(`${s.id} ${s.label || ''}`)) ||
+      list.find((s) => s.html);
+    if (heroSec && !/min-height/i.test(heroSec.html)) {
+      // The first style="" in the markup is the root div's — prepend the height + centering.
+      heroSec.html = heroSec.html.replace(/style="/i, 'style="min-height:88vh;display:flex;align-items:center;');
+    }
+  };
+  const sections = normSections(bp.sections);
+  heroFix(sections);
+  // Multi-page sites — each additional page gets normalized the same way.
+  const slugify = (v) =>
+    String(v || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+  const seenHandles = new Set(['home']);
+  const pages = (Array.isArray(bp.pages) ? bp.pages : [])
+    .filter((p) => p && typeof p === 'object' && Array.isArray(p.sections))
+    .map((p) => {
+      let handle = slugify(p.handle || p.name) || 'page';
+      const base = handle;
+      for (let n = 2; seenHandles.has(handle); n++) handle = `${base}-${n}`;
+      seenHandles.add(handle);
+      const secs = normSections(p.sections);
+      return { name: String(p.name || handle).slice(0, 60), handle, sections: secs };
+    })
+    .filter((p) => p.sections.length && p.handle !== 'home' && !/^(home|index|main)$/i.test(p.name));
   return {
     themeName: String(bp.themeName || `${profile?.businessName || 'My'} Theme`).slice(0, 120),
     themeDesc: String(bp.themeDesc || '').slice(0, 500),
@@ -820,6 +865,7 @@ function normalizeBlueprint(raw, profile) {
       body: String(bp.typography?.body || 'Inter').slice(0, 80),
     },
     sections,
+    pages,
   };
 }
 
@@ -938,6 +984,78 @@ async function composePrompt(req, res) {
   }
 }
 
+/* Render section markup for a batch of section plans — concurrency 2, one
+   retry per batch. `ctxBase` carries business/palette/site context; each
+   section may carry `_page` (page handle) and `_change` (edit instruction). */
+async function runSectionHtmlBatches(sections, ctxBase, chatJson, codeOpts) {
+  const BATCH = 3;
+  const batches = [];
+  for (let i = 0; i < sections.length; i += BATCH) batches.push(sections.slice(i, i + BATCH));
+  const runBatch = async (batch, bi) => {
+    const batchJson = batch.map((s) => ({
+      id: s.id,
+      label: s.label,
+      page: s._page,
+      settings: s.settings,
+      items: s.items,
+      ...(s._change ? { change: s._change } : {}),
+    }));
+    const ctx = { ...ctxBase, sections: batchJson };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const out = await chatJson(
+          SECTION_HTML_SYSTEM_PROMPT,
+          `SITE CONTEXT:\n${JSON.stringify(ctx)}\n\nGenerate the html field for EVERY section in "sections" above. Return one entry per section id.`,
+          32000,
+          0.8,
+          codeOpts
+        );
+        const htmlById = new Map(
+          (Array.isArray(out?.sections) ? out.sections : [])
+            .filter((s) => s && s.id && typeof s.html === 'string')
+            .map((s) => [String(s.id), s.html])
+        );
+        for (const s of batch) {
+          const h = htmlById.get(String(s.id));
+          if (h) s.html = h;
+        }
+        return;
+      } catch (e) {
+        console.warn(`[ai-theme] section-html batch ${bi + 1} attempt ${attempt + 1} failed:`, (e && e.message) || e);
+        if (attempt === 0) await new Promise((r2) => setTimeout(r2, 2500));
+      }
+    }
+  };
+  for (let i = 0; i < batches.length; i += 2) {
+    await Promise.all(batches.slice(i, i + 2).map((batch, k) => runBatch(batch, i + k)));
+  }
+}
+
+const REFINE_SYSTEM_PROMPT = `You are a senior web designer EDITING an existing site's plan inside a Wix-style editor. You receive the site context, the USER'S EDIT REQUEST, and the current pages/sections plan (id, label, settings copy, items, hasHtml flag, page handle). Output STRICT JSON only.
+
+OUTPUT:
+{
+ "note": "<one-line summary of what you changed>",
+ "palette": ["<bg hex>","<text hex>","<accent hex>","<soft hex>","<deep hex>"],  // only when the request changes colors
+ "typography": {"heading":"<real Google Font>","body":"<real Google Font>"},   // only when requested
+ "ops": [
+   {"action":"update","id":"<existing section id>","page":"<handle>","settings":{...COMPLETE new copy...},"items":[...],"change":"<visual instruction for the markup renderer>"},
+   {"action":"add","id":"<new unique slug, page-prefixed>","page":"<handle>","afterId":"<section id it follows, or null>","label":"...","settings":{...},"items":[...],"change":"<what this new section should look like>"},
+   {"action":"remove","id":"<existing section id>","page":"<handle>"}
+ ]
+}
+
+RULES:
+- Apply the user's request precisely — a small ask gets a small change; do NOT redesign the whole site.
+- update: settings/items REPLACE the section's copy wholesale — write complete final copy, not a diff. For visual/style asks, the "change" field tells the markup renderer exactly what to evolve (colors, layout, mood).
+- hasHtml=true sections carry bespoke markup — an update re-renders it completely from settings+change, so keep its purpose but evolve the design as requested.
+- add: pick the right page handle; afterId = the section it follows (null appends to the page end).
+- remove only what the user asked to remove — never gut the page.
+- Section ids in update/remove MUST match an existing id exactly; new ids for add must be unique across the whole site.
+- Keep brand name and business facts verbatim unless the request changes them.
+- Whole-site color/font requests: set palette/typography AND emit update ops (with "change" text) for the hero, CTA bands and footer so every visible surface re-renders in the new look.
+- NEVER include <script>, <form> action, or external URLs you weren't given.`;
+
 // POST /api/ai-theme/generate  { messages, profile, sectionCatalog, apps } → { blueprint, ai }
 async function generate(req, res) {
   try {
@@ -1034,7 +1152,7 @@ async function generate(req, res) {
     let shell = null;
     for (let attempt = 0; attempt < 3 && !shell; attempt++) {
       try {
-        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 16000, 0.8, codeOpts);
+        shell = await chatJson(SHELL_SYSTEM_PROMPT, shellMsg, 32000, 0.8, codeOpts);
       } catch (e) {
         console.warn(`[ai-theme] shell generate attempt ${attempt + 1} failed:`, (e && e.message) || e);
         if (attempt === 2) {
@@ -1058,14 +1176,45 @@ async function generate(req, res) {
        Concurrency capped at 2 to avoid quota spikes; each failed batch is
        retried once after a short backoff — a single 503/rate-limit must not
        silently leave sections without markup. */
-    const sections = Array.isArray(shell.sections) ? shell.sections.filter((s) => s && s.id) : [];
-    const BATCH = 3;
-    const batches = [];
-    for (let i = 0; i < sections.length; i += BATCH) batches.push(sections.slice(i, i + BATCH));
+    /* Multi-page sites: shell.sections = Home; shell.pages = additional pages.
+       Normalize into pageList, slugify/dedupe handles, tag every section with
+       its page so batches know the context. */
+    const slugify = (v) =>
+      String(v || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+    const extraPages = (Array.isArray(shell.pages) ? shell.pages : [])
+      .filter((p) => p && typeof p === 'object' && Array.isArray(p.sections) && p.sections.length)
+      .map((p) => ({ name: String(p.name || p.handle || 'Page').slice(0, 60), handle: String(p.handle || p.name || 'page'), sections: p.sections }))
+      .filter((p) => !/^(home|index|main)$/i.test(p.name) && slugify(p.handle) !== 'home')
+      .slice(0, 5);
+    const pageList = [
+      { name: 'Home', handle: 'home', sections: Array.isArray(shell.sections) ? shell.sections : [] },
+      ...extraPages,
+    ];
+    const seenHandles = new Set(['home']);
+    for (const p of pageList.slice(1)) {
+      let h = slugify(p.handle) || 'page';
+      const base = h;
+      for (let n = 2; seenHandles.has(h); n++) h = `${base}-${n}`;
+      seenHandles.add(h);
+      p.handle = h;
+    }
+    const sitePages = pageList.map((p) => ({
+      name: p.name,
+      handle: p.handle,
+      url: p.handle === 'home' ? '/' : `/pages/${p.handle}`,
+    }));
+    for (const p of pageList) {
+      for (const s of p.sections) if (s && typeof s === 'object') s._page = p.handle;
+    }
 
-    const runBatch = async (batch, bi) => {
-      const batchJson = batch.map((s) => ({ id: s.id, label: s.label, settings: s.settings, items: s.items }));
-      const ctx = {
+    const sections = pageList.flatMap((p) => p.sections).filter((s) => s && s.id);
+    await runSectionHtmlBatches(
+      sections,
+      {
         businessName: shell.businessName || profile?.businessName,
         tagline: shell.tagline,
         industry: shell.industry,
@@ -1074,41 +1223,18 @@ async function generate(req, res) {
         // Full context so section markup stays faithful to the user's request.
         siteProfile: profile,
         apps,
+        sitePages,
         userRequest: editedPrompt,
         designVariation: variation,
         designSpec,
-        sections: batchJson,
-      };
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const out = await chatJson(
-            SECTION_HTML_SYSTEM_PROMPT,
-            `SITE CONTEXT:\n${JSON.stringify(ctx)}\n\nGenerate the html field for EVERY section in "sections" above. Return one entry per section id.`,
-            32000,
-            0.8,
-            codeOpts
-          );
-          const htmlById = new Map(
-            (Array.isArray(out?.sections) ? out.sections : [])
-              .filter((s) => s && s.id && typeof s.html === 'string')
-              .map((s) => [String(s.id), s.html])
-          );
-          for (const s of batch) {
-            const h = htmlById.get(String(s.id));
-            if (h) s.html = h;
-          }
-          return;
-        } catch (e) {
-          console.warn(`[ai-theme] section-html batch ${bi + 1} attempt ${attempt + 1} failed:`, (e && e.message) || e);
-          if (attempt === 0) await new Promise((r2) => setTimeout(r2, 2500));
-        }
-      }
-    };
+      },
+      chatJson,
+      codeOpts
+    );
 
-    for (let i = 0; i < batches.length; i += 2) {
-      await Promise.all(batches.slice(i, i + 2).map((batch, k) => runBatch(batch, i + k)));
-    }
-
+    /* Hand normalizeBlueprint the real page structure — _page tags are dropped
+       there since section objects are rebuilt field by field. */
+    shell.pages = pageList.slice(1).map((p) => ({ name: p.name, handle: p.handle, sections: p.sections }));
     const sectionsMissingHtml = sections.filter((s) => !s.html).length;
     res.json({
       success: true,
@@ -1116,6 +1242,257 @@ async function generate(req, res) {
         blueprint: normalizeBlueprint(shell, profile, sectionCatalog),
         ai: true,
         sectionsMissingHtml,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+// POST /api/ai-theme/refine { blueprint, request, profile } → { blueprint, ai, changed, note }
+// Edits an EXISTING blueprint in place — the model returns section ops
+// (update/add/remove + palette/typography) applied onto the current plan,
+// then only the touched sections get their markup re-rendered.
+async function refine(req, res) {
+  try {
+    const blueprint =
+      req.body?.blueprint && typeof req.body.blueprint === 'object' ? req.body.blueprint : null;
+    const request = String(req.body?.request || '').slice(0, 2000).trim();
+    const rawProfile = req.body?.profile && typeof req.body.profile === 'object' ? req.body.profile : {};
+    const profile = cleanProfile(rawProfile);
+    if (!blueprint) return res.status(400).json({ success: false, message: 'blueprint required' });
+    if (!request) return res.status(400).json({ success: false, message: 'request required' });
+
+    let creds = null;
+    try {
+      const ai = await AISettings.findOne({ workspace: req.workspace._id }).lean();
+      creds = await resolveAiCreds(req.workspace, ai);
+    } catch (_) {
+      creds = null;
+    }
+    if (!creds || !creds.apiKey) {
+      return res.json({ success: true, data: { blueprint, ai: false, changed: [] } });
+    }
+
+    const baseOpts = {
+      model: creds.azureDeployment || creds.model,
+      azureEndpoint: creds.azureEndpoint,
+      azureDeployment: creds.azureDeployment,
+      azureApiVersion: creds.azureApiVersion,
+      extra: { response_format: { type: 'json_object' } },
+      timeoutMs: 300000,
+    };
+    const codegenModel = String(process.env.AI_THEME_CODEGEN_MODEL || '').trim();
+    const codeOpts = codegenModel ? { model: codegenModel } : {};
+    const chatJson = async (systemPrompt, userContent, maxTokens, temperature, opts) => {
+      const r = await aiService.chat(creds.provider, creds.apiKey, [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent },
+      ], { ...baseOpts, ...(opts || {}), temperature, maxTokens });
+      return parseJsonLoose(r.content);
+    };
+
+    // Compact plan for the model — no html payloads in the prompt.
+    const slimSections = (list) =>
+      (Array.isArray(list) ? list : [])
+        .filter((s) => s && s.id)
+        .map((s) => ({
+          id: s.id,
+          label: s.label,
+          settings: s.settings,
+          items: s.items,
+          hasHtml: typeof s.html === 'string' && s.html.length > 0,
+        }));
+    // Client sends `sections` = the ACTIVE page's edit buffer, and `pages`
+    // either Home-first (editor blueprints) or extras-only — resolve Home
+    // from pages[0] when present so the plan never shows a buffer as "home".
+    const pagesArr = (Array.isArray(blueprint.pages) ? blueprint.pages : []).filter(
+      (p) => p && p.handle
+    );
+    const homeFirst = pagesArr.length && pagesArr[0].handle === 'home';
+    const planPages = [
+      {
+        handle: 'home',
+        name: 'Home',
+        sections: slimSections(homeFirst ? pagesArr[0].sections : blueprint.sections),
+      },
+      ...(homeFirst ? pagesArr.slice(1) : pagesArr).map((p) => ({
+        handle: p.handle,
+        name: p.name,
+        sections: slimSections(p.sections),
+      })),
+    ];
+    const ctx = {
+      businessName: blueprint.businessName || profile?.businessName,
+      tagline: blueprint.tagline,
+      industry: blueprint.industry,
+      palette: blueprint.palette,
+      typography: blueprint.typography,
+      siteProfile: profile,
+      userRequest: request,
+      pages: planPages,
+    };
+
+    let plan = null;
+    for (let attempt = 0; attempt < 2 && !plan; attempt++) {
+      try {
+        plan = await chatJson(
+          REFINE_SYSTEM_PROMPT,
+          `SITE CONTEXT + CURRENT PLAN:\n${JSON.stringify(ctx)}\n\nReturn the ops JSON for this request only.`,
+          8000,
+          0.6,
+          codeOpts
+        );
+      } catch (e) {
+        console.warn(`[ai-theme] refine plan attempt ${attempt + 1} failed:`, (e && e.message) || e);
+        if (attempt === 1) {
+          return res.json({ success: true, data: { blueprint, ai: false, changed: [] } });
+        }
+        await new Promise((r2) => setTimeout(r2, 1500));
+      }
+    }
+    if (!plan || typeof plan !== 'object') {
+      return res.json({ success: true, data: { blueprint, ai: false, changed: [] } });
+    }
+
+    /* Apply the ops onto a deep copy — untouched sections keep their html. */
+    const next = JSON.parse(JSON.stringify(blueprint));
+    if (!Array.isArray(next.pages)) next.pages = [];
+    // Client sends `sections` = whichever page's edit buffer was active;
+    // pages[0] is canonical Home — re-seat sections to it so 'home' ops hit
+    // the right list and the response pins Home as the top-level sections.
+    if (next.pages[0]?.handle === 'home' && Array.isArray(next.pages[0].sections)) {
+      next.sections = next.pages[0].sections;
+    }
+    const pageSections = (handle) =>
+      !handle || handle === 'home'
+        ? next.sections
+        : next.pages.find((p) => p && p.handle === handle)?.sections;
+    const everyPage = () => [
+      { handle: 'home', sections: next.sections },
+      ...next.pages
+        .filter((p) => p && p.handle && p.handle !== 'home')
+        .map((p) => ({ handle: p.handle, sections: p.sections })),
+    ];
+    const findSection = (id, handle) => {
+      if (handle) {
+        const list = pageSections(handle);
+        const i = (list || []).findIndex((s) => s && s.id === id);
+        return i >= 0 ? { list, i } : null;
+      }
+      for (const pg of everyPage()) {
+        const i = (pg.sections || []).findIndex((s) => s && s.id === id);
+        if (i >= 0) return { list: pg.sections, i };
+      }
+      return null;
+    };
+
+    const changed = new Set();
+    const ops = Array.isArray(plan.ops) ? plan.ops : [];
+    for (const op of ops) {
+      if (!op || typeof op !== 'object') continue;
+      const action = String(op.action || '').toLowerCase();
+      const id = String(op.id || '').trim();
+      if (!id) continue;
+      if (action === 'remove') {
+        const hit = findSection(id, op.page);
+        if (hit) {
+          hit.list.splice(hit.i, 1);
+          changed.add(id);
+        }
+      } else if (action === 'update') {
+        const hit = findSection(id, op.page);
+        if (!hit) continue;
+        const sec = hit.list[hit.i];
+        const hadHtml = typeof sec.html === 'string' && sec.html.length > 0;
+        if (op.settings && typeof op.settings === 'object') sec.settings = op.settings;
+        if (Array.isArray(op.items)) sec.items = op.items;
+        if (op.label) sec.label = String(op.label).slice(0, 60);
+        if (hadHtml || op.change) {
+          sec._regen = true;
+          sec._change = String(op.change || request).slice(0, 500);
+        }
+        changed.add(id);
+      } else if (action === 'add') {
+        const handle =
+          String(op.page || 'home')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'home';
+        let list = pageSections(handle);
+        if (!list && handle !== 'home' && next.pages.length < 6) {
+          // User asked for content on a page that doesn't exist yet — create it.
+          const page = { name: handle.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), handle, sections: [] };
+          next.pages.push(page);
+          list = page.sections;
+        }
+        if (!list) continue;
+        const slug =
+          id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'section';
+        let newId = slug;
+        for (let n = 2; everyPage().some((pg) => (pg.sections || []).some((s) => s.id === newId)); n++) {
+          newId = `${slug}-${n}`;
+        }
+        const sec = {
+          id: newId,
+          label: String(op.label || id).slice(0, 60),
+          settings: op.settings && typeof op.settings === 'object' ? op.settings : {},
+          ...(Array.isArray(op.items) ? { items: op.items } : {}),
+          _regen: true,
+          _change: String(op.change || op.label || request).slice(0, 500),
+          _page: handle,
+        };
+        const afterId = String(op.afterId || '');
+        const at = afterId ? list.findIndex((s) => s && s.id === afterId) : -1;
+        if (at >= 0) list.splice(at + 1, 0, sec);
+        else list.push(sec);
+        changed.add(newId);
+      }
+    }
+    if (Array.isArray(plan.palette) && plan.palette.length >= 5) next.palette = plan.palette;
+    if (plan.typography && typeof plan.typography === 'object') {
+      next.typography = {
+        heading: String(plan.typography.heading || next.typography?.heading || 'Inter'),
+        body: String(plan.typography.body || next.typography?.body || 'Inter'),
+      };
+    }
+
+    /* Re-render markup only for sections the model touched (updates that had
+       html, plus every added section). Settings-only edits render live. */
+    const toRender = everyPage()
+      .flatMap((pg) => (pg.sections || []).map((s) => ({ s, page: pg.handle })))
+      .filter(({ s }) => s && s._regen);
+    for (const { s, page } of toRender) s._page = page;
+    if (toRender.length) {
+      const sitePages = everyPage().map((pg) => ({
+        name: pg.handle === 'home' ? 'Home' : pg.handle,
+        handle: pg.handle,
+        url: pg.handle === 'home' ? '/' : `/pages/${pg.handle}`,
+      }));
+      await runSectionHtmlBatches(
+        toRender.map(({ s }) => s),
+        {
+          businessName: next.businessName || profile?.businessName,
+          tagline: next.tagline,
+          industry: next.industry,
+          palette: next.palette,
+          typography: next.typography,
+          siteProfile: profile,
+          sitePages,
+          userRequest: request,
+        },
+        chatJson,
+        codeOpts
+      );
+    }
+
+    res.json({
+      success: true,
+      data: {
+        blueprint: normalizeBlueprint(next, profile),
+        ai: true,
+        changed: [...changed],
+        note: String(plan.note || '').slice(0, 200),
       },
     });
   } catch (error) {
@@ -1184,4 +1561,4 @@ async function saveDraft(req, res) {
   }
 }
 
-module.exports = { chat, generate, composePrompt, saveDraft };
+module.exports = { chat, generate, composePrompt, saveDraft, refine };

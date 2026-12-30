@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { crmApi } from '@/lib/api';
+import { getCached, cachedRequest } from '@/lib/clientDashboardCache';
 import {
   Users, CheckCircle2, XCircle, Trophy, IndianRupee, Package,
   MessageCircle, RefreshCw, Milestone, Tags, UserRound, Layers, LayoutDashboard,
@@ -55,11 +56,18 @@ export default function LeadDashboardPage() {
 
   const load = useCallback(() => {
     const current = ++request.current;
-    setLoading(true);
-    crmApi.dashboard({ from: from || undefined, to: to || undefined })
-      .then(r => {if(current===request.current)setData(r.data.data);})
-      .catch(() => {if(current===request.current)setData(null);})
-      .finally(() => {if(current===request.current)setLoading(false);});
+    // SWR: render the cached dashboard instantly, then silently refresh.
+    const key = `crm:dashboard:${from || ''}:${to || ''}`;
+    const cached = getCached<{ data: { data: DashboardData } }>(key);
+    if (cached) { setData(cached.data.data); setLoading(false); }
+    else setLoading(true);
+    cachedRequest(key, () => crmApi.dashboard({ from: from || undefined, to: to || undefined }))
+      .then(r => {
+        if (current !== request.current) return;
+        if (r) setData(r.data.data);
+        else if (!cached) setData(null);
+        setLoading(false);
+      });
   }, [from, to]);
 
   useEffect(() => { load(); }, [load]);
@@ -95,7 +103,7 @@ export default function LeadDashboardPage() {
     <main className="ci-scope ci-lead-dashboard">
       <header className="ci-heading"><div><h1>Lead dashboard</h1><p>Monitor lead activity, sales opportunities and team performance.</p></div><div className="ci-actions"><button type="button" className="ci-button" onClick={()=>drill({})}>View report</button><button type="button" onClick={load} disabled={loading} className="ci-button"><RefreshCw size={16} className={loading?'animate-spin':''}/> Refresh</button></div></header>
       <div className="ci-toolbar"><div className="ci-filter" aria-label="Date range">{PRESETS.map(p=><button key={p.k} type="button" onClick={()=>applyPreset(p.k)} aria-pressed={preset===p.k}>{p.label}</button>)}</div><div className="ci-date-range"><input type="date" aria-label="Start date" value={from} onChange={e=>{setFrom(e.target.value);setPreset('custom');}}/><span>to</span><input type="date" aria-label="End date" value={to} onChange={e=>{setTo(e.target.value);setPreset('custom');}}/></div></div>
-      {loading ? <div className="ci-panel ci-empty" role="status">Loading lead insights…</div> : !data ? <div className="ci-panel ci-empty" role="status"><div>Lead insights could not load. <button type="button" onClick={load} className="ci-button">Retry</button></div></div> : <>
+      {loading && !data ? <div className="ci-panel ci-empty" role="status">Loading lead insights…</div> : !data ? <div className="ci-panel ci-empty" role="status"><div>Lead insights could not load. <button type="button" onClick={load} className="ci-button">Retry</button></div></div> : <>
         <InsightStats items={cards}/>
         <div className="ci-analytics-grid ci-lead-grid">
           <section className="ci-panel ci-lead-flow"><div className="ci-panel-head"><div><h2>Lead distribution</h2><p>Stage assignments · select a stage to view leads</p></div><Milestone size={18}/></div><StageFlow rows={mapRows(data.stageBreakdown || [])} label="Stage entries" onSelect={id=>drill({stage:id})}/></section>

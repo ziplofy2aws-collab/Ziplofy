@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal';
 import Table from '@/components/ui/Table';
 import { contactApi, tagApi, dataFieldApi, badgeApi } from '@/lib/api';
 import api from '@/lib/api';
+import { getCached, cachedRequest } from '@/lib/clientDashboardCache';
 import { useAuthStore } from '@/stores/authStore';
 import type { Contact, Tag } from '@/types';
 import toast from 'react-hot-toast';
@@ -81,13 +82,19 @@ export default function ContactsPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const fetchContacts = async () => {
-    setLoading(true);
-    try {
-      const res = await contactApi.list({ page, search, limit: pageSize, channel: channelFilter || undefined, tag: tagFilter || undefined, status: statusFilter || undefined });
+    // SWR: render the cached page instantly, then silently refresh.
+    const key = `contacts:list:${page}:${pageSize}:${search}:${channelFilter}:${tagFilter}:${statusFilter}`;
+    type Res = { data: { data?: Contact[]; pagination?: { totalPages?: number; pages?: number; total?: number } } };
+    const apply = (res: Res) => {
       setContacts(res.data.data || []);
       setTotalPages(res.data.pagination?.totalPages || res.data.pagination?.pages || 1);
       setTotal(res.data.pagination?.total || 0);
-    } catch { /* empty */ }
+    };
+    const cached = getCached<Res>(key);
+    if (cached) apply(cached);
+    setLoading(!cached);
+    const res = await cachedRequest(key, () => contactApi.list({ page, search, limit: pageSize, channel: channelFilter || undefined, tag: tagFilter || undefined, status: statusFilter || undefined }));
+    if (res) apply(res);
     setLoading(false);
   };
 

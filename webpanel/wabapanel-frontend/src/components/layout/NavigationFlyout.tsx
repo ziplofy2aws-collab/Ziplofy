@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { X } from '@/components/layout/DashboardIconPacks';
+import { warmNav } from '@/lib/clientDashboardCache';
 
 export type FlyoutItem = { label: string; href: string; icon: React.ReactNode; unread: number; active: boolean };
 type Position = 'left'|'right'|'bottom';
@@ -67,7 +68,7 @@ export default function NavigationFlyout({anchor,position,title,items,onClose,on
   return <nav ref={panel} className="crm-menu-flyout" id="workspace-menu-flyout" aria-label={title+' submenu'} data-position={position}
     style={geometry?{...geometry,visibility:'visible'}:{visibility:'hidden',width:292,maxHeight:480}}>
     <header className="crm-flyout-heading"><h2>{title}</h2><button type="button" aria-label={'Close '+title+' submenu'} onClick={()=>onClose(true)}><X className="h-4 w-4"/></button></header>
-    <ul>{items.map(item=><li key={item.href}><Link href={item.href} title={item.label} onClick={()=>onNavigate(item.href)} aria-current={item.active?'page':undefined}>
+    <ul>{items.map(item=><li key={item.href}><Link href={item.href} title={item.label} onClick={()=>onNavigate(item.href)} onMouseEnter={()=>warmNav(item.href)} onFocus={()=>warmNav(item.href)} aria-current={item.active?'page':undefined}>
       <span className="crm-flyout-icon" aria-hidden="true">{item.icon}</span><span className="crm-flyout-label">{item.label}</span>
       {item.unread>0&&<span className="crm-flyout-unread" aria-label={item.unread+' unread'}>{item.unread>99?'99+':item.unread}</span>}
     </Link></li>)}</ul>

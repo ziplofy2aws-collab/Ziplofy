@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { integrationApi } from '@/lib/api';
+import { getCached, cachedRequest } from '@/lib/clientDashboardCache';
 import { Search, RefreshCw, Users } from 'lucide-react';
 import { adminContentColumnClass, dashboardCardShell, dashboardLinkClass } from '@/components/layout/dashboard-ui';
 
@@ -33,14 +34,20 @@ export default function AllLeadsPage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (p = 1) => {
-    setLoading(true);
-    try {
-      const r = await integrationApi.allLeads({ page: p, limit: 25, search, source });
-      setItems(r.data.data.items || []);
-      setTotal(r.data.data.total || 0);
-      setPage(r.data.data.page || 1);
-      setPages(r.data.data.pages || 1);
-    } catch { /* keep old data */ }
+    // SWR: render the cached page instantly, then silently refresh.
+    const key = `leads:list:${p}:${search}:${source}`;
+    type Res = { data: { data: { items?: LeadItem[]; total?: number; page?: number; pages?: number } } };
+    const apply = (res: Res) => {
+      setItems(res.data.data.items || []);
+      setTotal(res.data.data.total || 0);
+      setPage(res.data.data.page || 1);
+      setPages(res.data.data.pages || 1);
+    };
+    const cached = getCached<Res>(key);
+    if (cached) apply(cached);
+    setLoading(!cached);
+    const r = await cachedRequest(key, () => integrationApi.allLeads({ page: p, limit: 25, search, source }));
+    if (r) apply(r);
     setLoading(false);
   }, [search, source]);
 

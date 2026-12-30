@@ -30,9 +30,9 @@ export type CodiixPanelAction = {
 /** Editor URL for the store’s live theme (custom creator vs catalog editor). */
 export function themeEditorPathForApplied(info: CodiixAppliedThemeInfo): string {
   if (info.kind === 'custom' || info.kind === 'legacy-custom') {
-    return `/themes/create?id=${encodeURIComponent(info.themeId)}`;
+    return `/client/themes/create?id=${encodeURIComponent(info.themeId)}`;
   }
-  return `/themes/${encodeURIComponent(info.themeId)}/editor`;
+  return `/client/themes/informatic-editor?catalogThemeId=${encodeURIComponent(info.themeId)}`;
 }
 
 export function formatEditCurrentThemeAnswer(info: CodiixAppliedThemeInfo): string {

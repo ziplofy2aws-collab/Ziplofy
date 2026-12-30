@@ -10,6 +10,7 @@ import {
   AreaChart, Area,
 } from 'recharts';
 import api from '@/lib/api';
+import { cachedRequest, getCached } from '@/lib/clientDashboardCache';
 import useBranding from '@/lib/useBranding';
 import { InsightStats, InsightGauge, InsightRank, StageFlow } from '@/components/analytics/CrmInsights';
 import './growth-analytics.css';
@@ -113,8 +114,8 @@ function Panel({title,description,action,children,className=''}:{title:string;de
 export default function AnalyticsPage() {
   const router = useRouter();
   const brand = useBranding();
-  const [data, setData] = useState<DashData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<DashData | null>(() => getCached<DashData>('dashboard/client?days=30'));
+  const [loading, setLoading] = useState(() => !getCached<DashData>('dashboard/client?days=30'));
   const [days, setDays] = useState(30);
   const [campStatus, setCampStatus] = useState('all');
   const [campType, setCampType] = useState('all');
@@ -127,14 +128,16 @@ export default function AnalyticsPage() {
 
   const fetchData = useCallback(async () => {
     const current=++request.current;
+    const key='dashboard/client?days='+days;
+    // Stale-while-revalidate: show the last payload instantly, refresh silently.
+    const cached=getCached<DashData>(key);
+    if(cached)setData(cached);
     setLoading(true);setError(false);
-    try {
-      const res = await api.get('/dashboard/client?days='+days);
-      if(current===request.current)setData(res.data.data);
-    } catch {
-      if(current===request.current){setError(true);setData(null);}
-    } finally {
-      if(current===request.current)setLoading(false);
+    const res = await cachedRequest(key, () => api.get('/dashboard/client?days='+days));
+    if(current===request.current){
+      if(res)setData(res.data.data);
+      else{setError(true);setData(null);}
+      setLoading(false);
     }
   }, [days]);
 
@@ -260,7 +263,7 @@ export default function AnalyticsPage() {
       <button className="ci-button" onClick={fetchData} disabled={loading}><RefreshCw size={15} className={loading?'animate-spin':''}/> Refresh</button>
       <button className="ci-button gm-primary" disabled={!data||loading} onClick={exportCSV}><Download size={15}/> Export CSV</button>
     </div></header>
-    {loading?<div className="gm-loading" role="status" aria-label="Loading analytics">{Array.from({length:8},(_,i)=><div key={i}/>)}</div>:error||!data?<section className="ci-panel gm-empty" role="status"><AlertCircle size={26}/><p>Analytics could not be loaded.</p><button className="ci-button" onClick={fetchData}>Try again</button></section>:<>
+    {loading&&!data?<div className="gm-loading" role="status" aria-label="Loading analytics">{Array.from({length:8},(_,i)=><div key={i}/>)}</div>:error||!data?<section className="ci-panel gm-empty" role="status"><AlertCircle size={26}/><p>Analytics could not be loaded.</p><button className="ci-button" onClick={fetchData}>Try again</button></section>:<>
       <InsightStats items={messageCards}/>
       <div className="gm-grid gm-main-grid">
         <Panel title="Message activity" description="Sent and received messages by day" className="gm-hero" action={<div className="gm-segment"><button aria-pressed={chartMode==='bar'} onClick={()=>setChartMode('bar')}>Bars</button><button aria-pressed={chartMode==='area'} onClick={()=>setChartMode('area')}>Trend</button></div>}>

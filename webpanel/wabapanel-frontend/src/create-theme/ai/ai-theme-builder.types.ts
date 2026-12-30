@@ -31,6 +31,14 @@ export type AiThemeBlueprintSection = {
   html?: string;
 };
 
+/** One site page — its own ordered section list (Wix-style multi-page). */
+export type AiThemeBlueprintPage = {
+  name: string;
+  /** URL handle — 'home' renders at '/', others at /pages/:handle. */
+  handle: string;
+  sections: AiThemeBlueprintSection[];
+};
+
 export type AiThemeBlueprint = {
   themeName: string;
   themeDesc: string;
@@ -40,7 +48,10 @@ export type AiThemeBlueprint = {
   /** palette[0]=background, [1]=text, [2]=accent, [3],[4]=supporting. */
   palette: string[];
   typography: { heading: string; body: string };
+  /** Working copy of the ACTIVE page's sections (kept in sync with pages[active]). */
   sections: AiThemeBlueprintSection[];
+  /** Multi-page site. Absent on legacy single-page blueprints — normalized to [{Home}] on load. */
+  pages?: AiThemeBlueprintPage[];
 };
 
 export type AiChatResponse = {

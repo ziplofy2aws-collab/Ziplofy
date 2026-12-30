@@ -12,9 +12,8 @@ type Props = {
 };
 
 /**
- * Soft blur + fade page transition.
- * Blurs out the previous view, then blurs in the new one on route change.
- * Signals nav-busy when the new page has finished entering.
+ * Instant page swap — the new route's content replaces the old immediately.
+ * Signals page-ready after paint (clears any stray busy state).
  */
 export default function PageTransition({ children, className = '', animKey }: Props) {
   const pathname = usePathname();
@@ -53,50 +52,23 @@ export default function PageTransition({ children, className = '', animKey }: Pr
     }
   }, [children, key]);
 
-  // Blur-out → swap → blur-in on route / key change
+  // Instant swap on route / key change — no veil, no staggered animation.
   useEffect(() => {
     if (key === renderKeyRef.current) return;
 
     hasNavigated.current = true;
     clearTimers();
-
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      setRenderKey(key);
-      setDisplay(pending.current);
-      setPhase('idle');
-      markReady();
-      return;
-    }
-
-    setPhase('out');
-    const outMs = 80;
-    const inMs = 180;
-
-    const t1 = window.setTimeout(() => {
-      setRenderKey(key);
-      setDisplay(pending.current);
-      setPhase('in');
-      const t2 = window.setTimeout(() => {
-        setPhase('idle');
-        markReady();
-      }, inMs);
-      timers.current.push(t2);
-    }, outMs);
-    timers.current.push(t1);
+    setRenderKey(key);
+    setDisplay(pending.current);
+    setPhase('idle');
+    markReady();
 
     return clearTimers;
   }, [key]);
 
-  // First paint enter → idle (do not clear nav busy on initial mount)
+  // First paint → idle immediately (do not clear nav busy on initial mount)
   useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      setPhase('idle');
-      return;
-    }
-    const t = window.setTimeout(() => setPhase('idle'), 200);
-    return () => window.clearTimeout(t);
+    setPhase('idle');
   }, []);
 
   return (

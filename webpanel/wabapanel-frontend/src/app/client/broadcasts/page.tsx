@@ -8,6 +8,7 @@ import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import CampaignReportModal from '@/components/campaigns/CampaignReportModal';
 import { campaignApi, templateApi, segmentApi, tagApi, pipelineApi, mediaApi, dataFieldApi } from '@/lib/api';
+import { getCached, cachedRequest, broadcastInitFetch, BROADCASTS_INIT_KEY } from '@/lib/clientDashboardCache';
 import type { Campaign, Template, Segment, Tag } from '@/types';
 import { useAuthStore } from '@/stores/authStore';
 import toast from 'react-hot-toast';
@@ -108,23 +109,22 @@ export default function BroadcastsPage() {
   };
 
   const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [campRes, tmpRes, segRes, tagRes, pipeRes, dfRes] = await Promise.allSettled([
-        campaignApi.list({ type: 'broadcast' }),
-        templateApi.list({ status: 'approved', limit: 500 }),
-        segmentApi.list(),
-        tagApi.list(),
-        pipelineApi.list(),
-        dataFieldApi.list(),
-      ]);
+    // SWR: render the cached lists instantly, then silently refresh.
+    type Results = Awaited<ReturnType<typeof broadcastInitFetch>>;
+    const apply = (results: Results) => {
+      const [campRes, tmpRes, segRes, tagRes, pipeRes, dfRes] = results;
       if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data.data || []);
       if (tmpRes.status === 'fulfilled') setTemplates(tmpRes.value.data.data || []);
       if (segRes.status === 'fulfilled') setSegments(segRes.value.data.data || []);
       if (tagRes.status === 'fulfilled') setTags(tagRes.value.data.data || []);
       if (pipeRes.status === 'fulfilled') setPipelines(pipeRes.value.data.data || []);
       if (dfRes.status === 'fulfilled') setDataFields((dfRes.value.data.data || []).map((f: { name: string; label?: string }) => ({ name: f.name, label: f.label || f.name })));
-    } catch { /* empty */ }
+    };
+    const cached = getCached<Results>(BROADCASTS_INIT_KEY);
+    if (cached) apply(cached);
+    setLoading(!cached);
+    const results = await cachedRequest(BROADCASTS_INIT_KEY, broadcastInitFetch);
+    if (results) apply(results);
     setLoading(false);
   };
 

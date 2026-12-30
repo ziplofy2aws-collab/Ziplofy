@@ -324,7 +324,8 @@ export default function ThemesPage() {
     try {
       const res = await informaticInstalledThemesApi.list(activeStoreId);
       setInstalledThemes(res.data?.success && Array.isArray(res.data.data) ? res.data.data : []);
-    } catch {
+    } catch (e) {
+      console.warn('[themes] installed themes list failed:', (e as Error)?.message || e);
       setInstalledThemes([]);
     } finally {
       setLoadingInstalled(false);
@@ -792,11 +793,18 @@ export default function ThemesPage() {
         </div>
       </section>
 
-      {/* Installed themes */}
-      {installedThemes.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-[14px] font-semibold text-admin-text">Installed themes</h2>
-          <div className="rounded-xl border border-admin-border bg-[#fafafa] p-4 sm:p-5">
+      {/* Installed themes — always visible; an empty state shows when none. */}
+      <section className="space-y-3">
+        <h2 className="text-[14px] font-semibold text-admin-text">Installed themes</h2>
+        <div className="rounded-xl border border-admin-border bg-[#fafafa] p-4 sm:p-5">
+          {installedThemes.length === 0 ? (
+            <p className="text-[13px] text-admin-text-secondary">
+              {loadingInstalled
+                ? 'Loading installed themes…'
+                : 'No installed themes — browse the Theme library below and click Install.'}
+            </p>
+          ) : null}
+          {installedThemes.length > 0 ? (
             <div className="flex snap-x gap-4 overflow-x-auto pb-2">
               {installedThemes.map((theme) => {
                 const isUninstalling = uninstallingId === theme.installedThemeId;
@@ -877,6 +885,13 @@ export default function ThemesPage() {
                           <Eye className="h-3.5 w-3.5" aria-hidden />
                           Preview
                         </button>
+                        <Link
+                          href={`/client/ai-landing-page?importTheme=${encodeURIComponent(theme.informaticThemeId)}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-admin-border bg-white px-3 py-2 text-[13px] font-medium text-admin-text hover:bg-admin-secondary"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          AI Edit
+                        </Link>
                         <button
                           type="button"
                           disabled={isUninstalling}
@@ -896,9 +911,9 @@ export default function ThemesPage() {
                 );
               })}
             </div>
-          </div>
-        </section>
-      ) : null}
+          ) : null}
+        </div>
+      </section>
 
       {/* Section 2 — all themes */}
       <section className="space-y-4">
