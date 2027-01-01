@@ -42,9 +42,17 @@ const GLOW_SPOTS: {
   { top: '45%', left: '55%', size: 280, dur: '8.5s', delay: '4s' },
 ];
 
+const SITE_TYPE_OPTIONS = [
+  'Online store',
+  'Education & courses',
+  'Medical & health',
+] as const;
+
 export default function AiMultipageWebsitePage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
+  const [step, setStep] = useState<'welcome' | 'questions'>('welcome');
+  const [siteAbout, setSiteAbout] = useState('');
 
   useEffect(() => {
     setMounted(true);
@@ -111,57 +119,154 @@ export default function AiMultipageWebsitePage() {
       </div>
 
       <div className="relative z-10 flex-1 overflow-hidden">
-        <div className="flex h-full flex-col">
-          <div className="flex justify-between px-8 pt-6">
-            <button
-              type="button"
-              onClick={() => router.push('/client/themes')}
-              className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
-            >
-              <ArrowLeftIcon className="h-4 w-4" /> Back to Themes
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/client/themes')}
-              className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
-            >
-              Skip
-            </button>
-          </div>
-          <div className="flex flex-1 items-center justify-center px-6">
-            <div className="w-full max-w-[560px] rounded-2xl bg-white px-10 py-12 text-center shadow-lg ring-1 ring-slate-200/70">
-              <div className="mx-auto mb-5 flex h-8 w-8 items-center justify-center">
-                <SparklesIcon className="h-7 w-7 text-[#00896F]" />
-              </div>
-              <h1 className="text-[30px] font-semibold tracking-tight text-slate-900">
-                Bring your multipage sites here
-              </h1>
-              <p className="mx-auto mt-3 max-w-[380px] text-[15px] leading-relaxed text-slate-600">
-                Describe your business in your own words and get a site that fits your needs.
-              </p>
-              <div className="mt-8 flex items-center justify-center gap-4">
-                <button
-                  type="button"
-                  className="rounded-full bg-[#00896F] px-8 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
-                >
-                  Let&apos;s Go
-                </button>
-                <button
-                  type="button"
-                  className="text-[15px] font-medium text-slate-700 underline-offset-2 hover:underline"
-                >
-                  Skip the Chat
-                </button>
-              </div>
-              <div className="mt-5">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#00896F]">
-                  <ArrowUpTrayIcon className="h-4 w-4" /> Have a theme file? Upload it — AI makes it editable
-                  <input type="file" accept=".json,.html,.htm" className="hidden" />
-                </label>
+        {step === 'welcome' ? (
+          <div className="flex h-full flex-col">
+            <div className="flex justify-between px-8 pt-6">
+              <button
+                type="button"
+                onClick={() => router.push('/client/themes')}
+                className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
+              >
+                <ArrowLeftIcon className="h-4 w-4" /> Back to Themes
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep('questions')}
+                className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+              >
+                Skip
+              </button>
+            </div>
+            <div className="flex flex-1 items-center justify-center px-6">
+              <div className="w-full max-w-[560px] rounded-2xl bg-white px-10 py-12 text-center shadow-lg ring-1 ring-slate-200/70">
+                <div className="mx-auto mb-5 flex h-8 w-8 items-center justify-center">
+                  <SparklesIcon className="h-7 w-7 text-[#00896F]" />
+                </div>
+                <h1 className="text-[30px] font-semibold tracking-tight text-slate-900">
+                  Bring your multipage sites here
+                </h1>
+                <p className="mx-auto mt-3 max-w-[380px] text-[15px] leading-relaxed text-slate-600">
+                  Describe your business in your own words and get a site that fits your needs.
+                </p>
+                <div className="mt-8 flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    className="rounded-full bg-[#00896F] px-8 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
+                  >
+                    Let&apos;s Go
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep('questions')}
+                    className="text-[15px] font-medium text-slate-700 underline-offset-2 hover:underline"
+                  >
+                    Skip the Chat
+                  </button>
+                </div>
+                <div className="mt-5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#00896F]">
+                    <ArrowUpTrayIcon className="h-4 w-4" /> Have a theme file? Upload it — AI makes it editable
+                    <input type="file" accept=".json,.html,.htm" className="hidden" />
+                  </label>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex h-full flex-col">
+            <div className="flex items-center justify-between px-8 pt-5">
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setStep('welcome')}
+                  className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <ArrowLeftIcon className="h-4 w-4" /> Back
+                </button>
+                <span className="text-[15px] font-semibold tracking-wide text-slate-900">CODIIC</span>
+              </div>
+              <div className="flex items-center gap-6">
+                <button
+                  type="button"
+                  onClick={() => router.push('/client/dashboard')}
+                  className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+                >
+                  Skip to Dashboard →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push('/client/themes')}
+                  className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+                >
+                  Exit to Themes
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-1 items-center justify-center px-6">
+              <div className="w-full max-w-[680px]">
+                <div className="mb-8 h-0.5 w-full overflow-hidden rounded bg-slate-200">
+                  <div
+                    className="h-full bg-[#00896F] transition-all"
+                    style={{ width: '16.6667%' }}
+                  />
+                </div>
+                <h1 className="text-[34px] font-semibold tracking-tight text-slate-900">
+                  First, what is your site all about?
+                </h1>
+                <input
+                  value={siteAbout}
+                  onChange={(e) => setSiteAbout(e.target.value)}
+                  placeholder="A multipage website for..."
+                  autoFocus
+                  className="mt-8 w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-[15px] text-slate-900 shadow-sm outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/25"
+                />
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  {SITE_TYPE_OPTIONS.map((chip) => {
+                    const active = siteAbout === chip;
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSiteAbout(chip)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] transition ${
+                          active
+                            ? 'border-[#00896F] bg-[#00896F]/10 font-semibold text-[#00896F]'
+                            : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        {chip}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-14 flex items-center justify-between">
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40"
+                  >
+                    <ArrowLeftIcon className="h-4 w-4" /> Back
+                  </button>
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+                    >
+                      Skip
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full bg-[#00896F] px-7 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
+                    >
+                      Continue
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <p className="relative z-10 pb-4 text-center text-[11px] text-slate-400">
