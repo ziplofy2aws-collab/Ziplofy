@@ -111,6 +111,7 @@ export async function generateMultipageSite(payload: {
   engagement: string[];
   description?: string;
   paletteId?: string;
+  prompt?: string;
 }): Promise<{ siteData: MultipageSiteData; ai: boolean }> {
   const res = await api.post('/ai-multipage/generate', payload, { timeout: 120000 });
   const data = res.data?.data ?? {};

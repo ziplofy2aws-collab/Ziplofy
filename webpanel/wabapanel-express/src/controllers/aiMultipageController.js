@@ -57,6 +57,9 @@ const PALETTE_PRESETS = {
 function detectVertical(category = '', engagement = []) {
   const c = String(category || '').toLowerCase();
   const e = (Array.isArray(engagement) ? engagement : []).join(' ').toLowerCase();
+  if (c.includes('tour') || c.includes('travel') || c.includes('trip') || c.includes('holiday') || c.includes('vacation')) {
+    return 'tour';
+  }
   if (c.includes('medical') || c.includes('health') || c.includes('clinic') || c.includes('doctor')) {
     return 'medical';
   }
@@ -79,6 +82,276 @@ function buildFallbackSite({ category, businessName, engagement, description, pa
       : vertical === 'education'
         ? PALETTE_PRESETS['royal-academy']
         : PALETTE_PRESETS['luxury-navy']);
+
+  if (vertical === 'tour') {
+    const brand = (businessName || 'VAYORA').trim();
+    const items = [
+      {
+        id: 'bali-wellness-escape',
+        title: 'Bali Luxury Villa & Island Escape',
+        badge: 'Most Popular',
+        price: 899,
+        originalPrice: 1199,
+        priceUnit: '/person',
+        category: 'International',
+        type: 'Luxury Escapes',
+        duration: '5 Days / 4 Nights',
+        location: 'Ubud & Seminyak, Bali',
+        rating: 4.9,
+        reviewsCount: '2.4k',
+        imageUrl: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Unwind in private infinity-pool villas surrounded by emerald rice terraces, private temple tours, sunset dining, and curated Balinese wellness rituals.',
+        highlights: [
+          '5-Star Private Pool Villa Stay',
+          'Airport Chauffeur & Private Guided Tours',
+          'Daily Breakfast & Sunset Cliffside Dinner',
+        ],
+        includes: ['Flights', 'Luxury Stay', 'Guided Tours'],
+        schedule: [
+          { title: 'Day 1 • Arrival & Ubud Private Villa', detail: 'VIP airport pickup, welcome spa ritual, and candlelight dinner.' },
+          { title: 'Day 2 • Tegalalang & Sacred Temples', detail: 'Private guided cultural tour and local culinary tasting.' },
+          { title: 'Day 3 • Nusa Penida Yacht Excursion', detail: 'Full-day private boat trip with snorkeling and coastal lunch.' },
+          { title: 'Day 4–5 • Seminyak Beach Club & Departure', detail: 'Leisure morning, boutique shopping, and private airport transfer.' },
+        ],
+        reviews: [
+          { author: 'Aarav Mehta', rating: 5, comment: 'Every transfer, villa, and excursion was effortless and unforgettable.' },
+          { author: 'Simran Kaur', rating: 5, comment: 'Best honeymoon trip we could have imagined.' },
+        ],
+      },
+      {
+        id: 'swiss-alps-scenic-rail',
+        title: 'Swiss Alps & Glacier Express Journey',
+        badge: 'Best Seller',
+        price: 1299,
+        originalPrice: 1599,
+        priceUnit: '/person',
+        category: 'Europe',
+        type: 'Scenic & Cultural',
+        duration: '6 Days / 5 Nights',
+        location: 'Zurich, Lucerne & Zermatt',
+        rating: 4.9,
+        reviewsCount: '1.8k',
+        imageUrl: 'https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1527668752968-14dc70a27c95?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Ride panoramic alpine trains across snow-capped peaks, stay in lakeside heritage chalets, and explore Jungfraujoch and Matterhorn viewpoints.',
+        highlights: ['First-Class Swiss Travel Pass', 'Matterhorn & Jungfraujoch Tickets', '4-Star Boutique Alpine Hotels'],
+        includes: ['Rail Pass', 'Boutique Stay', 'Breakfast'],
+        schedule: [
+          { title: 'Day 1–2 • Zurich & Lake Lucerne', detail: 'Lakeside cruise and Mount Pilatus cable car.' },
+          { title: 'Day 3–4 • Glacier Express to Zermatt', detail: 'Panoramic dining car and Matterhorn glacier paradise.' },
+          { title: 'Day 5–6 • Interlaken & Departure', detail: 'Alpine village walk and scenic return transfer.' },
+        ],
+        reviews: [{ author: 'Karan Verma', rating: 5, comment: 'Scenic rail bookings and hotels were spotless.' }],
+      },
+      {
+        id: 'kashmir-himalayan-retreat',
+        title: 'Kashmir Valley & Gulmarg Retreat',
+        badge: 'Trending',
+        price: 549,
+        originalPrice: 699,
+        priceUnit: '/person',
+        category: 'Domestic',
+        type: 'Family Holidays',
+        duration: '5 Days / 4 Nights',
+        location: 'Srinagar, Gulmarg & Pahalgam',
+        rating: 4.8,
+        reviewsCount: '2.1k',
+        imageUrl: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1530122037265-a5f1f91d3b99?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Glide across Dal Lake on a luxury heritage houseboat, ride the Gulmarg Gondola, and enjoy private valley drives with local Kashmiri hospitality.',
+        highlights: ['Luxury Dal Lake Houseboat Stay', 'Gulmarg Gondola Phase 1 & 2', 'Private SUV & Dedicated Guide'],
+        includes: ['Houseboat', 'Private SUV', 'Meals'],
+        schedule: [
+          { title: 'Day 1 • Srinagar Shikara & Houseboat', detail: 'Sunset shikara ride and traditional Wazwan dinner.' },
+          { title: 'Day 2–3 • Gulmarg & Pahalgam', detail: 'Gondola ascent and meadow valley excursion.' },
+        ],
+        reviews: [{ author: 'Priya Nair', rating: 5, comment: 'Magical hospitality and seamless logistics for our family.' }],
+      },
+      {
+        id: 'maldives-overwater-villa',
+        title: 'Maldives Overwater Lagoon Escape',
+        badge: 'Luxury Pick',
+        price: 1499,
+        originalPrice: 1899,
+        priceUnit: '/person',
+        category: 'International',
+        type: 'Luxury Escapes',
+        duration: '4 Days / 3 Nights',
+        location: 'South Male Atoll, Maldives',
+        rating: 5.0,
+        reviewsCount: '1.3k',
+        imageUrl: 'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Step straight from your private overwater villa into turquoise coral reefs with all-inclusive dining, seaplane transfers, and sunset dolphin cruises.',
+        highlights: ['Overwater Pool Villa', 'Speedboat / Seaplane Transfers', 'All-Inclusive Dining & Snorkeling'],
+        includes: ['Transfers', 'Overwater Villa', 'All Meals'],
+        schedule: [
+          { title: 'Day 1 • Atoll Arrival & Reef Swim', detail: 'Seaplane transfer and welcome sunset cocktails.' },
+          { title: 'Day 2–4 • Island Dining & Water Sports', detail: 'Coral reef snorkeling, spa session, and private sandbank dinner.' },
+        ],
+        reviews: [{ author: 'Rohan Desai', rating: 5, comment: 'Pure paradise from landing to departure.' }],
+      },
+      {
+        id: 'dubai-desert-skyline',
+        title: 'Dubai Skyline & Luxury Desert Safari',
+        badge: 'Top Rated',
+        price: 699,
+        originalPrice: 899,
+        priceUnit: '/person',
+        category: 'International',
+        type: 'Adventure & City',
+        duration: '4 Days / 3 Nights',
+        location: 'Downtown Dubai & Marina',
+        rating: 4.8,
+        reviewsCount: '1.7k',
+        imageUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Experience Burj Khalifa At The Top, a private luxury marina yacht cruise, and a golden-hour dune safari with royal desert camp dining.',
+        highlights: ['5-Star Downtown Hotel', 'Private Yacht & Burj Khalifa Tickets', 'VIP Desert Safari & BBQ Dinner'],
+        includes: ['Visa Assist', '5-Star Hotel', 'City & Safari'],
+        schedule: [
+          { title: 'Day 1–2 • Downtown & Marina Yacht', detail: 'Burj Khalifa observatory and evening yacht cruise.' },
+          { title: 'Day 3–4 • Desert Conservation Safari', detail: 'Dune drive, falcon show, and starlit dinner.' },
+        ],
+        reviews: [{ author: 'Neha Joshi', rating: 5, comment: 'Everything was VIP and timed to perfection.' }],
+      },
+      {
+        id: 'goa-coastal-boutique',
+        title: 'South Goa Boutique Beach & Wellness',
+        badge: 'Weekend Hit',
+        price: 349,
+        originalPrice: 449,
+        priceUnit: '/person',
+        category: 'Domestic',
+        type: 'Family Holidays',
+        duration: '4 Days / 3 Nights',
+        location: 'South Goa & Fontainhas',
+        rating: 4.8,
+        reviewsCount: '1.5k',
+        imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80',
+        gallery: [
+          'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
+          'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=700&q=80',
+          'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=700&q=80',
+        ],
+        overview:
+          'Relax at a secluded beachfront resort in South Goa with private heritage walks, spice plantation lunch, and sunset catamaran sailing.',
+        highlights: ['Beachfront Boutique Resort', 'Private Sunset Catamaran', 'Heritage Quarter Culinary Walk'],
+        includes: ['Beach Resort', 'Airport Transfers', 'Experiences'],
+        schedule: [
+          { title: 'Day 1–2 • Beachfront Leisure & Catamaran', detail: 'Resort check-in and sunset cruise.' },
+          { title: 'Day 3–4 • Old Goa Heritage Walk', detail: 'Curated local cuisine and private departure.' },
+        ],
+        reviews: [{ author: 'Devika Rao', rating: 5, comment: 'Peaceful, refined, and wonderfully curated.' }],
+      },
+    ];
+
+    return {
+      brandName: brand,
+      tagline: description || 'Curated luxury journeys, bespoke holiday packages, and seamless travel concierge.',
+      category: 'Tour & travel',
+      engagement: engList,
+      palette,
+      ctaLabel: 'Book Your Trip',
+      actionLabel: 'Book This Trip',
+      main: {
+        eyebrow: 'CURATED DESTINATIONS',
+        headline: 'Explore Our Handpicked Destinations',
+        subheadline:
+          description ||
+          'From private island villas to scenic alpine railways, discover tailor-made tours with transparent pricing and 24/7 concierge care.',
+        primaryCta: 'Explore Packages',
+        secondaryCta: 'Book Your Trip',
+        featuredTitle: 'Top Destinations',
+        featuredCards: items.slice(0, 5).map((it) => ({
+          id: it.id,
+          title: it.location.split(',')[0],
+          subtitle: `${it.duration} • From $${it.price}`,
+          imageUrl: it.imageUrl,
+        })),
+        stats: [
+          { value: '120+', label: 'Global Destinations' },
+          { value: '4.9/5', label: 'Traveler Rating' },
+          { value: '24/7', label: 'Concierge Support' },
+          { value: '100%', label: 'Customizable Itineraries' },
+        ],
+      },
+      collection: {
+        title: 'Curated Tour Packages',
+        subtitle: 'Filter by destination region, travel style, and budget to book your ideal getaway.',
+        filterTitle: 'Filter Packages',
+        categoryLabel: 'Region',
+        typeLabel: 'Travel Style',
+        categories: ['International', 'Europe', 'Domestic'],
+        types: ['Luxury Escapes', 'Scenic & Cultural', 'Family Holidays', 'Adventure & City'],
+        maxPrice: 2000,
+        items,
+      },
+      booking: {
+        mode: 'appointment',
+        badgeText: 'Instant Confirmation',
+        tabDetailsLabel: 'Itinerary',
+        socialProofCount: '18,000+ Happy Travelers',
+        socialProofSub: 'Rated 4.9/5 for luxury stays & seamless itineraries',
+        timeSlots: ['Next Weekend', 'Next Month', 'Flexible Dates', 'Custom Group'],
+      },
+      enquiry: {
+        eyebrow: 'PLAN YOUR JOURNEY',
+        headline: 'Send Us a Travel Enquiry',
+        subtitle: 'Tell us your dream destination and dates — our travel designers will craft a custom itinerary within 2 hours.',
+        imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80',
+        imageCaption: 'Every great journey begins with a single conversation.',
+        contactStrip: [
+          { label: 'Travel Desk', value: '+1 (800) 555-0148' },
+          { label: 'Email Us', value: `concierge@${brand.toLowerCase().replace(/[^a-z0-9]/g, '') || 'vayora'}.com` },
+          { label: 'Concierge Hours', value: 'Mon–Sun, 8 AM – 10 PM' },
+          { label: 'Flagship Lounge', value: 'Connaught Place, New Delhi' },
+        ],
+        queryTypes: ['Custom Holiday Package', 'Honeymoon & Luxury Escape', 'Group / Corporate Tour', 'Visa & Flight Assistance'],
+      },
+      login: {
+        title: 'Traveler Portal',
+        subtitle: 'Sign in to access your confirmed itineraries, flight vouchers, and saved wishlists.',
+        benefits: [
+          'Download hotel vouchers & day-by-day itineraries',
+          'Track trip bookings & payment milestones',
+          '24/7 WhatsApp & concierge support while traveling',
+        ],
+      },
+    };
+  }
 
   if (vertical === 'medical') {
     const brand = (businessName || 'AURELIA CLINIC').trim();
@@ -1090,6 +1363,7 @@ exports.generate = async (req, res) => {
       engagement = ['Buy products'],
       description = '',
       paletteId = '',
+      prompt = '',
     } = req.body || {};
 
     const fallback = buildFallbackSite({
@@ -1122,6 +1396,7 @@ exports.generate = async (req, res) => {
         category,
         engagement,
         description,
+        customPrompt: String(prompt || '').trim() || undefined,
         exampleStructure: {
           brandName: fallback.brandName,
           tagline: fallback.tagline,

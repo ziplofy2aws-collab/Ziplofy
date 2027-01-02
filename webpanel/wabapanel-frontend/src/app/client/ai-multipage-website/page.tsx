@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeftIcon,
   ArrowPathIcon,
+  ArrowUpIcon,
   ArrowUpTrayIcon,
   CheckIcon,
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
+  GlobeAltIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
@@ -61,6 +63,7 @@ const SITE_TYPE_OPTIONS = [
   'Online store',
   'Education & courses',
   'Medical & health',
+  'Tour & travel',
 ] as const;
 
 const ENGAGEMENT_OPTIONS = [
@@ -95,7 +98,7 @@ const PAGE_TABS: { key: MultipageKey; label: string }[] = [
 export default function AiMultipageWebsitePage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const [step, setStep] = useState<'welcome' | 'questions' | 'generating' | 'studio'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'questions' | 'prompt' | 'generating' | 'studio'>('welcome');
   const [qIndex, setQIndex] = useState(0);
 
   // Inputs
@@ -104,6 +107,7 @@ export default function AiMultipageWebsitePage() {
   const [description, setDescription] = useState('');
   const [engagements, setEngagements] = useState<string[]>(['Buy products', 'Book appointments']);
   const [paletteId, setPaletteId] = useState<string>('luxury-navy');
+  const [sitePrompt, setSitePrompt] = useState('');
 
   // Generation & studio state
   const [genStage, setGenStage] = useState(0);
@@ -139,6 +143,20 @@ export default function AiMultipageWebsitePage() {
     );
   };
 
+  const buildDefaultPrompt = () => {
+    const category = siteAbout || 'Online store';
+    const name = businessName.trim() || `my ${category.toLowerCase()} brand`;
+    const styleLabel = PALETTE_OPTIONS.find((p) => p.id === paletteId)?.label || 'Luxury Navy';
+    const goals = engagements.join(', ').toLowerCase();
+    const extra = description.trim() ? ` ${description.trim()}` : '';
+    return `Create a complete, high-converting 5-page website for ${name} in the ${category} space with a ${styleLabel} visual aesthetic.${extra} Design an editorial Main Page with featured highlights and social proof, a filterable Collection Page with category, type, and price range controls, an interactive Booking & Detail Page so customers can ${goals}, a dedicated Enquiry Page with contact strip and inquiry form, and a Customer Login Page with Sign In and Create Account portal access.`;
+  };
+
+  const openPromptScreen = () => {
+    setSitePrompt(buildDefaultPrompt());
+    setStep('prompt');
+  };
+
   const runGenerate = async (overrideCategory?: string) => {
     const category = overrideCategory || siteAbout || 'Online store';
     setStep('generating');
@@ -149,6 +167,7 @@ export default function AiMultipageWebsitePage() {
         engagement: engagements,
         description: description.trim(),
         paletteId,
+        prompt: sitePrompt.trim() || undefined,
       });
       setSiteData(res.siteData);
       setSavedSiteId(undefined);
@@ -667,17 +686,100 @@ export default function AiMultipageWebsitePage() {
                   <div className="flex items-center gap-4">
                     <button
                       type="button"
-                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : runGenerate())}
+                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : openPromptScreen())}
                       className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
                     >
                       Skip
                     </button>
                     <button
                       type="button"
-                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : runGenerate())}
+                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : openPromptScreen())}
                       className="rounded-full bg-[#00896F] px-7 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
                     >
-                      {qIndex < 2 ? 'Continue' : 'Generate 5-Page Website'}
+                      Continue
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 'prompt' && (
+          <div className="flex h-full flex-col">
+            <div className="flex items-center justify-between px-8 pt-5">
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQIndex(2);
+                    setStep('questions');
+                  }}
+                  className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <ArrowLeftIcon className="h-4 w-4" /> Back
+                </button>
+                <span className="text-[15px] font-semibold tracking-wide text-slate-900">CODIIC</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push('/client/themes')}
+                className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
+              >
+                Exit to Themes
+              </button>
+            </div>
+
+            <div className="flex flex-1 items-center justify-center px-6">
+              <div className="w-full max-w-[760px]">
+                <div className="mb-5 flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm">
+                    <SparklesIcon className="h-5 w-5" />
+                  </span>
+                  <h1 className="text-[24px] font-semibold tracking-tight text-slate-900 sm:text-[26px]">
+                    Here&apos;s your prompt.{' '}
+                    <span className="text-[#00896F]">
+                      Edit anything, then I&apos;ll generate your site.
+                    </span>
+                  </h1>
+                </div>
+
+                <div className="rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200/70">
+                  <textarea
+                    rows={7}
+                    value={sitePrompt}
+                    onChange={(e) => setSitePrompt(e.target.value)}
+                    placeholder="Describe the 5-page website you want to generate..."
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white p-4 text-[15px] leading-relaxed text-slate-800 outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/20"
+                  />
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-5 text-[13.5px] font-medium text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = window.prompt('Enter a reference website URL:');
+                          if (url?.trim()) {
+                            setSitePrompt((prev) => `${prev}\n\nReference website style: ${url.trim()}`);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 hover:text-[#00896F]"
+                      >
+                        <GlobeAltIcon className="h-4 w-4" /> Create from URL
+                      </button>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 hover:text-[#00896F]">
+                        <ArrowUpTrayIcon className="h-4 w-4" /> Upload theme
+                        <input type="file" accept=".json,.html,.htm" className="hidden" />
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => runGenerate()}
+                      className="inline-flex items-center gap-2 rounded-full bg-[#00896F] px-7 py-2.5 text-[14.5px] font-semibold text-white shadow-sm transition hover:bg-[#00705c]"
+                    >
+                      <span>Generate Site</span>
+                      <ArrowUpIcon className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
