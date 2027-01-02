@@ -5,17 +5,14 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeftIcon,
-  ArrowPathIcon,
   ArrowUpIcon,
   ArrowUpTrayIcon,
   CheckIcon,
-  ComputerDesktopIcon,
-  DevicePhoneMobileIcon,
   GlobeAltIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
-import MultipageSiteRenderer from '@/components/ai-multipage/MultipageSiteRenderer';
+import MultipageThemeEditor from '@/components/ai-multipage/MultipageThemeEditor';
 import {
   generateMultipageSite,
   listMultipageSites,
@@ -87,14 +84,6 @@ const GEN_STAGES = [
   'Adding Customer Login Portal',
 ];
 
-const PAGE_TABS: { key: MultipageKey; label: string }[] = [
-  { key: 'main', label: '1. Main Page' },
-  { key: 'collection', label: '2. Collection' },
-  { key: 'booking', label: '3. Booking' },
-  { key: 'enquiry', label: '4. Enquiry' },
-  { key: 'login', label: '5. Customer Login' },
-];
-
 export default function AiMultipageWebsitePage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -116,10 +105,7 @@ export default function AiMultipageWebsitePage() {
   const [savedSites, setSavedSites] = useState<SavedMultipageSite[]>([]);
   const [activePage, setActivePage] = useState<MultipageKey>('main');
   const [selectedItemId, setSelectedItemId] = useState<string>('');
-  const [mobilePreview, setMobilePreview] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [refinePrompt, setRefinePrompt] = useState('');
-  const [refining, setRefining] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -208,23 +194,23 @@ export default function AiMultipageWebsitePage() {
     }
   };
 
-  const handleRefine = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!siteData || !refinePrompt.trim() || refining) return;
-    setRefining(true);
+  const handleRefineInstruction = async (
+    instruction: string,
+    page: MultipageKey
+  ): Promise<{ ok: boolean; note?: string }> => {
+    if (!siteData) return { ok: false };
     try {
       const res = await refineMultipageSite({
         siteData,
-        instruction: refinePrompt.trim(),
-        activePage,
+        instruction,
+        activePage: page,
       });
       setSiteData(res.siteData);
-      setRefinePrompt('');
       toast.success(res.note || 'Updated website');
+      return { ok: true, note: res.note };
     } catch {
       toast.error('Could not apply AI edit');
-    } finally {
-      setRefining(false);
+      return { ok: false, note: 'Could not apply AI edit right now.' };
     }
   };
 
@@ -247,123 +233,27 @@ export default function AiMultipageWebsitePage() {
     );
   }
 
-  /* ---------- Full-screen Interactive 5-Page Studio ---------- */
+  /* ---------- Full-screen AI Theme Editor ---------- */
   if (step === 'studio' && siteData) {
     return createPortal(
-      <div className="fixed inset-0 z-[6200] flex flex-col bg-slate-100">
-        {/* Studio Toolbar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setStep('welcome')}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <ArrowLeftIcon className="h-4 w-4" /> Wizard
-            </button>
-            <div className="h-4 w-px bg-slate-200" />
-            <span className="text-[14px] font-semibold text-slate-900">{siteData.brandName}</span>
-          </div>
-
-          {/* 5-Page Switcher */}
-          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
-            {PAGE_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActivePage(tab.key)}
-                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition ${
-                  activePage === tab.key
-                    ? 'bg-white text-[#00896F] shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Preview + Actions */}
-          <div className="flex items-center gap-2">
-            <div className="hidden items-center rounded-lg border border-slate-200 bg-white p-0.5 sm:flex">
-              <button
-                type="button"
-                onClick={() => setMobilePreview(false)}
-                title="Desktop view"
-                className={`rounded-md p-1.5 ${!mobilePreview ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
-              >
-                <ComputerDesktopIcon className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobilePreview(true)}
-                title="Mobile view"
-                className={`rounded-md p-1.5 ${mobilePreview ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
-              >
-                <DevicePhoneMobileIcon className="h-4 w-4" />
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => runGenerate()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <ArrowPathIcon className="h-3.5 w-3.5" /> Regenerate
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#00896F] px-4 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#00705c] disabled:opacity-60"
-            >
-              {saving ? 'Saving…' : 'Save Site'}
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push('/client/themes')}
-              className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-slate-500 hover:bg-slate-100"
-            >
-              Exit
-            </button>
-          </div>
-        </header>
-
-        {/* Live 5-Page Canvas */}
-        <main className="flex-1 overflow-y-auto">
-          <MultipageSiteRenderer
-            site={siteData}
-            activePage={activePage}
-            selectedItemId={selectedItemId}
-            mobile={mobilePreview}
-            onNavigate={(page, itemId) => {
-              if (itemId) setSelectedItemId(itemId);
-              setActivePage(page);
-            }}
-          />
-        </main>
-
-        {/* Bottom AI Edit Bar */}
-        <form
-          onSubmit={handleRefine}
-          className="flex items-center gap-2.5 border-t border-slate-200 bg-white px-4 py-2.5"
-        >
-          <SparklesIcon className="h-4 w-4 shrink-0 text-[#00896F]" />
-          <input
-            value={refinePrompt}
-            onChange={(e) => setRefinePrompt(e.target.value)}
-            placeholder={`Ask AI to edit ${PAGE_TABS.find((t) => t.key === activePage)?.label || 'this site'} (e.g. "Change headline, update prices, or switch accent to gold")…`}
-            disabled={refining}
-            className="flex-1 bg-transparent text-[13.5px] text-slate-800 outline-none placeholder:text-slate-400"
-          />
-          <button
-            type="submit"
-            disabled={refining || !refinePrompt.trim()}
-            className="rounded-full bg-[#00896F] px-4 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#00705c] disabled:opacity-40"
-          >
-            {refining ? 'Applying…' : 'Apply AI Edit'}
-          </button>
-        </form>
-      </div>,
+      <MultipageThemeEditor
+        siteData={siteData}
+        onSiteChange={setSiteData}
+        activePage={activePage}
+        onPageChange={setActivePage}
+        selectedItemId={selectedItemId}
+        onSelectItem={setSelectedItemId}
+        saving={saving}
+        onSave={handleSave}
+        onRegenerate={() => runGenerate()}
+        onDiscard={() => {
+          setSiteData(null);
+          setSavedSiteId(undefined);
+          setStep('welcome');
+        }}
+        onOpenThemes={() => router.push('/client/themes')}
+        onRefine={handleRefineInstruction}
+      />,
       document.body
     );
   }
