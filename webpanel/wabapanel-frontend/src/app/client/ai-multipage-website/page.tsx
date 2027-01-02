@@ -5,9 +5,24 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeftIcon,
+  ArrowPathIcon,
   ArrowUpTrayIcon,
+  CheckIcon,
+  ComputerDesktopIcon,
+  DevicePhoneMobileIcon,
   SparklesIcon,
 } from '@heroicons/react/24/outline';
+import toast from 'react-hot-toast';
+import MultipageSiteRenderer from '@/components/ai-multipage/MultipageSiteRenderer';
+import {
+  generateMultipageSite,
+  listMultipageSites,
+  refineMultipageSite,
+  saveMultipageSite,
+  type MultipageKey,
+  type MultipageSiteData,
+  type SavedMultipageSite,
+} from '@/lib/ai-multipage';
 
 const FLOAT_CARD_SPOTS: {
   top?: string;
@@ -48,15 +63,162 @@ const SITE_TYPE_OPTIONS = [
   'Medical & health',
 ] as const;
 
+const ENGAGEMENT_OPTIONS = [
+  'Buy products',
+  'Book appointments',
+  'Book services',
+] as const;
+
+const PALETTE_OPTIONS = [
+  { id: 'luxury-navy', label: 'Luxury Navy', swatches: ['#0c1824', '#c89b3c', '#f9f8f4'] },
+  { id: 'emerald-clinical', label: 'Emerald Clinical', swatches: ['#0b2b26', '#00896f', '#f5f9f8'] },
+  { id: 'royal-academy', label: 'Royal Academy', swatches: ['#111827', '#4f46e5', '#f8f9fc'] },
+  { id: 'warm-editorial', label: 'Warm Editorial', swatches: ['#1f1916', '#b45309', '#fbf8f3'] },
+] as const;
+
+const GEN_STAGES = [
+  'Designing Main Page',
+  'Building Collection & Filter Page',
+  'Creating Booking & Checkout Page',
+  'Setting up Enquiry Page',
+  'Adding Customer Login Portal',
+];
+
+const PAGE_TABS: { key: MultipageKey; label: string }[] = [
+  { key: 'main', label: '1. Main Page' },
+  { key: 'collection', label: '2. Collection' },
+  { key: 'booking', label: '3. Booking' },
+  { key: 'enquiry', label: '4. Enquiry' },
+  { key: 'login', label: '5. Customer Login' },
+];
+
 export default function AiMultipageWebsitePage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const [step, setStep] = useState<'welcome' | 'questions'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'questions' | 'generating' | 'studio'>('welcome');
+  const [qIndex, setQIndex] = useState(0);
+
+  // Inputs
   const [siteAbout, setSiteAbout] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const [description, setDescription] = useState('');
+  const [engagements, setEngagements] = useState<string[]>(['Buy products', 'Book appointments']);
+  const [paletteId, setPaletteId] = useState<string>('luxury-navy');
+
+  // Generation & studio state
+  const [genStage, setGenStage] = useState(0);
+  const [siteData, setSiteData] = useState<MultipageSiteData | null>(null);
+  const [savedSiteId, setSavedSiteId] = useState<string | undefined>(undefined);
+  const [savedSites, setSavedSites] = useState<SavedMultipageSite[]>([]);
+  const [activePage, setActivePage] = useState<MultipageKey>('main');
+  const [selectedItemId, setSelectedItemId] = useState<string>('');
+  const [mobilePreview, setMobilePreview] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refinePrompt, setRefinePrompt] = useState('');
+  const [refining, setRefining] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    listMultipageSites()
+      .then((rows) => setSavedSites(rows))
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (step !== 'generating') return;
+    setGenStage(0);
+    const id = window.setInterval(() => {
+      setGenStage((prev) => (prev + 1) % GEN_STAGES.length);
+    }, 1100);
+    return () => window.clearInterval(id);
+  }, [step]);
+
+  const toggleEngagement = (val: string) => {
+    setEngagements((prev) =>
+      prev.includes(val) ? (prev.length > 1 ? prev.filter((x) => x !== val) : prev) : [...prev, val]
+    );
+  };
+
+  const runGenerate = async (overrideCategory?: string) => {
+    const category = overrideCategory || siteAbout || 'Online store';
+    setStep('generating');
+    try {
+      const res = await generateMultipageSite({
+        category,
+        businessName: businessName.trim(),
+        engagement: engagements,
+        description: description.trim(),
+        paletteId,
+      });
+      setSiteData(res.siteData);
+      setSavedSiteId(undefined);
+      setActivePage('main');
+      setSelectedItemId(res.siteData.collection.items?.[0]?.id || '');
+      setStep('studio');
+      toast.success(
+        res.ai
+          ? 'Generated your 5-page AI website!'
+          : 'Generated your 5-page website!'
+      );
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Could not generate website');
+      setStep('questions');
+    }
+  };
+
+  const handleSave = async () => {
+    if (!siteData || saving) return;
+    setSaving(true);
+    try {
+      const doc = await saveMultipageSite({
+        id: savedSiteId,
+        businessName: siteData.brandName,
+        category: siteAbout || siteData.category,
+        engagement: engagements,
+        description,
+        status: 'published',
+        siteData,
+      });
+      setSavedSiteId(doc._id);
+      setSavedSites((prev) => [doc, ...prev.filter((s) => s._id !== doc._id)]);
+      toast.success('5-page website saved!');
+    } catch {
+      toast.error('Failed to save website');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRefine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!siteData || !refinePrompt.trim() || refining) return;
+    setRefining(true);
+    try {
+      const res = await refineMultipageSite({
+        siteData,
+        instruction: refinePrompt.trim(),
+        activePage,
+      });
+      setSiteData(res.siteData);
+      setRefinePrompt('');
+      toast.success(res.note || 'Updated website');
+    } catch {
+      toast.error('Could not apply AI edit');
+    } finally {
+      setRefining(false);
+    }
+  };
+
+  const openSavedSite = (doc: SavedMultipageSite) => {
+    setSiteData(doc.siteData);
+    setSavedSiteId(doc._id);
+    setSiteAbout(doc.category);
+    setBusinessName(doc.businessName);
+    setEngagements(doc.engagement?.length ? doc.engagement : ['Buy products']);
+    setActivePage('main');
+    setSelectedItemId(doc.siteData.collection.items?.[0]?.id || '');
+    setStep('studio');
+  };
 
   if (!mounted) {
     return (
@@ -66,6 +228,128 @@ export default function AiMultipageWebsitePage() {
     );
   }
 
+  /* ---------- Full-screen Interactive 5-Page Studio ---------- */
+  if (step === 'studio' && siteData) {
+    return createPortal(
+      <div className="fixed inset-0 z-[6200] flex flex-col bg-slate-100">
+        {/* Studio Toolbar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setStep('welcome')}
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            >
+              <ArrowLeftIcon className="h-4 w-4" /> Wizard
+            </button>
+            <div className="h-4 w-px bg-slate-200" />
+            <span className="text-[14px] font-semibold text-slate-900">{siteData.brandName}</span>
+          </div>
+
+          {/* 5-Page Switcher */}
+          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
+            {PAGE_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActivePage(tab.key)}
+                className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition ${
+                  activePage === tab.key
+                    ? 'bg-white text-[#00896F] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Preview + Actions */}
+          <div className="flex items-center gap-2">
+            <div className="hidden items-center rounded-lg border border-slate-200 bg-white p-0.5 sm:flex">
+              <button
+                type="button"
+                onClick={() => setMobilePreview(false)}
+                title="Desktop view"
+                className={`rounded-md p-1.5 ${!mobilePreview ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
+              >
+                <ComputerDesktopIcon className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobilePreview(true)}
+                title="Mobile view"
+                className={`rounded-md p-1.5 ${mobilePreview ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
+              >
+                <DevicePhoneMobileIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => runGenerate()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowPathIcon className="h-3.5 w-3.5" /> Regenerate
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#00896F] px-4 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#00705c] disabled:opacity-60"
+            >
+              {saving ? 'Saving…' : 'Save Site'}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/client/themes')}
+              className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-slate-500 hover:bg-slate-100"
+            >
+              Exit
+            </button>
+          </div>
+        </header>
+
+        {/* Live 5-Page Canvas */}
+        <main className="flex-1 overflow-y-auto">
+          <MultipageSiteRenderer
+            site={siteData}
+            activePage={activePage}
+            selectedItemId={selectedItemId}
+            mobile={mobilePreview}
+            onNavigate={(page, itemId) => {
+              if (itemId) setSelectedItemId(itemId);
+              setActivePage(page);
+            }}
+          />
+        </main>
+
+        {/* Bottom AI Edit Bar */}
+        <form
+          onSubmit={handleRefine}
+          className="flex items-center gap-2.5 border-t border-slate-200 bg-white px-4 py-2.5"
+        >
+          <SparklesIcon className="h-4 w-4 shrink-0 text-[#00896F]" />
+          <input
+            value={refinePrompt}
+            onChange={(e) => setRefinePrompt(e.target.value)}
+            placeholder={`Ask AI to edit ${PAGE_TABS.find((t) => t.key === activePage)?.label || 'this site'} (e.g. "Change headline, update prices, or switch accent to gold")…`}
+            disabled={refining}
+            className="flex-1 bg-transparent text-[13.5px] text-slate-800 outline-none placeholder:text-slate-400"
+          />
+          <button
+            type="submit"
+            disabled={refining || !refinePrompt.trim()}
+            className="rounded-full bg-[#00896F] px-4 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#00705c] disabled:opacity-40"
+          >
+            {refining ? 'Applying…' : 'Apply AI Edit'}
+          </button>
+        </form>
+      </div>,
+      document.body
+    );
+  }
+
+  /* ---------- Welcome / Questionnaire / Generating Shell ---------- */
   return createPortal(
     <div className="fixed inset-0 z-[6200] flex flex-col bg-[#eef1f6]">
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
@@ -119,7 +403,7 @@ export default function AiMultipageWebsitePage() {
       </div>
 
       <div className="relative z-10 flex-1 overflow-hidden">
-        {step === 'welcome' ? (
+        {step === 'welcome' && (
           <div className="flex h-full flex-col">
             <div className="flex justify-between px-8 pt-6">
               <button
@@ -131,13 +415,16 @@ export default function AiMultipageWebsitePage() {
               </button>
               <button
                 type="button"
-                onClick={() => setStep('questions')}
+                onClick={() => {
+                  setQIndex(0);
+                  setStep('questions');
+                }}
                 className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
               >
                 Skip
               </button>
             </div>
-            <div className="flex flex-1 items-center justify-center px-6">
+            <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6">
               <div className="w-full max-w-[560px] rounded-2xl bg-white px-10 py-12 text-center shadow-lg ring-1 ring-slate-200/70">
                 <div className="mx-auto mb-5 flex h-8 w-8 items-center justify-center">
                   <SparklesIcon className="h-7 w-7 text-[#00896F]" />
@@ -145,19 +432,26 @@ export default function AiMultipageWebsitePage() {
                 <h1 className="text-[30px] font-semibold tracking-tight text-slate-900">
                   Bring your multipage sites here
                 </h1>
-                <p className="mx-auto mt-3 max-w-[380px] text-[15px] leading-relaxed text-slate-600">
-                  Describe your business in your own words and get a site that fits your needs.
+                <p className="mx-auto mt-3 max-w-[400px] text-[15px] leading-relaxed text-slate-600">
+                  Build a complete 5-page website — Main, Collection, Booking, Enquiry &amp; Customer Login.
                 </p>
                 <div className="mt-8 flex items-center justify-center gap-4">
                   <button
                     type="button"
+                    onClick={() => {
+                      setQIndex(0);
+                      setStep('questions');
+                    }}
                     className="rounded-full bg-[#00896F] px-8 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
                   >
                     Let&apos;s Go
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStep('questions')}
+                    onClick={() => {
+                      setQIndex(0);
+                      setStep('questions');
+                    }}
                     className="text-[15px] font-medium text-slate-700 underline-offset-2 hover:underline"
                   >
                     Skip the Chat
@@ -170,15 +464,38 @@ export default function AiMultipageWebsitePage() {
                   </label>
                 </div>
               </div>
+
+              {savedSites.length > 0 && (
+                <div className="w-full max-w-[560px] rounded-2xl bg-white/85 px-5 py-4 shadow-sm ring-1 ring-slate-200/70 backdrop-blur">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">
+                    Recent Multipage Websites
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {savedSites.slice(0, 4).map((doc) => (
+                      <button
+                        key={doc._id}
+                        type="button"
+                        onClick={() => openSavedSite(doc)}
+                        className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[13px] font-medium text-slate-800 hover:border-[#00896F] hover:text-[#00896F]"
+                      >
+                        <span>{doc.businessName}</span>
+                        <span className="text-[11px] text-slate-400">• {doc.category}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        ) : (
+        )}
+
+        {step === 'questions' && (
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between px-8 pt-5">
               <div className="flex items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => setStep('welcome')}
+                  onClick={() => (qIndex === 0 ? setStep('welcome') : setQIndex((i) => i - 1))}
                   className="inline-flex items-center gap-1 text-[14px] font-medium text-slate-600 hover:text-slate-900"
                 >
                   <ArrowLeftIcon className="h-4 w-4" /> Back
@@ -202,48 +519,147 @@ export default function AiMultipageWebsitePage() {
                 </button>
               </div>
             </div>
+
             <div className="flex flex-1 items-center justify-center px-6">
               <div className="w-full max-w-[680px]">
                 <div className="mb-8 h-0.5 w-full overflow-hidden rounded bg-slate-200">
                   <div
                     className="h-full bg-[#00896F] transition-all"
-                    style={{ width: '16.6667%' }}
+                    style={{ width: `${((qIndex + 1) / 3) * 100}%` }}
                   />
                 </div>
-                <h1 className="text-[34px] font-semibold tracking-tight text-slate-900">
-                  First, what is your site all about?
-                </h1>
-                <input
-                  value={siteAbout}
-                  onChange={(e) => setSiteAbout(e.target.value)}
-                  placeholder="A multipage website for..."
-                  autoFocus
-                  className="mt-8 w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-[15px] text-slate-900 shadow-sm outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/25"
-                />
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  {SITE_TYPE_OPTIONS.map((chip) => {
-                    const active = siteAbout === chip;
-                    return (
-                      <button
-                        key={chip}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setSiteAbout(chip)}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] transition ${
-                          active
-                            ? 'border-[#00896F] bg-[#00896F]/10 font-semibold text-[#00896F]'
-                            : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-                        }`}
-                      >
-                        {chip}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-14 flex items-center justify-between">
+
+                {qIndex === 0 && (
+                  <>
+                    <h1 className="text-[34px] font-semibold tracking-tight text-slate-900">
+                      First, what is your site all about?
+                    </h1>
+                    <input
+                      value={siteAbout}
+                      onChange={(e) => setSiteAbout(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') setQIndex(1);
+                      }}
+                      placeholder="A multipage website for..."
+                      autoFocus
+                      className="mt-8 w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-[15px] text-slate-900 shadow-sm outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/25"
+                    />
+                    <div className="mt-4 flex flex-wrap gap-2.5">
+                      {SITE_TYPE_OPTIONS.map((chip) => {
+                        const active = siteAbout === chip;
+                        return (
+                          <button
+                            key={chip}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              setSiteAbout(chip);
+                              setQIndex(1);
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] transition ${
+                              active
+                                ? 'border-[#00896F] bg-[#00896F]/10 font-semibold text-[#00896F]'
+                                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            {chip}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                {qIndex === 1 && (
+                  <>
+                    <h1 className="text-[34px] font-semibold tracking-tight text-slate-900">
+                      What&apos;s your business name &amp; offering?
+                    </h1>
+                    <input
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      placeholder="Business name (e.g. Vayora Store, Aurelia Clinic, Lumina Academy)"
+                      autoFocus
+                      className="mt-7 w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-[15px] text-slate-900 shadow-sm outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/25"
+                    />
+                    <textarea
+                      rows={3}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Briefly describe your products, courses, or medical services…"
+                      className="mt-3.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[14.5px] text-slate-900 shadow-sm outline-none focus:border-[#00896F] focus:ring-2 focus:ring-[#00896F]/25"
+                    />
+                  </>
+                )}
+
+                {qIndex === 2 && (
+                  <>
+                    <h1 className="text-[34px] font-semibold tracking-tight text-slate-900">
+                      How will customers use your platform?
+                    </h1>
+                    <p className="mt-2 text-[14.5px] text-slate-500">
+                      Your 5-page site includes Main, Collection, Booking, Enquiry, and Customer Login pages.
+                    </p>
+                    <div className="mt-6 flex flex-wrap gap-2.5">
+                      {ENGAGEMENT_OPTIONS.map((opt) => {
+                        const active = engagements.includes(opt);
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => toggleEngagement(opt)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[14px] transition ${
+                              active
+                                ? 'border-[#00896F] bg-[#00896F]/10 font-semibold text-[#00896F]'
+                                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            {active && <CheckIcon className="h-3.5 w-3.5" />}
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-7">
+                      <p className="text-[13px] font-semibold text-slate-700">Visual Style</p>
+                      <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        {PALETTE_OPTIONS.map((pal) => {
+                          const active = paletteId === pal.id;
+                          return (
+                            <button
+                              key={pal.id}
+                              type="button"
+                              onClick={() => setPaletteId(pal.id)}
+                              className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-left text-[12.5px] font-medium transition ${
+                                active
+                                  ? 'border-[#00896F] ring-2 ring-[#00896F]/25'
+                                  : 'border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className="flex -space-x-1">
+                                {pal.swatches.map((hex) => (
+                                  <span
+                                    key={hex}
+                                    className="h-4 w-4 rounded-full border border-white shadow-sm"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                              <span className="truncate text-slate-800">{pal.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="mt-12 flex items-center justify-between">
                   <button
                     type="button"
-                    disabled
+                    disabled={qIndex === 0}
+                    onClick={() => setQIndex((i) => Math.max(0, i - 1))}
                     className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40"
                   >
                     <ArrowLeftIcon className="h-4 w-4" /> Back
@@ -251,18 +667,48 @@ export default function AiMultipageWebsitePage() {
                   <div className="flex items-center gap-4">
                     <button
                       type="button"
+                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : runGenerate())}
                       className="text-[14px] font-medium text-slate-600 underline-offset-2 hover:underline"
                     >
                       Skip
                     </button>
                     <button
                       type="button"
+                      onClick={() => (qIndex < 2 ? setQIndex((i) => i + 1) : runGenerate())}
                       className="rounded-full bg-[#00896F] px-7 py-2.5 text-[15px] font-semibold text-white transition hover:bg-[#00705c]"
                     >
-                      Continue
+                      {qIndex < 2 ? 'Continue' : 'Generate 5-Page Website'}
                     </button>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 'generating' && (
+          <div className="flex h-full flex-col items-center justify-center px-6">
+            <div className="w-full max-w-[460px] rounded-2xl bg-white px-8 py-10 text-center shadow-lg ring-1 ring-slate-200/70">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#00896F]/10">
+                <SparklesIcon className="h-6 w-6 animate-pulse text-[#00896F]" />
+              </div>
+              <h2 className="mt-5 text-[22px] font-semibold text-slate-900">
+                Building your 5-page website…
+              </h2>
+              <p className="mt-2 text-[14px] font-medium text-[#00896F]">{GEN_STAGES[genStage]}</p>
+              <div className="mt-6 space-y-2 text-left text-[12.5px] text-slate-500">
+                {GEN_STAGES.map((stage, idx) => (
+                  <div key={stage} className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        idx <= genStage ? 'bg-[#00896F]' : 'bg-slate-200'
+                      }`}
+                    />
+                    <span className={idx === genStage ? 'font-semibold text-slate-800' : ''}>
+                      {stage}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
